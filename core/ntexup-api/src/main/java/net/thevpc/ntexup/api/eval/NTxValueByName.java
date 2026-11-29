@@ -392,6 +392,7 @@ public class NTxValueByName {
         f.italic = renderInfo.fontItalic;
         f.bold = renderInfo.fontBold;
         f.family = renderInfo.fontFamily;
+        f.letterSpacing = NTxValueByType.getDouble(ctx, NTxPropName.LETTER_SPACING).orNull();
         renderInfo.fontInfo = f;
         return renderInfo;
     }

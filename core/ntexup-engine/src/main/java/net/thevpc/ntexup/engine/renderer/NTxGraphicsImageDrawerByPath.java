@@ -73,32 +73,56 @@ public class NTxGraphicsImageDrawerByPath implements NTxGraphicsImageDrawer {
     public void drawImage(double x, double y, NTxImageOptions options, NTxGraphics g) {
         int tw = options == null ? -1 : (options.getSize() == null ? -1 : options.getSize().width);
         int th = options == null ? -1 : (options.getSize() == null ? -1 : options.getSize().height);
-        if (options != null && options.isPreserveAspectRatio() && options.getSize() != null) {
-            Dimension targetSize = options.getSize();
-            if (targetSize.width > 0 && targetSize.height > 0) {
-                BufferedImage raw = cachedImage(ic, -1, -1);
-                if (raw == null) {
-                    return;
-                }
-                int origW = raw.getWidth();
-                int origH = raw.getHeight();
-                if (origW > 0 && origH > 0) {
-                    double scale = Math.min((double) targetSize.width / origW, (double) targetSize.height / origH);
-                    int drawW = Math.max(1, (int) Math.round(origW * scale));
-                    int drawH = Math.max(1, (int) Math.round(origH * scale));
-                    double drawX = x + (targetSize.width - drawW) / 2.0;
-                    double drawY = y + (targetSize.height - drawH) / 2.0;
-                    BufferedImage resized = cachedImage(ic, drawW, drawH);
-                    if (resized != null) {
-                        g.drawImage(resized, drawX, drawY, options.getImageObserver());
-                    }
-                    return;
-                }
-            }
+        java.awt.image.ImageObserver obs = options == null ? null : options.getImageObserver();
+        BufferedImage raw = cachedImage(ic, -1, -1);
+        if (raw == null) {
+            return;
         }
-        BufferedImage image = cachedImage(ic, tw, th);
-        if (image != null) {
-            g.drawImage(image, x, y, options == null ? null : options.getImageObserver());
+        int origW = raw.getWidth();
+        int origH = raw.getHeight();
+        double drawX = x;
+        double drawY = y;
+        double drawW = tw > 0 ? tw : origW;
+        double drawH = th > 0 ? th : origH;
+        if (options != null && options.isPreserveAspectRatio() && tw > 0 && th > 0 && origW > 0 && origH > 0) {
+            double scale = Math.min((double) tw / origW, (double) th / origH);
+            drawW = origW * scale;
+            drawH = origH * scale;
+            drawX = x + (tw - drawW) / 2.0;
+            drawY = y + (th - drawH) / 2.0;
+        }
+        drawSharp(raw, drawX, drawY, drawW, drawH, g, obs);
+    }
+
+    /**
+     * Draws the image at (x, y) with logical size (w, h). The bitmap kept is up to 4x the device
+     * resolution (never more than the source), so vector outputs such as PDF stay sharp instead
+     * of embedding a copy downsampled to screen pixels.
+     */
+    private void drawSharp(BufferedImage raw, double x, double y, double w, double h, NTxGraphics g, java.awt.image.ImageObserver obs) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        java.awt.Graphics2D g2 = g.graphics2D();
+        java.awt.geom.AffineTransform t = g2.getTransform();
+        double device = Math.max(Math.hypot(t.getScaleX(), t.getShearY()), Math.hypot(t.getShearX(), t.getScaleY()));
+        if (device <= 0 || Double.isNaN(device)) {
+            device = 1;
+        }
+        int pw = (int) Math.min(raw.getWidth(), Math.ceil(w * device * 4));
+        int ph = (int) Math.min(raw.getHeight(), Math.ceil(h * device * 4));
+        BufferedImage img = cachedImage(ic, Math.max(1, pw), Math.max(1, ph));
+        if (img == null) {
+            return;
+        }
+        Object oldInterp = g2.getRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION);
+        g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        java.awt.geom.AffineTransform at = new java.awt.geom.AffineTransform();
+        at.translate(x, y);
+        at.scale(w / img.getWidth(), h / img.getHeight());
+        g2.drawImage(img, at, obs);
+        if (oldInterp != null) {
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, oldInterp);
         }
     }
 

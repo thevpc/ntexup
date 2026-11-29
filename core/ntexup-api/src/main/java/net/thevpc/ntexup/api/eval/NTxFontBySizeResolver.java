@@ -63,43 +63,27 @@ public class NTxFontBySizeResolver {
         return cache.computeIfAbsent(k, r -> getFittingFont(font, style, w,h, fontMetricsFunction));
     }
 
+    /**
+     * Largest font whose line (ascent + descent) fits boxHeight and whose widest glyph fits boxWidth.
+     * Computed continuously from a large reference size: an integer search on integer metrics
+     * floored every size to whole pixels (up to 25% too small at small sizes).
+     */
     public Font getFittingFont(Font baseFont, int style, double boxWidth, double boxHeight, NTxGraphics graphics) {
-        int minSize = 1;
-        int maxSize = 500;
-
-        // Dynamically grow max size until it exceeds the bounding box
-        while (true) {
-            Font font = baseFont.deriveFont(style, (float) maxSize);
-            FontMetrics fm = graphics.getFontMetrics(font);
-            int height = fm.getAscent() + fm.getDescent();
-            int width = fm.charWidth('W'); // conservative widest character
-
-            if (height > boxHeight || width > boxWidth) break;
-
-            maxSize *= 2;
-            if (maxSize > 10000) {
-                throw new IllegalStateException("Font size too large or box too small.");
-            }
+        final float ref = 1000f;
+        Font refFont = baseFont.deriveFont(style, ref);
+        FontMetrics fm = graphics.getFontMetrics(refFont);
+        double lineRatio = (fm.getAscent() + fm.getDescent()) / (double) ref;
+        double widthRatio = fm.charWidth('W') / (double) ref;
+        double size = Double.MAX_VALUE;
+        if (lineRatio > 0 && boxHeight > 0) {
+            size = Math.min(size, boxHeight / lineRatio);
         }
-
-        Font bestFont = baseFont;
-        int bestSize = minSize;
-
-        while (minSize <= maxSize) {
-            int midSize = (minSize + maxSize) / 2;
-            Font font = baseFont.deriveFont(style, (float) midSize);
-            FontMetrics fm = graphics.getFontMetrics(font);
-            int height = fm.getAscent() + fm.getDescent();
-            int width = fm.charWidth('W');
-
-            if (height <= boxHeight && width <= boxWidth) {
-                bestFont = font;
-                bestSize = midSize;
-                minSize = midSize + 1;
-            } else {
-                maxSize = midSize - 1;
-            }
+        if (widthRatio > 0 && boxWidth > 0) {
+            size = Math.min(size, boxWidth / widthRatio);
         }
-        return bestFont;
+        if (size == Double.MAX_VALUE || size <= 0 || Double.isNaN(size)) {
+            size = 1;
+        }
+        return baseFont.deriveFont(style, (float) size);
     }
 }

@@ -139,6 +139,8 @@ public class NTxPropName {
     public static final String DISTRIBUTE="distribute";
 
     public static final String FONT_FAMILY="font-family";
+    /** extra space between letters, as a fraction of the font size (e.g. 0.12) */
+    public static final String LETTER_SPACING="letter-spacing";
     public static final String FONT_SIZE="font-size";
     public static final String STROKE="stroke";
     public static final String FONT_BOLD="font-bold";

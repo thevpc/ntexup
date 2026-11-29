@@ -264,6 +264,9 @@ public class NTxTextOptions implements Cloneable, NBlankable {
         double h = sr.y(size).orElse(16.0);
         int newStyle = Font.PLAIN | (italic ? Font.ITALIC : 0) | (bold ? Font.BOLD : 0);
         Font newFont = NTxFontBySizeResolver.INSTANCE.getFont(fontFamily, baseFont, newStyle, w, h, g);
+        if (defaultFont.letterSpacing != null && defaultFont.letterSpacing != 0) {
+            newFont = newFont.deriveFont(java.util.Collections.singletonMap(java.awt.font.TextAttribute.TRACKING, defaultFont.letterSpacing.floatValue()));
+        }
         if (apply) {
             this.italic = italic;
             this.bold = bold;

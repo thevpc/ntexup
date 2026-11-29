@@ -60,7 +60,8 @@ public class PdfVectorRenderer {
         int gridX = Math.max(1, config.getGridX());
         int gridY = Math.max(1, config.getGridY());
         int imagesPerPage = gridX * gridY;
-        float cellMargin = 10f;
+        // the gap between cells only matters for N-up sheets; a single slide fills the page
+        float cellMargin = imagesPerPage > 1 ? 10f : 0f;
         float marginLeft = config.getMarginLeft() >= 0 ? config.getMarginLeft() : 0;
         float marginRight = config.getMarginRight() >= 0 ? config.getMarginRight() : 0;
         float marginTop = config.getMarginTop() >= 0 ? config.getMarginTop() : 0;
@@ -481,7 +482,7 @@ public class PdfVectorRenderer {
             if (base == null) {
                 return null;
             }
-            final String kim = font.getFamily() + "." + font.getStyle();
+            final String kim = font.getFamily() + "." + font.getStyle() + "." + font.getSize2D() + "." + font.getAttributes().get(TextAttribute.TRACKING);
             try {
                 final PDFont pdf = mapFont(font, env);
                 if (pdf == null) {
@@ -511,8 +512,16 @@ fontMetricsCache.put(kim, new PdfConsistentFontMetrics(font, pdf, base));
 
             private int em(String s) {
                 try {
-                    return (int) Math.round(pdf.getStringWidth(s) * font.getSize2D() / 1000.0);
-                } catch (IOException e) {
+                    double w = pdf.getStringWidth(s) * font.getSize2D() / 1000.0;
+                    Object t = font.getAttributes().get(TextAttribute.TRACKING);
+                    if (t instanceof Number) {
+                        // TRACKING adds (tracking x size) after every character
+                        w += ((Number) t).doubleValue() * font.getSize2D() * s.codePointCount(0, s.length());
+                    }
+                    return (int) Math.round(w);
+                } catch (IOException | IllegalArgumentException e) {
+                    // IllegalArgumentException: a glyph missing from the embedded font
+                    // (drawText substitutes it later); measure with the AWT metrics instead
                     return base.stringWidth(s);
                 }
             }
@@ -533,6 +542,42 @@ fontMetricsCache.put(kim, new PdfConsistentFontMetrics(font, pdf, base));
                 int w = em(str == null ? "" : str);
                 return new java.awt.geom.Rectangle2D.Float(0, -getAscent(), w, getHeight());
             }
+        }
+
+        /**
+         * Text with letter-spacing (TextAttribute.TRACKING) is drawn as glyph outlines:
+         * the PDF text path would silently drop the tracking.
+         */
+        @Override
+        public boolean canDrawText(AttributedCharacterIterator iterator, IFontTextDrawerEnv env)
+                throws IOException, FontFormatException {
+            if (hasTracking(env.getFont())) {
+                return false;
+            }
+            int idx = iterator.getBeginIndex();
+            int end = iterator.getEndIndex();
+            while (idx < end) {
+                iterator.setIndex(idx);
+                Object f = iterator.getAttribute(TextAttribute.FONT);
+                if (f instanceof Font && hasTracking((Font) f)) {
+                    return false;
+                }
+                Object t = iterator.getAttribute(TextAttribute.TRACKING);
+                if (t instanceof Number && ((Number) t).floatValue() != 0f) {
+                    return false;
+                }
+                idx = iterator.getRunLimit();
+            }
+            iterator.setIndex(iterator.getBeginIndex());
+            return super.canDrawText(iterator, env);
+        }
+
+        private static boolean hasTracking(Font f) {
+            if (f == null) {
+                return false;
+            }
+            Object t = f.getAttributes().get(TextAttribute.TRACKING);
+            return t instanceof Number && ((Number) t).floatValue() != 0f;
         }
 
         @Override
