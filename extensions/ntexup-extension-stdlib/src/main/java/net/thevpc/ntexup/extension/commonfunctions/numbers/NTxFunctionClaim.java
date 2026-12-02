@@ -43,7 +43,7 @@ public class NTxFunctionClaim extends NTxNumericFunction {
         int decimals = c.count(3, -1, 15);
         String shown = decimals < 0 ? NTxNum.auto(value) : NTxNum.fixed(value, decimals, false);
         String boundShown = NTxNum.compact(bound);
-        if (Double.isNaN(value) || Double.isNaN(bound)) {
+        if (!Double.isFinite(value) || !Double.isFinite(bound)) {
             return NTxClaims.fails(c, "cannot check " + shown + " " + op + " " + boundShown + " (value not available)");
         }
         boolean ok;
