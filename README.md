@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="documentation/website/screenshots/00-banner.png" alt="ntexup — a declarative, text-based document and presentation generator" width="820">
+<img src="documentation/website/screenshots/00-cover.png" alt="ntexup — a declarative, text-based document and presentation generator" width="780">
 
 **Write documents and slides like code.**
 
@@ -11,7 +11,7 @@ Real math, diagrams, plots, and 3D — in plain text, rendered to PDF, HTML, or 
 [![Maven](https://img.shields.io/badge/Maven-3.9%2B-C71A36.svg?style=flat-square)](https://maven.apache.org/)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](#contributing)
 
-[Documentation](documentation/website/ntexup-doc.pdf) ·
+[Documentation](documentation/user-guide/00-index.md) ·
 [Quick start](#quick-start) ·
 [Example deck](https://github.com/thevpc/ntexup-doc-slides) ·
 [Templates](https://github.com/thevpc/ntexup-templates)
@@ -30,7 +30,7 @@ Slides should be as easy to write, review, and reuse as code.
 ntexup sits in the middle: a text-first format with the visual range of a presentation
 tool and the workflow of a software project.
 
-| | |
+| Principle | What it means |
 |---|---|
 | **Declarative** | Describe content and layout; ntexup handles positioning, pagination, and rendering. |
 | **Math-native** | LaTeX equations are first-class, inline or display. |
@@ -43,43 +43,34 @@ tool and the workflow of a software project.
 
 ## See it in action
 
-A single `.ntx` file on the left, the rendered page on the right — source code, a plot,
-LaTeX math, shapes, and a UML diagram on one slide.
-
-![Source and rendered output](documentation/website/screenshots/05-more-elaborate-example.png)
+A single `.ntx` file on the left, the rendered page on the right — and the same document
+can become a vector PDF, a set of images, or a live presentation.
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="documentation/website/screenshots/23-grid-layouts.png" alt="Grid layouts and spanning"><br>
-      <sub><b>Responsive layouts</b> — grids, weights, colspan, rowspan</sub>
+      <img src="documentation/website/screenshots/01-source-to-slide.png" alt="Source code and rendered 3D slide"><br>
+      <sub><b>From source to slide</b> — code, 3D, and one command</sub>
     </td>
     <td width="50%" align="center">
-      <img src="documentation/website/screenshots/29-complex-3d-scenes.png" alt="Complex 3D scenes"><br>
-      <sub><b>3D scenes</b> — boxes, spheres, pyramids, helices</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="documentation/website/screenshots/31-plot-lines.png" alt="Plot lines and areas"><br>
-      <sub><b>Plots</b> — curves, areas, and mathematical functions</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="documentation/website/screenshots/33-network-diagrams.png" alt="Network diagrams"><br>
-      <sub><b>Network diagrams</b> — infrastructure maps from PlantUML</sub>
+      <img src="documentation/website/screenshots/02-mathematics.png" alt="Typeset mathematics"><br>
+      <sub><b>Mathematics, typeset</b> — LaTeX equations stay vector-crisp</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="documentation/website/screenshots/32-gantt-diagrams.png" alt="Gantt diagrams"><br>
-      <sub><b>Gantt charts</b> — timelines, dependencies, milestones</sub>
+      <img src="documentation/website/screenshots/03-diagrams.png" alt="Diagrams and UML"><br>
+      <sub><b>Diagrams that explain themselves</b> — UML, Gantt, network, and wireframe</sub>
     </td>
     <td width="50%" align="center">
-      <img src="documentation/website/screenshots/16-color-functions.png" alt="Color functions and gradients"><br>
-      <sub><b>Styling</b> — CSS-like themes, gradients, color functions</sub>
+      <img src="documentation/website/screenshots/04-render-anywhere.png" alt="PDF, HTML, and PNG output"><br>
+      <sub><b>Write once. Render anywhere</b> — PDF, HTML, PNG, and the live viewer</sub>
     </td>
   </tr>
 </table>
+
+<sub>Screenshots rendered with the <code>meridian</code> theme from
+<a href="https://github.com/thevpc/ntexup-templates">ntexup-templates</a>.</sub>
 
 The full feature tour is available as a ready-to-run deck:
 [ntexup-doc-slides](https://github.com/thevpc/ntexup-doc-slides).
@@ -107,7 +98,7 @@ nuts -y install ntexup
 
 ```bash
 mkdir my-deck && cd my-deck
-nuts ntexup new -t=classic:medium --show
+nuts ntexup new -t=meridian:medium --show
 ```
 
 The viewer refreshes automatically whenever you save a `.ntx` file.
@@ -134,14 +125,14 @@ PDF and image rendering work headless. The interactive viewer needs a display.
 
 ```tson
 documentColorAccent = 3
-theme("classic:medium#1.0")
+theme("meridian:medium#1.0")
 
 content-slide(title: "Why ntexup?", variant: 2) {
     body {
         grid(1, 4) {
             text("Write it. Render it. Version it.", font-size: 4%P, font-bold)
             ¶ Math, diagrams, and plots live next to your text.
-            eq("x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}", at: center)
+            eq("x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}", at: center)
             rectangle(size: (120, 60), background: cornflowerblue, at: center)
         }
     }
