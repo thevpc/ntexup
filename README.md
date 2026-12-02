@@ -153,15 +153,15 @@ ntexup adds variables, expressions, loops, conditionals, functions, and reusable
 components — so a deck can be generated as well as written.
 
 ```tson
-@define metric(label, value) {
-    group {
-        text(value, font-size: 8%P)
-        text(label, font-size: 2%P)
+@define chapter(number, title) {
+    page {
+        text(title, font-size: 6%P, font-bold, at: top)
+        text("Chapter ${number}", font-size: 2%P, at: bottom)
     }
 }
 
-for(i: [1 -> 3]) {
-    metric("Section " + i, i * 100)
+for (i: [1 -> 3]) {
+    chapter(i, "Section " + i)
 }
 ```
 
