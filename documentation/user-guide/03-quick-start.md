@@ -41,10 +41,9 @@ This launches the Swing viewer. It **auto-refreshes** whenever you save changes 
 ## Anatomy of `main.ntx`
 
 ```tson
-themeName = "classic"
 documentColorAccent = 1
+theme("classic:medium#1.0")
 
-include("github://thevpc/ntexup-templates/${themeName}/v1.0/theme")
 include("01-styles")
 include("02-pages")
 ```

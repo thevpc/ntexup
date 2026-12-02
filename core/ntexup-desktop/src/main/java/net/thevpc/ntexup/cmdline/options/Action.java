@@ -8,6 +8,8 @@ public enum Action {
     GENERATE,
     LIST_TEMPLATES,
     BUILD_REPO,
+    NORMALIZE,
+    PORTABLE,
     DUMP,
     EDITOR,
 }

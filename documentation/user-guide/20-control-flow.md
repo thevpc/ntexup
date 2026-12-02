@@ -21,11 +21,10 @@ themeShowPalette := false
 ```
 
 ```tson
-// In main.ntx — overrides applied BEFORE the include
-themeName = "eniso"
+// In main.ntx — overrides applied BEFORE the theme
 documentColorAccent = 3            // beats the theme default `:= 0`
 documentTitle = "ntexup"
-include("github://thevpc/ntexup-templates/${themeName}/v1.0/theme")
+theme("eniso:medium#1.0")
 // theme's `documentColorAccent := 0` is ignored: already defined (3)
 ```
 
@@ -165,7 +164,7 @@ cannot hold a `${...}` of its own: put other computed values outside the `cases`
 ```tson
 include("01-styles/*.ntx")
 include("02-pages/**/*.ntx")
-include("github://thevpc/ntexup-templates/${themeName}/v1.0/theme")
+theme("eniso:medium#1.0")
 
 import("shapes2d", "plantuml", "plot2d")
 ```
@@ -189,9 +188,8 @@ text(x)           // 0
 ## Complete Example
 
 ```tson
-themeName = "eniso"
 documentColorAccent = 2                 // override theme's `:=` default
-include("github://thevpc/ntexup-templates/${themeName}/v1.0/theme")
+theme("eniso:medium#1.0")
 
 titles = ["Introduction", "Methods", "Results"]
 

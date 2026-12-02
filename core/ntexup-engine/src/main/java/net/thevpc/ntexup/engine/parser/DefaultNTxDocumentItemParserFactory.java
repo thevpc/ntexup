@@ -154,6 +154,9 @@ public class DefaultNTxDocumentItemParserFactory
             case NTxNodeType.CTRL_IF:
             case NTxNodeType.CTRL_INCLUDE:
             case NTxNodeType.CTRL_IMPORT:
+            case NTxNodeType.CTRL_THEME:
+            case NTxNodeType.CTRL_THEME_REPOSITORIES:
+            case NTxNodeType.CTRL_EXTENSION_REPOSITORIES:
             case "styles":
             {
                 NTxNodeParser p = context.itemParser().nodeTypeParser(name).orNull();

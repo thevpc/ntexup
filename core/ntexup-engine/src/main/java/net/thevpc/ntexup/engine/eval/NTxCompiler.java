@@ -7,7 +7,9 @@ import net.thevpc.ntexup.api.document.style.NTxStyleRule;
 import net.thevpc.ntexup.api.engine.CompileNodeVisitor;
 import net.thevpc.ntexup.api.engine.ImportDependencyResult;
 import net.thevpc.ntexup.api.engine.NTxCompiledDocument;
+import net.thevpc.ntexup.api.engine.NTxRepository;
 import net.thevpc.ntexup.api.engine.NTxSlideMeta;
+import net.thevpc.ntexup.api.engine.NTxThemeId;
 import net.thevpc.ntexup.api.extension.NTxFunction;
 import net.thevpc.ntexup.api.eval.*;
 import net.thevpc.ntexup.api.engine.NTxEngine;
@@ -21,7 +23,10 @@ import net.thevpc.ntexup.engine.log.SilentNTxLogger;
 import net.thevpc.ntexup.engine.parser.NTxDocumentLoadingResultImpl;
 import net.thevpc.ntexup.engine.document.DefaultNTxNode;
 import net.thevpc.ntexup.engine.parser.ctrlnodes.*;
+import net.thevpc.ntexup.engine.repo.NTxThemeResolver;
 import net.thevpc.nuts.concurrent.NScoredCallable;
+import net.thevpc.nuts.core.NRepositorySpec;
+import net.thevpc.nuts.core.NWorkspace;
 import net.thevpc.nuts.reflect.NScorable;
 import net.thevpc.nuts.reflect.NScorableContext;
 import net.thevpc.nuts.text.NMsg;
@@ -171,6 +176,18 @@ public class NTxCompiler {
                         }
                         case NTxNodeType.CTRL_IMPORT: {
                             compileNodeTree_import(cc, visitor);
+                            return;
+                        }
+                        case NTxNodeType.CTRL_THEME: {
+                            compileNodeTree_theme(cc, visitor);
+                            return;
+                        }
+                        case NTxNodeType.CTRL_THEME_REPOSITORIES: {
+                            compileNodeTree_themeRepositories(cc, visitor);
+                            return;
+                        }
+                        case NTxNodeType.CTRL_EXTENSION_REPOSITORIES: {
+                            compileNodeTree_extensionRepositories(cc, visitor);
                             return;
                         }
                         case NTxNodeType.CTRL_FOR: {
@@ -687,35 +704,273 @@ public class NTxCompiler {
         for (NElement callArg : node.getCallArgs()) {
             NElement r = context.evalExpression(NTxUtils.addCompilerDeclarationPath(callArg, NTxUtils.sourceOf(node))).orNull();
             NPath path = context.resolvePath(r);
+            if (path == null) {
+                context.log(NMsg.ofC("invalid include. path not found : %s", r).asWarning(), NTxUtils.sourceOf(node));
+                continue;
+            }
             if (path.isDirectory()) {
                 path = path.resolve(NTxEngineUtils.NTEXUP_EXT_STAR_STAR);
+            } else {
+                ((NTxCompiledDocumentImpl) context.compiledDocument()).addMonitoredSource(path);
             }
-            ((NTxCompiledDocumentImpl)context.compiledDocument()).addMonitoredSource(path);
-            List<NPath> list = path.walkGlob().toList();
-            list.sort(NTxEngineUtils::comparePaths);
-            if (!list.isEmpty()) {
-                for (NPath nPath : list) {
-                    if (nPath.isRegularFile()) {
-                        NOptional<NTxItem> se = engine.loadNode(node, nPath, context.compiledDocument());
-                        if (se.isPresent()) {
-                            NTxItem item = se.get();
-                            NTxUtils.setNodeParent(item, context.parent());
-                            ((NTxCompiledDocumentImpl)context.compiledDocument()).addMonitoredSource(nPath);
-                            new DispatchCompileNodeVisitor(visitor).visitItem(item, context);
-                        } else if(se.isError()){
-//                            se = engine.loadNode(node, nPath, context.compiledDocument());
-                            context.log(NMsg.ofC("invalid include. error loading : %s", nPath).asSevere(), NTxUtils.sourceOf(node));
-                        } else {
-                            //just ignore...
-                        }
+            compileIncludePath(context, visitor, path, r);
+        }
+    }
+
+    private void compileIncludePath(NTxResolutionContext context, CompileNodeVisitor visitor, NPath path, NElement original) {
+        List<NPath> list = path.walkGlob().toList();
+        list.sort(NTxEngineUtils::comparePaths);
+        if (!list.isEmpty()) {
+            for (NPath nPath : list) {
+                if (nPath.isRegularFile()) {
+                    NOptional<NTxItem> se = engine.loadNode(context.node(), nPath, context.compiledDocument());
+                    if (se.isPresent()) {
+                        NTxItem item = se.get();
+                        NTxUtils.setNodeParent(item, context.parent());
+                        ((NTxCompiledDocumentImpl) context.compiledDocument()).addMonitoredSource(nPath);
+                        new DispatchCompileNodeVisitor(visitor).visitItem(item, context);
+                    } else if (se.isError()) {
+                        context.log(NMsg.ofC("invalid include. error loading : %s", nPath).asSevere(), NTxUtils.sourceOf(context.node()));
                     } else {
-                        context.log(NMsg.ofC("invalid include. file not found : %s", nPath).asWarning(), NTxUtils.sourceOf(node));
+                        //just ignore...
+                    }
+                } else {
+                    context.log(NMsg.ofC("invalid include. file not found : %s", nPath).asWarning(), NTxUtils.sourceOf(context.node()));
+                }
+            }
+        } else {
+            context.log(NMsg.ofC("invalid include. path not found : %s (as %s)", path, original).asWarning(), NTxUtils.sourceOf(context.node()));
+        }
+    }
+
+    private void compileNodeTree_themeRepositories(NTxResolutionContext context, CompileNodeVisitor visitor) {
+        CtrlNTxNodeThemeRepositories node = (CtrlNTxNodeThemeRepositories) context.node();
+        if (context.inPage()) {
+            context.log(NMsg.ofC("theme-repositories declaration must appear before pages").asError(), NTxUtils.sourceOf(node));
+            return;
+        }
+        List<NTxRepository> repositories = parseRepositories(context, node.getCallArgs(), node);
+        NTxCompiledDocumentImpl doc = (NTxCompiledDocumentImpl) context.compiledDocument();
+        doc.setRepositories(repositories, context.source());
+    }
+
+    private void compileNodeTree_extensionRepositories(NTxResolutionContext context, CompileNodeVisitor visitor) {
+        CtrlNTxNodeExtensionRepositories node = (CtrlNTxNodeExtensionRepositories) context.node();
+        if (context.inPage()) {
+            context.log(NMsg.ofC("extension-repositories declaration must appear before pages").asError(), NTxUtils.sourceOf(node));
+            return;
+        }
+        List<NTxRepository> repositories = parseRepositories(context, node.getCallArgs(), node);
+        NTxCompiledDocumentImpl doc = (NTxCompiledDocumentImpl) context.compiledDocument();
+        doc.setExtensionRepositories(repositories, context.source());
+        NPath baseDir = doc.source() == null ? null : doc.source().path().orNull();
+        if (baseDir != null && baseDir.isRegularFile()) {
+            baseDir = baseDir.parent();
+        }
+        for (NTxRepository repository : repositories) {
+            if (repository.isDefault()) {
+                continue;
+            }
+            if (NWorkspace.of().findRepositoryByName(repository.name()).isPresent()) {
+                continue;
+            }
+            try {
+                String location = repository.location();
+                if (location.equals("~") || location.startsWith("~/") || location.startsWith("~\\")) {
+                    location = NPath.ofUserHome()
+                            .resolve(location.length() <= 1 ? "" : location.substring(2))
+                            .toString();
+                } else if (!NTxGitHelper.isGithubFolder(location)
+                        && !location.contains("://")) {
+                    NPath lp = NPath.of(location);
+                    if (!lp.isAbsolute() && baseDir != null) {
+                        location = baseDir.resolve(location).toString();
+                    }
+                }
+                NWorkspace.of().addRepository(new NRepositorySpec()
+                        .name(repository.name())
+                        .location(location)
+                        .create(true)
+                        .enabled(true)
+                        .failSafe(true));
+            } catch (RuntimeException ex) {
+                context.log(NMsg.ofC("unable to add extension repository '%s' (%s) : %s",
+                        repository.name(), repository.location(), ex.getMessage()).asWarning(), NTxUtils.sourceOf(node));
+            }
+        }
+    }
+
+    private List<NTxRepository> parseRepositories(NTxResolutionContext context, List<NElement> args, NTxNode node) {
+        List<NTxRepository> repositories = new ArrayList<>();
+        int index = 0;
+        for (NElement arg : args) {
+            index++;
+            if (arg.isNamedPair()) {
+                NPairElement pair = arg.asNamedPair().get();
+                String alias = pair.key().asStringValue().orNull();
+                String location = evaluateText(context, pair.value());
+                if (NBlankable.isBlank(location) && NTxRepository.DEFAULT_NAME.equalsIgnoreCase(alias)) {
+                    repositories.add(NTxRepository.defaultRepository());
+                } else {
+                    try {
+                        repositories.add(new NTxRepository(alias, location));
+                    } catch (RuntimeException ex) {
+                        context.log(NMsg.ofC("invalid repository '%s' : %s", arg, ex.getMessage()).asWarning(), NTxUtils.sourceOf(node));
                     }
                 }
             } else {
-                context.log(NMsg.ofC("invalid include. path not found : %s (as %s)", path,r).asWarning(), NTxUtils.sourceOf(node));
+                String value = evaluateText(context, arg);
+                if (NBlankable.isBlank(value)) {
+                    context.log(NMsg.ofC("invalid repository entry %s", arg).asWarning(), NTxUtils.sourceOf(node));
+                    continue;
+                }
+                try {
+                    repositories.add(NTxRepository.parse(value, index));
+                } catch (RuntimeException ex) {
+                    context.log(NMsg.ofC("invalid repository '%s' : %s", value, ex.getMessage()).asWarning(), NTxUtils.sourceOf(node));
+                }
             }
         }
+        return repositories;
+    }
+
+    private static class ParsedTheme {
+        private final NTxThemeId id;
+        private final String declared;
+
+        private ParsedTheme(NTxThemeId id, String declared) {
+            this.id = id;
+            this.declared = declared;
+        }
+    }
+
+    private void compileNodeTree_theme(NTxResolutionContext context, CompileNodeVisitor visitor) {
+        CtrlNTxNodeTheme node = (CtrlNTxNodeTheme) context.node();
+        if (context.inPage()) {
+            context.log(NMsg.ofC("theme declaration must appear before pages").asError(), NTxUtils.sourceOf(node));
+            return;
+        }
+        ParsedTheme parsed = parseThemeId(context, node);
+        if (parsed == null) {
+            return;
+        }
+        NTxThemeId id = parsed.id;
+        NTxCompiledDocumentImpl doc = (NTxCompiledDocumentImpl) context.compiledDocument();
+        NPath docRoot = doc.source() == null ? null : doc.source().path().orNull();
+        NPath baseDir = docRoot;
+        if (baseDir != null && baseDir.isRegularFile()) {
+            baseDir = baseDir.parent();
+        }
+        NTxThemeResolver resolver = new NTxThemeResolver(doc.getRepositories(), baseDir, context.log());
+        NTxThemeResolver.Resolution resolution = resolver.resolve(id);
+        if (resolution == null) {
+            return;
+        }
+        NPath themePath = resolution.path();
+        doc.addThemeUse(new NTxCompiledDocumentImpl.ThemeUse(
+                context.source(),
+                parsed.declared,
+                id,
+                resolution.repository().name(),
+                resolution.repository().location(),
+                themePath
+        ));
+        compileIncludePath(context, visitor, themePath.resolve(NTxEngineUtils.NTEXUP_EXT_STAR_STAR), NElement.ofString(themePath.toString()));
+    }
+
+    private ParsedTheme parseThemeId(NTxResolutionContext context, CtrlNTxNodeTheme node) {
+        List<NElement> args = node.getCallArgs();
+        if (args.isEmpty()) {
+            context.log(NMsg.ofC("theme requires a name, layout and version").asError(), NTxUtils.sourceOf(node));
+            return null;
+        }
+        if (args.size() == 1 && !args.get(0).isNamedPair()) {
+            String value = evaluateText(context, args.get(0));
+            if (NBlankable.isBlank(value)) {
+                context.log(NMsg.ofC("invalid theme declaration").asError(), NTxUtils.sourceOf(node));
+                return null;
+            }
+            try {
+                return new ParsedTheme(NTxThemeId.parse(value), value);
+            } catch (RuntimeException ex) {
+                context.log(NMsg.ofC("invalid theme id '%s' : %s", value, ex.getMessage()).asError(), NTxUtils.sourceOf(node));
+                return null;
+            }
+        }
+        String name = null;
+        String layout = null;
+        String version = null;
+        String repository = null;
+        List<String> positional = new ArrayList<>();
+        for (NElement arg : args) {
+            if (arg.isNamedPair()) {
+                NPairElement pair = arg.asNamedPair().get();
+                String key = NTxUtils.uid(pair.key().asStringValue().orNull());
+                String value = evaluateText(context, pair.value());
+                switch (key) {
+                    case "name":
+                    case "theme":
+                        name = value;
+                        break;
+                    case "layout":
+                        layout = value;
+                        break;
+                    case "version":
+                        version = value;
+                        break;
+                    case "repository":
+                    case "repo":
+                        repository = value;
+                        break;
+                    default:
+                        context.log(NMsg.ofC("unknown theme parameter '%s'", key).asWarning(), NTxUtils.sourceOf(node));
+                }
+            } else {
+                positional.add(evaluateText(context, arg));
+            }
+        }
+        if (name == null && !positional.isEmpty()) {
+            name = positional.get(0);
+        }
+        if (layout == null && positional.size() > 1) {
+            layout = positional.get(1);
+        }
+        if (version == null && positional.size() > 2) {
+            version = positional.get(2);
+        }
+        try {
+            if (name != null && (name.contains(":") || name.contains("#"))) {
+                NTxThemeId parsed = NTxThemeId.parse(name);
+                if (layout != null) {
+                    parsed = parsed.withLayout(layout);
+                }
+                if (version != null) {
+                    parsed = parsed.withVersion(version);
+                }
+                if (repository != null) {
+                    parsed = parsed.withRepository(repository);
+                }
+                return new ParsedTheme(parsed, name);
+            }
+            NTxThemeId id = new NTxThemeId(repository, name, layout, version);
+            // the literal that normalization has to find in the source is the
+            // name, not the reconstructed short id (named form may be split)
+            return new ParsedTheme(id, id.name());
+        } catch (RuntimeException ex) {
+            context.log(NMsg.ofC("invalid theme declaration : %s", ex.getMessage()).asError(), NTxUtils.sourceOf(node));
+            return null;
+        }
+    }
+
+    private String evaluateText(NTxResolutionContext context, NElement element) {
+        if (element == null) {
+            return null;
+        }
+        NElement r = context.evalExpression(NTxUtils.addCompilerDeclarationPath(element, context.source())).orNull();
+        if (r == null || r.isNull()) {
+            return null;
+        }
+        return NTxValue.of(r).asStringOrName().orNull();
     }
 
     private void compileNodeTree_import(NTxResolutionContext context, CompileNodeVisitor visitor) {
@@ -730,9 +985,27 @@ public class NTxCompiler {
         // TODO : add some context to "accessible imports some how!!
         // dont now how (need track each class where is came from
         // does nuts support this ? it should, its a common use
-        for (ImportDependencyResult a : engine.importDependencies(toImport.toArray(new String[0])).all()) {
-            ((NTxCompiledDocumentImpl)context.compiledDocument()).addDependencyFingerprintPart(a.getLoadedDependency());
-        };
+        NTxCompiledDocumentImpl doc = (NTxCompiledDocumentImpl) context.compiledDocument();
+        List<ImportDependencyResult> results = engine.importDependencies(toImport.toArray(new String[0])).all();
+        for (ImportDependencyResult a : results) {
+            doc.addDependencyFingerprintPart(a.getLoadedDependency());
+        }
+        if (toImport.size() == results.size()) {
+            for (int i = 0; i < toImport.size(); i++) {
+                String declared = toImport.get(i);
+                if (NBlankable.isBlank(declared)) {
+                    continue;
+                }
+                String resolved = declared;
+                ImportDependencyResult r = results.get(i);
+                if (r.getLoadedDependency() != null) {
+                    resolved = r.getLoadedDependency().id().toString();
+                } else if (r.getDependency() != null) {
+                    resolved = r.getDependency().toId().toString();
+                }
+                doc.addImportUse(new NTxCompiledDocumentImpl.ImportUse(context.source(), declared, resolved));
+            }
+        }
     }
 
     private void compileNodeTree_if(NTxResolutionContext context, CompileNodeVisitor visitor) {

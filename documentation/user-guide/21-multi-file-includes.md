@@ -22,6 +22,10 @@ include("02-pages/**/*.ntx,03-lib/**/*.ntx")
 include("github://thevpc/ntexup-templates/classic/v1.0/theme")
 ```
 
+Remote includes and absolute paths make a deck non-portable. Use
+`nuts ntexup normalize .` to copy them into `imports/` (or `assets/`) and
+rewrite the references; `nuts ntexup portable .` verifies the result.
+
 ## Import (Extensions)
 
 ```tson
@@ -76,11 +80,15 @@ Example `main.ntx`:
 
 ```tson
 // Theme
-themeName = "classic"
+theme-repositories(
+    local: "./themes"
+    default
+)
 documentColorAccent = 1
-include("github://thevpc/ntexup-templates/${themeName}/v1.0/theme")
+theme("classic:medium#1.0")
 
 // Extensions
+extension-repositories(default)
 import("shapes2d")
 import("plantuml")
 import("plot2d")

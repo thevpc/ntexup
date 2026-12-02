@@ -22,6 +22,8 @@ nuts ntexup <command> [options]
 | `reopen` | Re-open the last viewed project in the viewer |
 | `build-repo` | Build a local template repository |
 | `list-templates` | List available templates |
+| `normalize` | Copy external themes/includes/assets into the project and rewrite references |
+| `portable` | Verify that every resource lives inside the project (exit 1 otherwise) |
 | `pdf` | Render to PDF |
 | `image` | Render to a set of images (PNG per page by default, or N-up sheets) |
 | `check` | Render every page in memory to surface errors; writes nothing |
@@ -107,7 +109,38 @@ Re-opens the most recently viewed project in the viewer.
 nuts ntexup build-repo path/to/templates
 ```
 
-Builds a local template repository from a folder of templates.
+Builds a local template repository from a folder of templates. It writes a
+compact `ntexup-repository.tson` table (name, version, binaries, layouts,
+recommended), one derived `ntexup-repository-<binaryVersion>.tson` per
+referenced binary version, and one `ntexup-theme.tson` per theme version,
+discovering layouts from the `templates/` folders.
+
+## `portable`
+
+```bash
+nuts ntexup portable .
+nuts ntexup portable . --strict
+```
+
+Loads and renders every page, then reports resources that live outside the
+project folder: remote `github://`/`http(s)` references, absolute paths,
+external theme repositories, and includes that resolve outside the project.
+Exits with code **1** when the deck is not portable.
+
+## `normalize`
+
+```bash
+nuts ntexup normalize .              # in place
+nuts ntexup normalize . -o dist/     # normalized copy
+nuts ntexup normalize . -o dist.zip  # normalized bundle
+nuts ntexup normalize . --force      # overwrite a non-empty output
+```
+
+Copies external themes (`themes/`), includes (`imports/`) and files/images
+(`assets/`) into the project, then rewrites the references. It also rewrites
+`theme(...)` to its long `@local/name:layout#version` id and `import(...)` to
+the full NId, and adds `theme-repositories(local: "./themes", ...)`.
+The operation is idempotent.
 
 ## `pdf` / `html` / `image`
 

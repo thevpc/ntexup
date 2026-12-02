@@ -27,13 +27,95 @@ Each template has three layout variants (a "layout" is the starter file structur
 
 ## Using a Theme
 
-Add to `main.ntx`:
+Declare the repositories a theme may come from, then declare the theme:
 
 ```tson
-themeName = "classic"
-include("github://thevpc/ntexup-templates/${themeName}/v1.0/theme")
+theme-repositories(
+    local: "./themes"
+    default: "github://thevpc/ntexup-templates"
+)
+
+theme("classic:medium#1.0")
 // ... your content
 ```
+
+`theme(...)` accepts the NId-like shape `name:layout#version`:
+
+| Part | Meaning |
+|------|---------|
+| `name` | theme name (the NId `groupId`) |
+| `layout` | starter layout (the NId `artifactId`); used by `new`, ignored when rendering |
+| `version` | theme version (the NId `version`); optional when the repository has one version |
+
+Because rendering does not need a layout, `classic#1.0` is accepted as a theme
+shorthand meaning “name `classic`, no layout, version `1.0`”. This is
+theme-specific: a raw Nuts `NId` reads `classic#1.0` as an artifactId with a
+missing groupId. For strict NId semantics with an absent layout, write
+`classic:#1.0` (empty artifactId); for a full id, write
+`classic:medium#1.0`.
+
+The named form is equivalent:
+
+```tson
+theme(name: "classic", layout: "medium", version: "1.0")
+```
+
+An optional repository selector may be prefixed when several repositories contain
+the same theme:
+
+```tson
+theme("@local/classic:medium#1.0")
+```
+
+### Theme repositories
+
+`theme-repositories(...)` is an ordered list: the first repository that contains
+the theme wins. Entries are either a named location or the reserved `default`
+alias (the official GitHub templates repository).
+
+```tson
+theme-repositories(
+    "./my-themes"                    // generated alias repo-1
+    work: "~/ntexup-themes"
+    default                          // github://thevpc/ntexup-templates
+)
+```
+
+If no `theme-repositories(...)` declaration is present, `default` is used.
+A local folder literally named `default` must be written `./default` so it is
+not confused with the alias.
+
+### Extension repositories
+
+`extension-repositories(...)` configures where `import(...)` resolves extension
+jars from. It has the same ordered-list shape:
+
+```tson
+extension-repositories(
+    local: "./extensions"
+    default
+)
+
+import("stdlib")
+```
+
+`default` keeps the Nuts/Maven repositories already configured for the
+workspace. A local or remote repository may be added explicitly:
+
+```tson
+extension-repositories(
+    maven: "https://repo.example.com/releases"
+    default
+)
+```
+
+The declarations must appear before the `theme(...)` / `import(...)` they apply
+to. Local repository paths are resolved relative to the project root. Later
+declarations replace earlier ones.
+
+> Existing decks that use `include(".../theme")` keep working. `normalize` treats
+> such an include as a regular include (it copies the folder into `imports/`); use
+> `theme(...)` to get theme-aware resolution and long ids.
 
 ## Theme Variables
 
@@ -47,19 +129,18 @@ themeShowPalette := false
 documentColors := arrayLeftRotate(["#26355D", ...], either((documentColorAccent - 1), 0))
 ```
 
-Because `:=` only applies when the variable is **undefined**, you override any theme default in `main.ntx` by setting it *before* the include:
+Because `:=` only applies when the variable is **undefined**, you override any theme default in `main.ntx` by setting it *before* the `theme(...)` declaration:
 
 ```tson
-themeName = "eniso"
 documentColorAccent = 2      // expected accent index (0..11)
 documentTitle = "My Book"
 themeShowPalette = true
-include("github://thevpc/ntexup-templates/${themeName}/v1.0/theme")
+
+theme("eniso:medium#1.0")
 ```
 
 | Variable | Effect |
 |----------|--------|
-| `themeName` | selects theme folder |
 | `documentTitle` / `documentSubtitle` / `documentAuthor` / `documentDate` / `documentVersion` | cover metadata |
 | `documentColorAccent` | accent color index in palette (0..11) |
 | `documentColors` | the 12-color palette array |
@@ -85,6 +166,52 @@ With other templates:
 nuts ntexup new --template=ibtihel:medium
 nuts ntexup new --template=eniso:small
 ```
+
+## Template Repository Format
+
+`ntexup-repository.tson` caches everything needed to select a theme version in
+one read: name, version, binary compatibility, layouts and the recommended layout.
+It is a table fragment: the first row is the header, the following rows are data.
+
+```tson
+// ntexup-repository.tson
+{name, version, binaries, layouts, recommended}
+{classic, "1.0", "1.2.0.0", [small, medium, large], medium}
+{ibtihel, "1.0", "1.1.0.0", [small, medium, large], medium}
+```
+
+`build-repo` also derives one compatibility-filtered index per binary version
+referenced by the theme files:
+
+```text
+ntexup-repository-1.2.0.0.tson   # classic, meridian, ...
+ntexup-repository-1.1.0.0.tson   # ibtihel, ...
+```
+
+The named `theme(name:..., layouts:..., ...)` form is still accepted, so an
+older or hand-written index keeps working. The theme version file remains the
+source of truth from which the compact index is generated:
+
+```tson
+// classic/v1.0/ntexup-theme.tson
+theme(
+    name: "classic"
+    version: "1.0"
+    binaries: "1.2.0.0"
+    layouts: [small, medium, large]
+    recommended: "medium"
+)
+```
+
+When the index has `layouts`, the loader does not need to open the theme file at
+all. If an older or manual index omits `layouts`, it falls back to the theme
+file and then to scanning the `templates/` folders. Run
+`nuts ntexup build-repo .` after changing a theme so the index and derived
+binary indexes are regenerated. The metadata normally lives in
+`<theme>/<version>/ntexup-theme.tson`; a theme-level
+`<theme>/ntexup-theme.tson` is accepted as a fallback shared by all versions.
+The legacy flat `template(name:..., layout:..., version:...)` entries are still
+read, so old repositories keep working.
 
 ## The Template Structure
 
@@ -183,16 +310,23 @@ styles {
 }
 ```
 
-Host it on GitHub and reference it:
+Host it on GitHub and reference it through a repository:
 
 ```tson
-include("github://youruser/yourrepo/mytheme/v1.0/theme")
+theme-repositories(
+    mine: "github://youruser/yourrepo"
+    default
+)
+theme("mytheme:medium#1.0")
 ```
 
 Or keep it local:
 
 ```tson
-include("themes/mytheme/*.ntx")
+theme-repositories(
+    local: "./themes"
+)
+theme("mytheme:medium#1.0")
 ```
 
 ## Theme Inheritance
@@ -200,11 +334,10 @@ include("themes/mytheme/*.ntx")
 Set a theme as base and add your own overrides:
 
 ```tson
-themeName = "classic"
 documentColorAccent = 1
-include("github://thevpc/ntexup-templates/${themeName}/v1.0/theme")
+theme("classic:medium#1.0")
 
-// Your overrides AFTER the theme include:
+// Your overrides AFTER the theme declaration:
 styles {
     title: { font-size: 3%P }
 }
@@ -212,10 +345,40 @@ styles {
 
 Later definitions win.
 
+## Portable Presentations
+
+A portable deck keeps every resource inside its own folder: no `github://`
+include, no absolute path, no theme fetched at render time.
+
+```bash
+nuts ntexup portable .          # check; exit 1 when the deck is not portable
+nuts ntexup normalize .         # fix in place
+nuts ntexup normalize . -o dist # write a normalized copy to dist/
+nuts ntexup normalize . -o dist.zip
+```
+
+`normalize`:
+
+- copies external themes into `themes/<name>/v<version>/theme`,
+- copies external `include(...)` files/folders into `imports/`,
+- copies external images/files into `assets/`,
+- adds or refreshes `theme-repositories(local: "./themes", ...)`,
+- rewrites safe path literals to their new relative locations,
+- rewrites `theme(...)` to its long `@local/name:layout#version` id,
+- rewrites `import("stdlib")` to the long NId
+  `import("net.thevpc.ntexup:ntexup-extension-stdlib#1.2.0.0")`.
+
+Glob includes outside the project and references built from computed expressions
+are reported as warnings instead of being copied blindly. The command is
+idempotent: a second run copies nothing and rewrites nothing.
+
 ## Troubleshooting
 
 - **"repository template not found"** — benign warnings on first run.
-- **Theme not found** — network access to GitHub required (the clone uses an embedded JGit provider; the system `git` tool is not needed unless you request `--git-provider system`).
+- **Theme not found** — check the `theme-repositories(...)` order; add a local
+  repository or use the `default` GitHub alias.
+- **Theme not portable** — run `nuts ntexup normalize .`, then
+  `nuts ntexup portable .`.
 - **Wrong template name** — check `nuts ntexup list-templates`.
 
 ## Related
