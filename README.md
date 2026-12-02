@@ -1,243 +1,247 @@
-# ntexup
+<div align="center">
 
+<img src="documentation/website/screenshots/00-banner.png" alt="ntexup — a declarative, text-based document and presentation generator" width="820">
 
-![](documentation/website/splash.png)
+**Write documents and slides like code.**
 
-Download documentation here : [ntexup-doc.pdf](documentation/website/ntexup-doc.pdf)
+Real math, diagrams, plots, and 3D — in plain text, rendered to PDF, HTML, or the screen.
 
-![](documentation/website/ex02.png)
+[![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg?style=flat-square)](LICENSE)
+[![Java 25](https://img.shields.io/badge/Java-25-orange.svg?style=flat-square)](https://adoptium.net/)
+[![Maven](https://img.shields.io/badge/Maven-3.9%2B-C71A36.svg?style=flat-square)](https://maven.apache.org/)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](#contributing)
 
-![](documentation/website/ex03.png)
+[Documentation](documentation/website/ntexup-doc.pdf) ·
+[Quick start](#quick-start) ·
+[Example deck](https://github.com/thevpc/ntexup-doc-slides) ·
+[Templates](https://github.com/thevpc/ntexup-templates)
 
-# ntexup – Declarative Document & Presentation Generator
-
-**ntexup** is an open-source, text-based document and presentation generator designed to make the creation of professional, math-heavy, and reusable teaching materials effortless.
-
-It is built on **Java**, **Nuts**, and **TSON**, combining the simplicity of Markdown with the power of LaTeX and the flexibility of template-driven document generation — all while being version-control friendly.
-
----
-
-## **Why ntexup?**
-
-As a teacher and researcher, I struggled with existing tools:
-
-- **PowerPoint** is too manual and slow, especially for writing math equations or customizing figures.
-- **LaTeX** is powerful but overkill for simple slides, with complex setups and dependency issues.
-- **Asciidoctor** comes close but suffers from Ruby environment problems, limited equation rendering, lack of built-in figure mechanisms, and no native support for animations.
-
-**ntexup** solves these issues by providing a **declarative, text-based** solution that is:
-
-- Easy to write and maintain.
-- **Math- and diagram-friendly** (built-in LaTeX-style math, UML, Gantt, network diagrams).
-- **Composable and reusable** (templates, components, modular content).
-- Fully **Git-friendly**.
+</div>
 
 ---
 
-## **Features**
+## Why ntexup?
 
-- **TSON-based syntax** (Typesafe Object Notation): more readable and powerful than JSON/YAML.
-- **Text-based, declarative approach**: focus on content, not layout.
-- **CSS-like theming**:
-  ```tson
-  styles: {
-      "*" : { color: blue, font-size: 10 },
-      title: { font-size: 50, bold: true, color: red }
-  }
-  ```
-- **Template engine** with variables, loops, and conditions:
-  ```tson
-  @define course(titleComponent, title) {
-      page {
-          text(either(title, "Title"), at: top)
-          if(showRectangle){
-            rectangle(size: (50, 50), color: red, rotate: 45)
-          }
-      }
-  }
-  ```
-- **Multi-file support** with `include`, even from GitHub.
-- **Shapes**: rectangles, circles, polygons, arrows, pies, donuts, cylinders, etc.
-- **Responsive layouts**: grid, group, relative positioning.
-- **Diagrams**: UML, network diagrams, Gantt charts, wireframes.
-- **Plots**: plot2d with curves, etc.
-- **Multiple text formats**:
-    - LaTeX-style math equations.
-    - Markdown.
-    - NTF for syntax highlighting.
-- **Images**: PNG, JPEG, SVG, GIF (animated).
-- **Source code syntax highlighting**.
-- **PDF and Swing-based on-screen rendering**.
-- **Version-control friendly**.
-- **Extensible via Java**, with automatic library resolution through **Nuts**.
+Slides should be as easy to write, review, and reuse as code.
 
-*(Animations are planned but not yet implemented.)*
+**PowerPoint** is manual and binary. **LaTeX** is powerful but heavy for everyday decks.
+**Markdown** tooling is pleasant to write but falls short on equations, figures, and layout.
+
+ntexup sits in the middle: a text-first format with the visual range of a presentation
+tool and the workflow of a software project.
+
+| | |
+|---|---|
+| **Declarative** | Describe content and layout; ntexup handles positioning, pagination, and rendering. |
+| **Math-native** | LaTeX equations are first-class, inline or display. |
+| **Diagram-ready** | PlantUML, plot2d, 2D shapes, 3D scenes, and images in the same document. |
+| **Reusable** | Components, themes, and templates keep large decks consistent. |
+| **Git-friendly** | Plain `.ntx` files mean readable diffs, branches, and code review. |
+| **Extensible** | Add node types, functions, and renderers with the Java extension API. |
 
 ---
 
-## **Why TSON?**
+## See it in action
 
-TSON is a **superset of JSON** that is more readable and flexible than YAML or XML. It powers ntexup's documents with:
+A single `.ntx` file on the left, the rendered page on the right — source code, a plot,
+LaTeX math, shapes, and a UML diagram on one slide.
 
-- **Functions**.
-- **Variables** and **expressions**.
-- **Loops and conditions**.
-- **Reusable components**.
+![Source and rendered output](documentation/website/screenshots/05-more-elaborate-example.png)
 
-Example:
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="documentation/website/screenshots/23-grid-layouts.png" alt="Grid layouts and spanning"><br>
+      <sub><b>Responsive layouts</b> — grids, weights, colspan, rowspan</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="documentation/website/screenshots/29-complex-3d-scenes.png" alt="Complex 3D scenes"><br>
+      <sub><b>3D scenes</b> — boxes, spheres, pyramids, helices</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="documentation/website/screenshots/31-plot-lines.png" alt="Plot lines and areas"><br>
+      <sub><b>Plots</b> — curves, areas, and mathematical functions</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="documentation/website/screenshots/33-network-diagrams.png" alt="Network diagrams"><br>
+      <sub><b>Network diagrams</b> — infrastructure maps from PlantUML</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="documentation/website/screenshots/32-gantt-diagrams.png" alt="Gantt diagrams"><br>
+      <sub><b>Gantt charts</b> — timelines, dependencies, milestones</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="documentation/website/screenshots/16-color-functions.png" alt="Color functions and gradients"><br>
+      <sub><b>Styling</b> — CSS-like themes, gradients, color functions</sub>
+    </td>
+  </tr>
+</table>
 
-```tson
-for(i: [1 -> 2]) {
-    course(title: "My Title Page $i") {
-        eq("x = \\frac{-b \\pm \\sqrt {b^2-4ac}}{2a}", at: (50, 50))
-    }
-}
-```
-
----
-
-## **Use Cases**
-
-- **Teaching materials and lectures**: create modular slides where chapters can be reused across courses.
-- **Scientific presentations**: easily integrate math equations and diagrams.
-- **Technical documentation**: generate PDFs or web-ready slides.
-- **Version-controlled content**: ideal for Git workflows.
-
----
-
-## **Technology Stack**
-
-- **Language**: Java 17 (the enforced build baseline).
-- **Package manager**: [Nuts](https://github.com/thevpc/nuts).
-- **Document syntax**: [TSON](https://github.com/thevpc/tson).
-- **Rendering**: Swing viewer, PDF generator, and web-based image rendering.
-
----
-
-## **Installation**
-
-### **Prerequisites**
-
-- JDK 17 (for example, Temurin or OpenJDK).
-- Maven 3.9 or later.
-- [Nuts](https://github.com/thevpc/nuts) installed.
-
-### **Setup**
-
-```bash
-nuts install ntexup
-```
-
-Or clone the repository:
-
-```bash
-git clone https://github.com/thevpc/ntexup.git
-cd ntexup
-mvn package
-```
-
-The build uses the repository settings committed in `.mvn/`; do not depend on
-a workstation-specific Maven mirror. To run the complete reactor locally:
-
-```bash
-mvn verify
-```
+The full feature tour is available as a ready-to-run deck:
+[ntexup-doc-slides](https://github.com/thevpc/ntexup-doc-slides).
 
 ---
 
-## **Usage Example**
+## Quick start
 
-Create a file `slides.ntx`:
+### 1. Install Nuts
 
-```tson
-styles: {
-    title: { font-size: 48, bold: true, color: red }
-}
-
-page {
-    text("Welcome to ntexup!", style: title, at: top)
-    ¶ This is an equation
-    equation("x = \\frac{-b \\pm \\sqrt {b^2-4ac}}{2a}", at: (50, 50))
-}
-```
-
-Render it:
-
-```bash
-ntexup --open slides.ntx
-```
-
-## Where to start
-you can start with the existing documentation and play with it.
-
-first install nuts package manager (if you didnt already)
+Nuts is the package manager that distributes and runs ntexup.
 
 ```bash
 curl -s https://thevpc.net/nuts/install-latest.sh | bash
-# make sure you restart your terminal for the nuts command to be loaded into your environment
-
+# restart your terminal so the `nuts` command is available
 ```
 
-then install ntexup
+### 2. Install ntexup
 
 ```bash
 nuts -y install ntexup
 ```
 
-now you can try if it is well working by showing documentation
+### 3. Create and preview a deck
+
+```bash
+mkdir my-deck && cd my-deck
+nuts ntexup new -t=classic:medium --show
+```
+
+The viewer refreshes automatically whenever you save a `.ntx` file.
+To browse the built-in documentation deck instead:
 
 ```bash
 nuts ntexup documentation
 ```
 
-now lets try to make some changes and check for the results
+### 4. Render
 
 ```bash
-git clone ntexup-doc-slides
-cd ntexup-doc-slides
-# do your updates in this folder, it should be straightforward
+nuts ntexup pdf   . -o my-deck.pdf      # vector PDF
+nuts ntexup image . -o target/img       # one PNG per page
+nuts ntexup html  .                     # browser-ready HTML
+nuts ntexup check .                     # validate every page, write nothing
+```
 
-# finally render the folder
-nuts ntexup show .
+PDF and image rendering work headless. The interactive viewer needs a display.
+
+---
+
+## A taste of the syntax
+
+```tson
+documentColorAccent = 3
+theme("classic:medium#1.0")
+
+content-slide(title: "Why ntexup?", variant: 2) {
+    body {
+        grid(1, 4) {
+            text("Write it. Render it. Version it.", font-size: 4%P, font-bold)
+            ¶ Math, diagrams, and plots live next to your text.
+            eq("x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}", at: center)
+            rectangle(size: (120, 60), background: cornflowerblue, at: center)
+        }
+    }
+}
+```
+
+Documents are written in **TSON**, a human-readable superset of JSON. On top of it,
+ntexup adds variables, expressions, loops, conditionals, functions, and reusable
+components — so a deck can be generated as well as written.
+
+```tson
+@define metric(label, value) {
+    group {
+        text(value, font-size: 8%P)
+        text(label, font-size: 2%P)
+    }
+}
+
+for(i: [1 -> 3]) {
+    metric("Section " + i, i * 100)
+}
 ```
 
 ---
 
-## **Repository**
+## What you can build
 
-- **License**: [GPLv3](LICENSE).
-- **Source**: [https://github.com/thevpc/ntexup](https://github.com/thevpc/ntexup).
-- **Status**: Usable, actively used for teaching, still evolving.
-
-## Related Repositories
-
-- [ntexup-doc-slides](https://github.com/thevpc/ntexup-doc-slides):  
-  A comprehensive slide deck demonstrating all ntexup features, components, and layouts — a perfect reference and testbed for themes and templates.
-
-- [ntexup-templates](https://github.com/thevpc/ntexup-templates):  
-  A curated collection of reusable templates and themes to kickstart your ntexup presentations and documents.
----
+| Authoring | Content | Output |
+|---|---|---|
+| TSON syntax · variables, loops, conditions · reusable components · themes and templates · CSS-like styles · multi-file projects and GitHub includes | LaTeX math · Markdown and rich text · syntax-highlighted code · 2D and 3D shapes · plot2d · PlantUML UML, Gantt, network, and wireframe diagrams · tables and scoreboards · PNG, JPEG, SVG, GIF, WebP, and AVIF images | Vector PDF · HTML · PNG images · live auto-refreshing viewer · headless CLI · Java extension API |
 
 ---
 
-## **Contributing**
+## Documentation
 
-Contributions are welcome! Feel free to:
-
-- Submit issues.
-- Propose features.
-- Create pull requests.
+| Resource | What is inside |
+|---|---|
+| [User guide](documentation/user-guide/00-index.md) | Installation, document structure, styling, diagrams, output, troubleshooting |
+| [Developer guide](documentation/developer-guide/00-index.md) | Engine pipeline, extension development, programmatic API, testing |
+| [CLI reference](documentation/user-guide/25-cli-reference.md) | Every command and option |
+| [PDF manual](documentation/website/ntexup-doc.pdf) | Printable version of the documentation |
 
 ---
 
-## **Author**
+## Under the hood
+
+| Piece | Role |
+|---|---|
+| **Java 25** | Runtime, rendering, and extension language |
+| **Nuts** | Package management, dependency resolution, and application bootstrap |
+| **TSON** | The data notation that `.ntx` documents are built on |
+| **Java2D + Swing** | Shared drawing model behind the PDF, HTML, image, and screen renderers |
+
+Building from source requires **JDK 25** and **Maven 3.9+**:
+
+```bash
+git clone https://github.com/thevpc/ntexup.git
+cd ntexup
+mvn verify
+```
+
+The reactor uses the repository settings committed in `.mvn/`; no workstation-specific
+Maven mirror is required.
+
+---
+
+## Related projects
+
+| Project | Description |
+|---|---|
+| [ntexup-doc-slides](https://github.com/thevpc/ntexup-doc-slides) | A complete deck that demonstrates every feature, component, and layout |
+| [ntexup-templates](https://github.com/thevpc/ntexup-templates) | Themes and project templates to start from |
+| [Nuts](https://github.com/thevpc/nuts) | The package manager behind ntexup |
+| [TSON](https://github.com/thevpc/tson) | The syntax that powers `.ntx` documents |
+
+---
+
+## Contributing
+
+Contributions are welcome — bug reports, feature proposals, documentation fixes, and
+pull requests.
+
+- Open an [issue](https://github.com/thevpc/ntexup/issues) for bugs or ideas.
+- Run `mvn verify` before submitting code changes.
+- Validate decks with `nuts ntexup check .`.
+- Read the [developer guide](documentation/developer-guide/00-index.md) before adding
+  node types, functions, or renderers.
+
+If you use an IDE, install `.ntx` syntax highlighting with:
+
+```bash
+nuts ntexup install-editor-syntax=vim vscode kate intellij gedit notepad-plus-plus
+```
+
+Keep only the editors you actually use.
+
+---
+
+## Author & license
 
 Developed and maintained by [thevpc](https://github.com/thevpc).
 
-## Best practices
-### add Idea Syntax Highlighting
-If you are using one of the main editors, you would find it interesting to consider syntax highlighting of ntx files.
-run the following (you can retain only the editor you are using)
-```bash
-nuts ntexup --install-editor-syntax vim kate intellij gedit vscode notepad++ 
-```
+Released under the [GNU Lesser General Public License v3](LICENSE).
