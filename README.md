@@ -203,8 +203,8 @@ cd ntexup
 mvn verify
 ```
 
-The reactor uses the repository settings committed in `.mvn/`; no workstation-specific
-Maven mirror is required.
+The reactor resolves its dependencies from Maven Central and the `thevpc` repository
+configured in the root POM.
 
 ---
 
