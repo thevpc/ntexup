@@ -34,8 +34,8 @@ class NTxThemePortabilityTest {
         Path project = tempDir.resolve("project");
         Files.createDirectories(project);
         Files.writeString(project.resolve("main.ntx"),
-                "theme-repositories(local: \"" + slash(repo) + "\")\n"
-                        + "theme(\"mytheme:medium#1.0\")\n"
+                "theme-repositories(\"" + slash(repo) + "\")\n"
+                        + "theme(\"mytheme#1.0\")\n"
                         + "cover-slide()\n"
                         + "page { text(\"Hello portable\") }\n");
 
@@ -46,7 +46,7 @@ class NTxThemePortabilityTest {
         assertEquals(2, doc.pages().size());
         assertEquals(1, impl.getUsedThemes().size());
         assertEquals("mytheme", impl.getUsedThemes().get(0).themeId().name());
-        assertEquals("local", impl.getUsedThemes().get(0).repositoryName());
+        assertEquals("theme-repo", impl.getUsedThemes().get(0).repositoryName());
 
         NTxPortabilityTool tool = new NTxPortabilityTool();
         assertFalse(tool.check(engine, NPath.of(project.toString())).isPortable());
@@ -54,8 +54,8 @@ class NTxThemePortabilityTest {
         assertEquals(1, result.copied().size());
         assertTrue(Files.isRegularFile(project.resolve("themes/mytheme/v1.0/theme/mytheme.ntx")));
         String main = Files.readString(project.resolve("main.ntx"));
-        assertTrue(main.contains("theme(\"@local/mytheme:medium#1.0\")"), main);
-        assertTrue(main.contains("theme-repositories(local: \"./themes\")"), main);
+        assertTrue(main.contains("theme(\"@themes/mytheme#1.0\")"), main);
+        assertTrue(main.contains("theme-repositories(\"./themes\""), main);
         assertTrue(tool.check(engine, NPath.of(project.toString())).isPortable());
     }
 

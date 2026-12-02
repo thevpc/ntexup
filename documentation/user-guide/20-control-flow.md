@@ -24,7 +24,7 @@ themeShowPalette := false
 // In main.ntx — overrides applied BEFORE the theme
 documentColorAccent = 3            // beats the theme default `:= 0`
 documentTitle = "ntexup"
-theme("eniso:medium#1.0")
+theme("eniso#1.0")
 // theme's `documentColorAccent := 0` is ignored: already defined (3)
 ```
 
@@ -164,7 +164,7 @@ cannot hold a `${...}` of its own: put other computed values outside the `cases`
 ```tson
 include("01-styles/*.ntx")
 include("02-pages/**/*.ntx")
-theme("eniso:medium#1.0")
+theme("eniso#1.0")
 
 import("shapes2d", "plantuml", "plot2d")
 ```
@@ -189,7 +189,7 @@ text(x)           // 0
 
 ```tson
 documentColorAccent = 2                 // override theme's `:=` default
-theme("eniso:medium#1.0")
+theme("eniso#1.0")
 
 titles = ["Introduction", "Methods", "Results"]
 

@@ -3,6 +3,7 @@ package net.thevpc.ntexup.engine.repo;
 import net.thevpc.ntexup.api.engine.NTxCompiledDocument;
 import net.thevpc.ntexup.api.engine.NTxCompiledPage;
 import net.thevpc.ntexup.api.engine.NTxEngine;
+import net.thevpc.ntexup.api.engine.NTxRepository;
 import net.thevpc.ntexup.api.engine.NTxThemeId;
 import net.thevpc.ntexup.api.renderer.NTxNodeRendererConfig;
 import net.thevpc.ntexup.api.source.NTxSource;
@@ -181,9 +182,10 @@ public class NTxPortabilityTool {
         NPath assetsRoot = destRoot.resolve(DEFAULT_ASSETS_FOLDER);
         NPath themesRoot = destRoot.resolve(DEFAULT_THEMES_FOLDER);
         NPath importsRoot = destRoot.resolve(DEFAULT_IMPORTS_FOLDER);
+        String localRepositoryName = NTxRepository.deriveName("./" + DEFAULT_THEMES_FOLDER);
 
         // 1. Vendor every theme under themes/, even when it already lives inside the
-        // project, so the rewritten @local id always resolves through the local repository.
+        // project, so the rewritten id always resolves through the local repository.
         Map<String, NPath> vendoredThemeSources = new LinkedHashMap<>();
         Map<String, String> longThemeIds = new LinkedHashMap<>();
         for (NTxCompiledDocumentImpl.ThemeUse use : doc.getUsedThemes()) {
@@ -192,7 +194,6 @@ public class NTxPortabilityTool {
                 continue;
             }
             String version = inferVersion(themePath, use.themeId());
-            String layout = firstNonBlank(use.themeId().layout(), inferLayout(themePath));
             NPath target = themesRoot.resolve(use.themeId().name()).resolve("v" + version).resolve("theme");
             boolean alreadyThere = themePath.normalize().toAbsolute().equals(target.normalize().toAbsolute());
             boolean copiedWithProject = themePath.startsWith(projectRoot)
@@ -211,18 +212,16 @@ public class NTxPortabilityTool {
             // keep the version-level theme metadata (layout recommendation) too
             NPath versionFolder = themePath.parent();
             if (versionFolder != null && target.parent() != null) {
-                for (String meta : new String[]{"ntexup-theme.tson", "ndoc-theme.tson"}) {
-                    NPath metaSource = versionFolder.resolve(meta);
-                    NPath metaTarget = target.parent().resolve(meta);
-                    if (metaSource.isRegularFile() && !metaTarget.exists()) {
-                        metaTarget.mkParentDirs();
-                        metaSource.copyTo(metaTarget);
-                    }
+                NPath metaSource = versionFolder.resolve("ntexup-theme.tson");
+                NPath metaTarget = target.parent().resolve("ntexup-theme.tson");
+                if (metaSource.isRegularFile() && !metaTarget.exists()) {
+                    metaTarget.mkParentDirs();
+                    metaSource.copyTo(metaTarget);
                 }
             }
             vendoredThemeSources.put(themePath.toString(), target);
-            longThemeIds.put(themePath.toString(), "@local/" + use.themeId().name()
-                    + (layout == null ? "" : ":" + layout) + "#" + version);
+            longThemeIds.put(themePath.toString(), "@" + localRepositoryName + "/" + use.themeId().name()
+                    + "#" + version);
         }
 
         // 2. Rewrite imports to their long NIds.
@@ -268,7 +267,7 @@ public class NTxPortabilityTool {
         }
         if (!longThemeIds.isEmpty() && repoSource != null && repoSource.isRegularFile()
                 && ensureLocalRepositoryInAllCalls(repoSource, "./" + DEFAULT_THEMES_FOLDER)) {
-            result.rewritten().add(repoSource + " : theme-repositories added local: \"./" + DEFAULT_THEMES_FOLDER + "\"");
+            result.rewritten().add(repoSource + " : theme-repositories added \"./" + DEFAULT_THEMES_FOLDER + "\"");
         }
         NPath mainFile = defaultMainFile(doc, destRoot, projectRoot);
         if (!longThemeIds.isEmpty() && mainFile != null && mainFile.isRegularFile()
@@ -508,9 +507,9 @@ public class NTxPortabilityTool {
                 result.add(new Issue(source, use.declaredId(), themePath.toString(),
                         "theme lives outside the project", true));
             }
-            if (use.themeId() == null || use.themeId().layout() == null || use.themeId().version() == null) {
+            if (use.themeId() == null || use.themeId().version() == null) {
                 result.add(new Issue(source, use.declaredId(), null,
-                        "theme id is not fully qualified (name:layout#version)", false));
+                        "theme id is not fully qualified (name#version)", false));
             }
         }
         for (NTxCompiledDocumentImpl.ImportUse use : doc.getUsedImports()) {
@@ -765,26 +764,6 @@ public class NTxPortabilityTool {
         return "1.0";
     }
 
-    private String inferLayout(NPath themePath) {
-        NPath versionFolder = themePath.parent();
-        if (versionFolder != null) {
-            for (String name : new String[]{"ntexup-theme.tson", "ndoc-theme.tson"}) {
-                NPath info = versionFolder.resolve(name);
-                if (info.isRegularFile()) {
-                    try {
-                        String text = info.readString();
-                        Matcher m = Pattern.compile("recommended\\s*:\\s*[\"']([^\"']+)[\"']").matcher(text);
-                        if (m.find()) {
-                            return m.group(1);
-                        }
-                    } catch (RuntimeException ignored) {
-                    }
-                }
-            }
-        }
-        return "medium";
-    }
-
     private boolean rewriteLiteral(NPath file, String oldValue, String newValue) {
         if (!file.isRegularFile() || oldValue == null || newValue == null || oldValue.equals(newValue)) {
             return false;
@@ -864,7 +843,7 @@ public class NTxPortabilityTool {
     }
 
     /**
-     * Adds or refreshes the {@code local: "..."} entry in every
+     * Adds or refreshes the local folder entry in every
      * {@code theme-repositories(...)} declaration of the file. Returns true when
      * the file changed.
      */
@@ -905,27 +884,32 @@ public class NTxPortabilityTool {
     }
 
     private String injectLocalRepository(String body, String localPath) {
-        Matcher local = Pattern.compile("local\\s*:\\s*([\"'])[^\"']*\\1").matcher(body);
-        if (local.find()) {
-            return local.replaceFirst(Matcher.quoteReplacement("local: \"" + localPath + "\""));
+        String quoted = "\"" + localPath + "\"";
+        String singleQuoted = "'" + localPath + "'";
+        Matcher legacy = Pattern.compile("local\\s*:\\s*([\"'])[^\"']*\\1").matcher(body);
+        if (legacy.find()) {
+            return legacy.replaceFirst(Matcher.quoteReplacement(quoted));
+        }
+        if (body.contains(quoted) || body.contains(singleQuoted)) {
+            return body;
         }
         if (body.trim().isEmpty()) {
-            return "local: \"" + localPath + "\"";
+            return quoted;
         }
-        return "local: \"" + localPath + "\", " + body;
+        return quoted + ", " + body;
     }
 
     /**
      * A {@code theme(...)} is resolved at compile time, so a
      * {@code theme-repositories(...)} that appears after it cannot help it.
      * Guarantee a local repository declaration at the top of the main file, and
-     * put {@code local} in every existing declaration of that file.
+     * put the local folder in every existing declaration of that file.
      */
     private boolean localRepositoryAtTop(NPath file, String localPath) {
         String text = file.readString(StandardCharsets.UTF_8);
         boolean changed = false;
         if (!text.stripLeading().startsWith("theme-repositories")) {
-            text = "theme-repositories(local: \"" + localPath + "\", default)\n\n" + text;
+            text = "theme-repositories(\"" + localPath + "\")\n\n" + text;
             file.writeString(text, StandardCharsets.UTF_8);
             changed = true;
         }
@@ -960,14 +944,5 @@ public class NTxPortabilityTool {
             }
         }
         return -1;
-    }
-
-    private String firstNonBlank(String... values) {
-        for (String v : values) {
-            if (v != null && !v.trim().isEmpty()) {
-                return v.trim();
-            }
-        }
-        return null;
     }
 }

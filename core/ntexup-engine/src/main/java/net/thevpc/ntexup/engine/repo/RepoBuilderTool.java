@@ -2,6 +2,7 @@ package net.thevpc.ntexup.engine.repo;
 
 import net.thevpc.ntexup.api.log.NTxLogger;
 import net.thevpc.nuts.artifact.NVersion;
+import net.thevpc.nuts.elem.NElement;
 import net.thevpc.nuts.elem.NElementReader;
 import net.thevpc.nuts.io.NPath;
 import net.thevpc.nuts.text.NMsg;
@@ -139,41 +140,42 @@ public class RepoBuilderTool {
             recommended = layouts.contains("medium") ? "medium" : (layouts.isEmpty() ? null : layouts.get(0));
         }
         String[] binaries = existing.binaries().toArray(new String[0]);
+        RepoEntry entry = new RepoEntry(themeName, version, List.of(binaries), layouts, recommended);
 
         NPath metaFile = versionFolder.resolve("ntexup-theme.tson");
         try (PrintStream out = metaFile.getPrintStream()) {
-            out.println("theme(");
-            out.println("    name: " + quote(themeName));
-            out.println("    version: " + quote(version));
-            out.println("    binaries: " + binariesValue(binaries));
-            if (!layouts.isEmpty()) {
-                out.println("    layouts: " + layoutsValue(layouts));
-            }
-            if (recommended != null) {
-                out.println("    recommended: " + quote(recommended));
-            }
-            out.println(")");
+            out.println("{name, version, binaries, layouts, recommended}");
+            writeRow(out, entry);
         }
-        return new RepoEntry(themeName, version, List.of(binaries), layouts, recommended);
+        NPath legacyMeta = versionFolder.resolve("ndoc-theme.tson");
+        if (legacyMeta.isRegularFile()) {
+            legacyMeta.delete();
+            log.log(NMsg.ofC("removed legacy theme metadata %s", legacyMeta));
+        }
+        return entry;
     }
 
     private void writeRepositoryFile(NPath file, List<RepoEntry> entries) {
         try (PrintStream out = file.getPrintStream()) {
             out.println("{name, version, binaries, layouts, recommended}");
             for (RepoEntry entry : entries) {
-                out.print("{");
-                out.print(nameValue(entry.name));
-                out.print(", ");
-                out.print(quote(entry.version));
-                out.print(", ");
-                out.print(binariesValue(entry.binaries.toArray(new String[0])));
-                out.print(", ");
-                out.print(entry.layouts == null || entry.layouts.isEmpty() ? "[]" : layoutsValue(entry.layouts));
-                out.print(", ");
-                out.print(entry.recommended == null ? "null" : nameValue(entry.recommended));
-                out.println("}");
+                writeRow(out, entry);
             }
         }
+    }
+
+    private void writeRow(PrintStream out, RepoEntry entry) {
+        out.print("{");
+        out.print(nameValue(entry.name));
+        out.print(", ");
+        out.print(quote(entry.version));
+        out.print(", ");
+        out.print(binariesValue(entry.binaries.toArray(new String[0])));
+        out.print(", ");
+        out.print(entry.layouts == null || entry.layouts.isEmpty() ? "[]" : layoutsValue(entry.layouts));
+        out.print(", ");
+        out.print(entry.recommended == null ? "null" : nameValue(entry.recommended));
+        out.println("}");
     }
 
     private void cleanupDerived(NPath repository, Set<String> binaryVersions) {
@@ -230,17 +232,20 @@ public class RepoBuilderTool {
             if (folder == null) {
                 continue;
             }
-            for (String fileName : new String[]{"ntexup-theme.tson", "ndoc-theme.tson"}) {
-                NPath file = folder.resolve(fileName);
-                if (file.isRegularFile()) {
-                    try {
-                        NTxThemeMeta meta = NTxThemeMeta.parse(NElementReader.ofTson().read(file));
-                        if (!meta.isEmpty()) {
-                            return meta;
-                        }
-                    } catch (RuntimeException ex) {
-                        log.log(NMsg.ofC("unable to parse theme metadata '%s' : %s", file, ex).asWarning());
+            NPath file = folder.resolve("ntexup-theme.tson");
+            if (file.isRegularFile()) {
+                try {
+                    NElement element = NElementReader.ofTson().read(file);
+                    NTxThemeMeta meta = NTxThemeMeta.parseThemeFile(element);
+                    if (meta.isEmpty()) {
+                        // one-time migration of the old named theme(...) form
+                        meta = NTxThemeMeta.parse(element);
                     }
+                    if (!meta.isEmpty()) {
+                        return meta;
+                    }
+                } catch (RuntimeException ex) {
+                    log.log(NMsg.ofC("unable to parse theme metadata '%s' : %s", file, ex).asWarning());
                 }
             }
         }

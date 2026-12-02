@@ -1,8 +1,8 @@
 package net.thevpc.ntexup.engine.repo;
 
 import net.thevpc.ntexup.api.util.NTxUtils;
-import net.thevpc.ntexup.api.engine.NTxEngine;
 import net.thevpc.nuts.elem.NElement;
+import net.thevpc.nuts.elem.NObjectElementBuilder;
 import net.thevpc.nuts.elem.NPairElement;
 import net.thevpc.nuts.util.NBlankable;
 
@@ -16,18 +16,13 @@ import java.util.Map;
  * {@code <theme>/<version>/ntexup-theme.tson}:
  *
  * <pre>{@code
- * theme(
- *     name: "classic"
- *     version: "1.0"
- *     binaries: "1.2.0.0"
- *     layouts: ["small", "medium", "large"]
- *     recommended: "medium"
- * )
+ * {name, version, binaries, layouts, recommended}
+ * {classic, "1.0", "1.2.0.0", [small, medium, large], medium}
  * }</pre>
  *
- * The legacy {@code template(version:"1.0", binaries:"1.2.0.0",
- * recommended:"medium")} shape is still understood; layouts are then discovered
- * from the {@code templates/} folders.
+ * The named {@code theme(...)} and {@code template(...)} shapes are still
+ * parsed by {@link #parse(NElement)} for one-time migration in
+ * {@code build-repo}; the runtime loader only reads the table shape.
  */
 public class NTxThemeMeta {
     private String name;
@@ -41,6 +36,76 @@ public class NTxThemeMeta {
         NTxThemeMeta meta = new NTxThemeMeta();
         meta.merge(element);
         return meta;
+    }
+
+    /**
+     * Reads a theme metadata file. The canonical format is a two-row table:
+     *
+     * <pre>{@code
+     * {name, version, binaries, layouts, recommended}
+     * {classic, "1.0", "1.2.0.0", [small, medium, large], medium}
+     * }</pre>
+     *
+     * The legacy named {@code theme(...)} form is not read here; only the table
+     * shape is the runtime format.
+     */
+    public static NTxThemeMeta parseThemeFile(NElement element) {
+        List<NTxThemeMeta> rows = parseTable(element);
+        return rows.isEmpty() ? new NTxThemeMeta() : rows.get(0);
+    }
+
+    /**
+     * Parses a header-row table fragment. The first row contains the column
+     * names; every following row is a data row.
+     */
+    public static List<NTxThemeMeta> parseTable(NElement element) {
+        List<NTxThemeMeta> result = new ArrayList<>();
+        if (element == null) {
+            return result;
+        }
+        List<NElement> children;
+        if (element.isFragment()) {
+            children = element.asFragment().get().children();
+        } else if (element.isArray()) {
+            children = element.asArray().get().children();
+        } else {
+            return result;
+        }
+        if (children.size() < 2) {
+            return result;
+        }
+        NElement header = children.get(0);
+        if (!header.isObject() || header.isNamed()) {
+            return result;
+        }
+        List<String> columns = new ArrayList<>();
+        for (NElement cell : header.asObject().get().children()) {
+            String column = cell.asStringValue().orElse(null);
+            if (!NBlankable.isBlank(column)) {
+                columns.add(column.trim());
+            }
+        }
+        if (columns.isEmpty()) {
+            return result;
+        }
+        for (int i = 1; i < children.size(); i++) {
+            NElement row = children.get(i);
+            List<NElement> cells = row.isObject()
+                    ? row.asObject().get().children()
+                    : row.isArray() ? row.asArray().get().children() : null;
+            if (cells != null) {
+                result.add(parseRow(columns, cells));
+            }
+        }
+        return result;
+    }
+
+    public static NTxThemeMeta parseRow(List<String> columns, List<NElement> cells) {
+        NObjectElementBuilder builder = NElement.ofObjectBuilder();
+        for (int i = 0; i < columns.size() && i < cells.size(); i++) {
+            builder.add(columns.get(i), cells.get(i));
+        }
+        return parse(builder.build());
     }
 
     public void merge(NElement element) {
@@ -275,10 +340,7 @@ public class NTxThemeMeta {
     }
 
     public List<String> binaries() {
-        if (binaries.isEmpty()) {
-            return List.of(NTxEngine.CURRENT_VERSION);
-        }
-        return binaries;
+        return List.copyOf(binaries);
     }
 
     public List<String> layoutNames() {

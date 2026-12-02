@@ -69,8 +69,8 @@ public class PdfVectorRenderer {
         double[] ps = resolvePageSize(config);
         double pageW = ps[0];
         double pageH = ps[1];
-        double usableWidth = pageW - marginLeft - marginRight - cellMargin;
-        double usableHeight = pageH - marginTop - marginBottom - cellMargin;
+        double usableWidth = pageW - marginLeft - marginRight;
+        double usableHeight = pageH - marginTop - marginBottom;
         double cellWidth = (usableWidth - (gridX - 1) * cellMargin) / gridX;
         double cellHeight = (usableHeight - (gridY - 1) * cellMargin) / gridY;
         if (cellWidth <= 0 || cellHeight <= 0) {
@@ -165,12 +165,12 @@ public class PdfVectorRenderer {
                                            NTxCompiledPage page,
                                            float cellWidth, float cellHeight, int designHeight,
                                            NTxDocumentStreamRendererConfig config) {
-        float scale = cellWidth / DESIGN_WIDTH;
         try {
             PdfBoxGraphics2D g2 = new PdfBoxGraphics2D(doc, cellWidth, cellHeight);
             try {
                 g2.setFontTextDrawer(fontDrawer);
-                g2.setTransform(AffineTransform.getScaleInstance(scale, scale));
+                g2.setTransform(AffineTransform.getScaleInstance(
+                        cellWidth / DESIGN_WIDTH, cellHeight / designHeight));
                 NTxNodeRendererConfig rconfig = new NTxNodeRendererConfig(DESIGN_WIDTH, designHeight)
                         .withAnimate(false)
                         .withPrint(true);

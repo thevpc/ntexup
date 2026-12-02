@@ -39,10 +39,10 @@ public final class NTxRepository {
     }
 
     /**
-     * Parses a plain entry of a {@code repositories(...)} declaration.
+     * Parses a plain entry of a {@code theme-repositories(...)} declaration.
      * <ul>
      *     <li>{@code default} → the official GitHub repository</li>
-     *     <li>any other value → a location, with a generated {@code repo-N} alias</li>
+     *     <li>any other value → a location whose name is derived from the location</li>
      * </ul>
      */
     public static NTxRepository parse(String spec, int index) {
@@ -53,7 +53,56 @@ public final class NTxRepository {
         if (DEFAULT_NAME.equalsIgnoreCase(s)) {
             return defaultRepository();
         }
-        return new NTxRepository("repo-" + index, s);
+        String name = deriveName(s);
+        if (name == null || name.isEmpty() || ".".equals(name) || "..".equals(name)) {
+            name = "repo-" + index;
+        }
+        return new NTxRepository(name, s);
+    }
+
+    /**
+     * Derives a readable repository name from its location:
+     * {@code github://thevpc/ntexup-templates} → {@code ntexup-templates},
+     * {@code /data/themes} → {@code themes}.
+     */
+    public static String deriveName(String location) {
+        String s = strip(location);
+        if (s == null || s.isEmpty()) {
+            return null;
+        }
+        if (DEFAULT_NAME.equalsIgnoreCase(s)) {
+            return DEFAULT_NAME;
+        }
+        if (s.startsWith("github://")) {
+            String rest = s.substring("github://".length());
+            String[] parts = rest.split("/");
+            return parts.length >= 2 ? stripGit(parts[1]) : stripGit(parts[0]);
+        }
+        if (s.startsWith("git@")) {
+            int colon = s.indexOf(':');
+            String rest = colon >= 0 ? s.substring(colon + 1) : s;
+            String[] parts = rest.split("/");
+            return stripGit(parts.length >= 2 ? parts[1] : parts[0]);
+        }
+        if (s.startsWith("http://") || s.startsWith("https://")) {
+            String rest = s.replaceFirst("^https?://", "");
+            String[] parts = rest.split("/");
+            String last = parts.length >= 1 ? parts[parts.length - 1] : rest;
+            return stripGit(last);
+        }
+        String p = s.replace('\\', '/');
+        while (p.endsWith("/")) {
+            p = p.substring(0, p.length() - 1);
+        }
+        int slash = p.lastIndexOf('/');
+        String name = slash >= 0 ? p.substring(slash + 1) : p;
+        return stripGit(name);
+    }
+
+    private static String stripGit(String name) {
+        return name != null && name.endsWith(".git")
+                ? name.substring(0, name.length() - 4)
+                : name;
     }
 
     public String name() {

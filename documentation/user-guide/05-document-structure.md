@@ -54,7 +54,7 @@ Later, `include(...)`ing a folder loads its files/folders in **lexicographic ord
 Real-world example (from doc-slides):
 
 ```tson
-theme("eniso:medium#1.0")                 // classic, meridian, lucid, eniso, ibtihel
+theme("eniso#1.0")                 // classic, meridian, lucid, eniso, ibtihel
 documentColorAccent = 0                   // 0..11
 themeShowPalette = true
 documentTitle = "ntexup"

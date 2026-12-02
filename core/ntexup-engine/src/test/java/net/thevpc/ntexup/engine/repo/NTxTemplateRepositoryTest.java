@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NTxTemplateRepositoryTest {
+    private static final String HEADER = "{name, version, binaries, layouts, recommended}";
+
     @BeforeAll
     static void nuts() {
         Nuts.require();
@@ -28,14 +30,13 @@ class NTxTemplateRepositoryTest {
     @Test
     void repositoryIndexesVersionAndThemeDeclaresLayouts(@TempDir Path tempDir) throws Exception {
         Path repo = tempDir.resolve("repo");
-        writeRepository(repo,
-                "theme(name:\"alpha\", version:\"1.0\", binaries:\"1.2.0.0\")\n"
-                        + "theme(name:\"beta\", version:\"2.0\", binaries:\"1.2.0.0\")\n");
-        writeTheme(repo, "alpha", "v1.0",
-                "theme(name:\"alpha\", version:\"1.0\", binaries:\"1.2.0.0\", layouts:[\"small\",\"medium\",\"large\"], recommended:\"medium\")",
+        // the index has no layouts, so the loader must read the theme file
+        writeRepository(repo, HEADER + "\n"
+                + "{alpha, \"1.0\", \"1.2.0.0\", [], null}\n"
+                + "{beta, \"2.0\", \"1.2.0.0\", [], null}\n");
+        writeTableTheme(repo, "alpha", "v1.0", "1.2.0.0", "medium",
                 "small", "medium", "large");
-        writeTheme(repo, "beta", "v2.0",
-                "theme(layouts:[\"small\", \"large\"], recommended:\"large\")",
+        writeTableTheme(repo, "beta", "v2.0", "1.2.0.0", "large",
                 "small", "large");
 
         List<NTxTemplateInfo> templates = load(repo);
@@ -61,14 +62,13 @@ class NTxTemplateRepositoryTest {
     @Test
     void repositoryLayoutsAvoidReadingThemeFiles(@TempDir Path tempDir) throws Exception {
         Path repo = tempDir.resolve("repo");
-        writeRepository(repo,
-                "{name, version, binaries, layouts, recommended}\n"
-                        + "{alpha, \"1.0\", \"1.2.0.0\", [small, medium], medium}\n");
+        writeRepository(repo, HEADER + "\n"
+                + "{alpha, \"1.0\", \"1.2.0.0\", [small, medium], medium}\n");
         Path version = repo.resolve("alpha/v1.0");
         Files.createDirectories(version.resolve("theme"));
         Files.createDirectories(version.resolve("templates/small"));
         Files.createDirectories(version.resolve("templates/medium"));
-        // intentionally no ntexup-theme.tson: the repository index is enough
+        // intentionally no ntexup-theme.tson: the index is enough
 
         List<NTxTemplateInfo> templates = load(repo);
         assertEquals(2, templates.size());
@@ -78,17 +78,15 @@ class NTxTemplateRepositoryTest {
     @Test
     void derivedRepositoryIndexIsPreferred(@TempDir Path tempDir) throws Exception {
         Path repo = tempDir.resolve("repo");
-        writeRepository(repo,
-                "theme(name:\"alpha\", version:\"1.0\", binaries:\"1.2.0.0\")\n"
-                        + "theme(name:\"beta\", version:\"1.0\", binaries:\"1.2.0.0\")\n");
+        writeRepository(repo, HEADER + "\n"
+                + "{alpha, \"1.0\", \"1.2.0.0\", [], null}\n"
+                + "{beta, \"1.0\", \"1.2.0.0\", [], null}\n");
         Files.writeString(repo.resolve("ntexup-repository-" + NTxEngine.CURRENT_VERSION + ".tson"),
-                "{name, version, binaries, layouts, recommended}\n"
+                HEADER + "\n"
                         + "{alpha, \"1.0\", \"1.2.0.0\", [small, medium, large], medium}\n");
-        writeTheme(repo, "alpha", "v1.0",
-                "theme(layouts:[\"small\",\"medium\",\"large\"], recommended:\"medium\")",
+        writeTableTheme(repo, "alpha", "v1.0", "1.2.0.0", "medium",
                 "small", "medium", "large");
-        writeTheme(repo, "beta", "v1.0",
-                "theme(layouts:[\"small\",\"medium\",\"large\"], recommended:\"medium\")",
+        writeTableTheme(repo, "beta", "v1.0", "1.2.0.0", "medium",
                 "small", "medium", "large");
 
         List<NTxTemplateInfo> templates = load(repo);
@@ -99,12 +97,14 @@ class NTxTemplateRepositoryTest {
     @Test
     void themeLevelMetadataIsUsedAsFallback(@TempDir Path tempDir) throws Exception {
         Path repo = tempDir.resolve("repo");
-        writeRepository(repo, "theme(\"gamma\")\n");
+        writeRepository(repo, HEADER + "\n"
+                + "{gamma, \"1.0\", \"1.2.0.0\", [], null}\n");
         Path version = repo.resolve("gamma/v1.0");
         Files.createDirectories(version.resolve("theme"));
         Files.createDirectories(version.resolve("templates/small"));
         Files.writeString(repo.resolve("gamma/ntexup-theme.tson"),
-                "theme(version:\"1.0\", layouts:[\"small\"], recommended:\"small\")\n");
+                HEADER + "\n"
+                        + "{gamma, \"1.0\", \"1.2.0.0\", [small], small}\n");
 
         List<NTxTemplateInfo> templates = load(repo);
         assertEquals(1, templates.size());
@@ -113,41 +113,26 @@ class NTxTemplateRepositoryTest {
     }
 
     @Test
-    void legacyFlatRepositoryStillLoads(@TempDir Path tempDir) throws Exception {
+    void builderMigratesLegacyThemeMetadataToTables(@TempDir Path tempDir) throws Exception {
         Path repo = tempDir.resolve("repo");
-        writeRepository(repo,
-                "template(name:\"legacy\", layout:\"small\", version:\"1.0\", binaries:\"1.2.0.0\")\n"
-                        + "template(name:\"legacy\", layout:\"medium\", version:\"1.0\", binaries:\"1.2.0.0\", recommended)\n");
-        Files.createDirectories(repo.resolve("legacy/v1.0/templates/small"));
-        Files.createDirectories(repo.resolve("legacy/v1.0/templates/medium"));
-        Files.createDirectories(repo.resolve("legacy/v1.0/theme"));
-
-        List<NTxTemplateInfo> templates = load(repo);
-        assertEquals(2, templates.size());
-        assertTrue(find(templates, "legacy", "medium").recommended());
-    }
-
-    @Test
-    void builderWritesSimplifiedRepositoryAndThemeMetadata(@TempDir Path tempDir) throws Exception {
-        Path repo = tempDir.resolve("repo");
-        writeTheme(repo, "alpha", "v1.0",
+        // legacy metadata is accepted once, then rewritten by the builder
+        writeLegacyTheme(repo, "alpha", "v1.0",
                 "template(version:\"1.0\", binaries:\"1.2.0.0\", recommended:\"medium\")",
                 "small", "medium", "large");
 
         assertTrue(new RepoBuilderTool(new SilentNTxLogger()).buildRepository(NPath.of(repo.toString())));
 
         String repository = Files.readString(repo.resolve("ntexup-repository.tson"));
-        assertTrue(repository.contains("{name, version, binaries, layouts, recommended}"), repository);
+        assertTrue(repository.contains(HEADER), repository);
         assertTrue(repository.contains("{alpha, \"1.0\", \"1.2.0.0\", [small, medium, large], medium}"), repository);
 
         String derived = Files.readString(repo.resolve("ntexup-repository-1.2.0.0.tson"));
-        assertTrue(derived.contains("{name, version, binaries, layouts, recommended}"), derived);
+        assertTrue(derived.contains(HEADER), derived);
         assertTrue(derived.contains("{alpha, \"1.0\", \"1.2.0.0\", [small, medium, large], medium}"), derived);
 
         String meta = Files.readString(repo.resolve("alpha/v1.0/ntexup-theme.tson"));
-        assertTrue(meta.contains("layouts: [small, medium, large]"), meta);
-        assertTrue(meta.contains("recommended: \"medium\""), meta);
-        assertTrue(meta.contains("binaries: \"1.2.0.0\""), meta);
+        assertTrue(meta.contains(HEADER), meta);
+        assertTrue(meta.contains("{alpha, \"1.0\", \"1.2.0.0\", [small, medium, large], medium}"), meta);
 
         List<NTxTemplateInfo> templates = load(repo);
         assertEquals(3, templates.size());
@@ -157,12 +142,8 @@ class NTxTemplateRepositoryTest {
     @Test
     void builderWritesOneIndexPerBinaryVersionAndRemovesStaleOnes(@TempDir Path tempDir) throws Exception {
         Path repo = tempDir.resolve("repo");
-        writeTheme(repo, "alpha", "v1.0",
-                "theme(version:\"1.0\", binaries:\"1.2.0.0\", layouts:[\"small\"], recommended:\"small\")",
-                "small");
-        writeTheme(repo, "beta", "v1.0",
-                "theme(version:\"1.0\", binaries:\"1.1.0.0\", layouts:[\"small\"], recommended:\"small\")",
-                "small");
+        writeTableTheme(repo, "alpha", "v1.0", "1.2.0.0", "small", "small");
+        writeTableTheme(repo, "beta", "v1.0", "1.1.0.0", "small", "small");
         Files.writeString(repo.resolve("ntexup-repository-0.8.6.0.tson"), "stale");
         Files.writeString(repo.resolve("ndoc-repository-1.2.0.0.tson"), "legacy");
 
@@ -191,18 +172,10 @@ class NTxTemplateRepositoryTest {
     @Test
     void builderSortsRowsByNameAndSemanticVersion(@TempDir Path tempDir) throws Exception {
         Path repo = tempDir.resolve("repo");
-        writeTheme(repo, "beta", "v1.0",
-                "theme(version:\"1.0\", binaries:\"1.2.0.0\", layouts:[small], recommended:small)",
-                "small");
-        writeTheme(repo, "alpha", "v1.10",
-                "theme(version:\"1.10\", binaries:\"1.2.0.0\", layouts:[small], recommended:small)",
-                "small");
-        writeTheme(repo, "alpha", "v1.9",
-                "theme(version:\"1.9\", binaries:\"1.2.0.0\", layouts:[small], recommended:small)",
-                "small");
-        writeTheme(repo, "alpha", "v2.0",
-                "theme(version:\"2.0\", binaries:\"1.2.0.0\", layouts:[small], recommended:small)",
-                "small");
+        writeTableTheme(repo, "beta", "v1.0", "1.2.0.0", "small", "small");
+        writeTableTheme(repo, "alpha", "v1.10", "1.2.0.0", "small", "small");
+        writeTableTheme(repo, "alpha", "v1.9", "1.2.0.0", "small", "small");
+        writeTableTheme(repo, "alpha", "v2.0", "1.2.0.0", "small", "small");
 
         assertTrue(new RepoBuilderTool(new SilentNTxLogger()).buildRepository(NPath.of(repo.toString())));
 
@@ -221,13 +194,36 @@ class NTxTemplateRepositoryTest {
         Files.writeString(repo.resolve("ntexup-repository.tson"), content);
     }
 
-    private static void writeTheme(Path repo, String theme, String version, String meta, String... layouts) throws Exception {
+    private static void writeTableTheme(Path repo, String theme, String version,
+                                        String binaries, String recommended, String... layouts) throws Exception {
+        Path versionFolder = createThemeFolders(repo, theme, version, layouts);
+        Files.writeString(versionFolder.resolve("ntexup-theme.tson"),
+                HEADER + "\n"
+                        + "{" + theme + ", \"" + versionNumber(version) + "\", \"" + binaries + "\", "
+                        + layoutsValue(layouts) + ", " + (recommended == null ? "null" : recommended) + "}\n");
+    }
+
+    private static void writeLegacyTheme(Path repo, String theme, String version,
+                                         String meta, String... layouts) throws Exception {
+        Path versionFolder = createThemeFolders(repo, theme, version, layouts);
+        Files.writeString(versionFolder.resolve("ntexup-theme.tson"), meta);
+    }
+
+    private static Path createThemeFolders(Path repo, String theme, String version, String... layouts) throws Exception {
         Path versionFolder = repo.resolve(theme).resolve(version);
         Files.createDirectories(versionFolder.resolve("theme"));
         for (String layout : layouts) {
             Files.createDirectories(versionFolder.resolve("templates").resolve(layout));
         }
-        Files.writeString(versionFolder.resolve("ntexup-theme.tson"), meta);
+        return versionFolder;
+    }
+
+    private static String layoutsValue(String... layouts) {
+        return layouts.length == 0 ? "[]" : "[" + String.join(", ", layouts) + "]";
+    }
+
+    private static String versionNumber(String version) {
+        return version.startsWith("v") ? version.substring(1) : version;
     }
 
     private static List<NTxTemplateInfo> load(Path repo) {

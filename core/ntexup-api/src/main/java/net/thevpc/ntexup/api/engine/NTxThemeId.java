@@ -3,53 +3,67 @@ package net.thevpc.ntexup.api.engine;
 import java.util.Objects;
 
 /**
- * Identifier of a theme.
+ * Identifier of a rendered theme.
  * <p>
- * The canonical NId-like shape is {@code name:layout#version} where:
+ * The canonical shape is {@code name#version}:
  * <ul>
- *     <li>{@code name} is the theme name (NId groupId),</li>
- *     <li>{@code layout} is the starter layout (NId artifactId), optional for rendering,</li>
+ *     <li>{@code name} is the theme name,</li>
  *     <li>{@code version} is the theme version, optional when a repository has a single version.</li>
  * </ul>
- * Because a theme can be rendered without a layout, {@code name#version} is
- * accepted as a theme shorthand and means "name + version, layout absent".
- * Note that this is theme-specific: a raw Nuts {@code NId} parses
- * {@code name#version} as {@code artifactId#version} with a missing groupId.
- * For strict NId semantics with an absent layout use {@code name:#version}
- * (empty artifactId); for a full id use {@code name:layout#version}.
+ * Layouts are a {@code new} project concern, not a rendering concern. A legacy
+ * {@code name:layout#version} value is accepted and its layout part is ignored.
  * <p>
  * A repository alias may be prefixed with {@code @alias/}, for example
- * {@code @local/classic:medium#1.0}. The alias is not part of the NId proper;
- * it only constrains the repository search for that declaration.
+ * {@code @themes/classic#1.0}. The alias is not part of the id proper; it only
+ * constrains the repository search for that declaration.
  */
 public final class NTxThemeId {
     private final String repository;
     private final String name;
-    private final String layout;
     private final String version;
 
-    public NTxThemeId(String repository, String name, String layout, String version) {
+    public NTxThemeId(String repository, String name, String version) {
         String n = strip(name);
         if (n == null || n.isEmpty()) {
             throw new IllegalArgumentException("missing theme name");
         }
         this.repository = blankToNull(strip(repository));
         this.name = n;
-        this.layout = blankToNull(strip(layout));
         this.version = blankToNull(stripVersion(version));
     }
 
-    public static NTxThemeId of(String name, String layout, String version) {
-        return new NTxThemeId(null, name, layout, version);
+    /**
+     * @deprecated layouts are not part of a rendered theme id; the layout is ignored.
+     */
+    @Deprecated
+    public NTxThemeId(String repository, String name, String layout, String version) {
+        this(repository, name, version);
     }
 
-    public static NTxThemeId of(String repository, String name, String layout, String version) {
-        return new NTxThemeId(repository, name, layout, version);
+    public static NTxThemeId of(String name, String version) {
+        return new NTxThemeId(null, name, version);
     }
 
     /**
-     * Parses {@code name}, {@code name:layout}, {@code name:layout#version} or
-     * {@code @repository/name:layout#version}.
+     * @deprecated layouts are not part of a rendered theme id; the layout is ignored.
+     */
+    @Deprecated
+    public static NTxThemeId of(String name, String layout, String version) {
+        return new NTxThemeId(null, name, version);
+    }
+
+    /**
+     * @deprecated layouts are not part of a rendered theme id; the layout is ignored.
+     */
+    @Deprecated
+    public static NTxThemeId of(String repository, String name, String layout, String version) {
+        return new NTxThemeId(repository, name, version);
+    }
+
+    /**
+     * Parses {@code name}, {@code name#version},
+     * {@code @repository/name#version}. The legacy {@code name:layout#version}
+     * form is accepted; the layout part is ignored.
      */
     public static NTxThemeId parse(String value) {
         String s = value == null ? "" : value.trim();
@@ -60,7 +74,7 @@ public final class NTxThemeId {
         if (s.startsWith("@")) {
             int slash = s.indexOf('/');
             if (slash <= 1) {
-                throw new IllegalArgumentException("invalid theme id '" + value + "': expected @repository/name:layout#version");
+                throw new IllegalArgumentException("invalid theme id '" + value + "': expected @repository/name#version");
             }
             repository = s.substring(1, slash);
             s = s.substring(slash + 1);
@@ -71,13 +85,12 @@ public final class NTxThemeId {
             version = s.substring(hash + 1);
             s = s.substring(0, hash);
         }
-        String layout = null;
+        // legacy name:layout: keep the name, ignore the layout
         int colon = s.indexOf(':');
         if (colon >= 0) {
-            layout = s.substring(colon + 1);
             s = s.substring(0, colon);
         }
-        return new NTxThemeId(repository, s, layout, version);
+        return new NTxThemeId(repository, s, version);
     }
 
     public String repository() {
@@ -88,38 +101,23 @@ public final class NTxThemeId {
         return name;
     }
 
-    public String layout() {
-        return layout;
-    }
-
     public String version() {
         return version;
     }
 
     public NTxThemeId withRepository(String repository) {
-        return new NTxThemeId(repository, name, layout, version);
-    }
-
-    public NTxThemeId withLayout(String layout) {
-        return new NTxThemeId(repository, name, layout, version);
+        return new NTxThemeId(repository, name, version);
     }
 
     public NTxThemeId withVersion(String version) {
-        return new NTxThemeId(repository, name, layout, version);
+        return new NTxThemeId(repository, name, version);
     }
 
     /**
-     * The NId-like part without the repository alias.
+     * The id without the repository alias: {@code name#version}.
      */
     public String toShortString() {
-        StringBuilder sb = new StringBuilder(name);
-        if (layout != null) {
-            sb.append(':').append(layout);
-        }
-        if (version != null) {
-            sb.append('#').append(version);
-        }
-        return sb.toString();
+        return version == null ? name : name + "#" + version;
     }
 
     /**
@@ -141,13 +139,12 @@ public final class NTxThemeId {
         NTxThemeId that = (NTxThemeId) o;
         return Objects.equals(repository, that.repository)
                 && name.equals(that.name)
-                && Objects.equals(layout, that.layout)
                 && Objects.equals(version, that.version);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(repository, name, layout, version);
+        return Objects.hash(repository, name, version);
     }
 
     private static String strip(String s) {

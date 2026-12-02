@@ -31,59 +31,59 @@ Declare the repositories a theme may come from, then declare the theme:
 
 ```tson
 theme-repositories(
-    local: "./themes"
-    default: "github://thevpc/ntexup-templates"
+    "./themes"
+    default
 )
 
-theme("classic:medium#1.0")
+theme("classic#1.0")
 // ... your content
 ```
 
-`theme(...)` accepts the NId-like shape `name:layout#version`:
+`theme(...)` accepts `name#version`:
 
 | Part | Meaning |
 |------|---------|
-| `name` | theme name (the NId `groupId`) |
-| `layout` | starter layout (the NId `artifactId`); used by `new`, ignored when rendering |
-| `version` | theme version (the NId `version`); optional when the repository has one version |
+| `name` | theme name |
+| `version` | theme version; optional when the repository has one version |
 
-Because rendering does not need a layout, `classic#1.0` is accepted as a theme
-shorthand meaning “name `classic`, no layout, version `1.0`”. This is
-theme-specific: a raw Nuts `NId` reads `classic#1.0` as an artifactId with a
-missing groupId. For strict NId semantics with an absent layout, write
-`classic:#1.0` (empty artifactId); for a full id, write
-`classic:medium#1.0`.
+Layouts are not part of a rendered theme id. They belong to the starter project
+data used by `new` and are declared in the repository metadata. A legacy
+`name:layout#version` value is accepted but the layout part is ignored.
 
 The named form is equivalent:
 
 ```tson
-theme(name: "classic", layout: "medium", version: "1.0")
+theme(name: "classic", version: "1.0")
 ```
 
-An optional repository selector may be prefixed when several repositories contain
-the same theme:
+Repository names are derived from their location (`./themes` → `themes`,
+`github://thevpc/ntexup-templates` → `ntexup-templates`). An optional selector
+may be prefixed when several repositories contain the same theme:
 
 ```tson
-theme("@local/classic:medium#1.0")
+theme("@themes/classic#1.0")
 ```
 
 ### Theme repositories
 
 `theme-repositories(...)` is an ordered list: the first repository that contains
-the theme wins. Entries are either a named location or the reserved `default`
-alias (the official GitHub templates repository).
+the theme wins. Entries are plain locations; the repository name is derived from
+the location. The bare `default` entry is the reserved alias for the official
+GitHub templates repository.
 
 ```tson
 theme-repositories(
-    "./my-themes"                    // generated alias repo-1
-    work: "~/ntexup-themes"
+    "./my-themes"                    // name: my-themes
+    "~/ntexup-themes"                // name: ntexup-themes
     default                          // github://thevpc/ntexup-templates
 )
 ```
 
 If no `theme-repositories(...)` declaration is present, `default` is used.
 A local folder literally named `default` must be written `./default` so it is
-not confused with the alias.
+not confused with the alias. Explicit `name: "location"` pairs are still accepted
+for backward compatibility, but the key is ignored; use the derived name in
+`@name/...` selectors.
 
 ### Extension repositories
 
@@ -136,7 +136,7 @@ documentColorAccent = 2      // expected accent index (0..11)
 documentTitle = "My Book"
 themeShowPalette = true
 
-theme("eniso:medium#1.0")
+theme("eniso#1.0")
 ```
 
 | Variable | Effect |
@@ -188,30 +188,23 @@ ntexup-repository-1.2.0.0.tson   # classic, meridian, ...
 ntexup-repository-1.1.0.0.tson   # ibtihel, ...
 ```
 
-The named `theme(name:..., layouts:..., ...)` form is still accepted, so an
-older or hand-written index keeps working. The theme version file remains the
-source of truth from which the compact index is generated:
+The theme version file is the source of truth from which the index is
+generated, and it uses the same table shape:
 
 ```tson
 // classic/v1.0/ntexup-theme.tson
-theme(
-    name: "classic"
-    version: "1.0"
-    binaries: "1.2.0.0"
-    layouts: [small, medium, large]
-    recommended: "medium"
-)
+{name, version, binaries, layouts, recommended}
+{classic, "1.0", "1.2.0.0", [small, medium, large], medium}
 ```
 
 When the index has `layouts`, the loader does not need to open the theme file at
-all. If an older or manual index omits `layouts`, it falls back to the theme
-file and then to scanning the `templates/` folders. Run
-`nuts ntexup build-repo .` after changing a theme so the index and derived
-binary indexes are regenerated. The metadata normally lives in
-`<theme>/<version>/ntexup-theme.tson`; a theme-level
+all. If an index omits `layouts`, it falls back to this theme table and then to
+scanning the `templates/` folders. Run `nuts ntexup build-repo .` after changing
+a theme so the index and derived binary indexes are regenerated. The metadata
+normally lives in `<theme>/<version>/ntexup-theme.tson`; a theme-level
 `<theme>/ntexup-theme.tson` is accepted as a fallback shared by all versions.
-The legacy flat `template(name:..., layout:..., version:...)` entries are still
-read, so old repositories keep working.
+`build-repo` migrates old `theme(...)`/`template(...)` metadata and removes
+`ndoc-*` indexes; `ndoc-*` files are no longer read at runtime.
 
 ## The Template Structure
 
@@ -314,19 +307,19 @@ Host it on GitHub and reference it through a repository:
 
 ```tson
 theme-repositories(
-    mine: "github://youruser/yourrepo"
+    "github://youruser/yourrepo"
     default
 )
-theme("mytheme:medium#1.0")
+theme("mytheme#1.0")
 ```
 
 Or keep it local:
 
 ```tson
 theme-repositories(
-    local: "./themes"
+    "./themes"
 )
-theme("mytheme:medium#1.0")
+theme("mytheme#1.0")
 ```
 
 ## Theme Inheritance
@@ -335,7 +328,7 @@ Set a theme as base and add your own overrides:
 
 ```tson
 documentColorAccent = 1
-theme("classic:medium#1.0")
+theme("classic#1.0")
 
 // Your overrides AFTER the theme declaration:
 styles {
@@ -362,9 +355,9 @@ nuts ntexup normalize . -o dist.zip
 - copies external themes into `themes/<name>/v<version>/theme`,
 - copies external `include(...)` files/folders into `imports/`,
 - copies external images/files into `assets/`,
-- adds or refreshes `theme-repositories(local: "./themes", ...)`,
+- adds or refreshes `theme-repositories("./themes", ...)`,
 - rewrites safe path literals to their new relative locations,
-- rewrites `theme(...)` to its long `@local/name:layout#version` id,
+- rewrites `theme(...)` to its long `@themes/name#version` id,
 - rewrites `import("stdlib")` to the long NId
   `import("net.thevpc.ntexup:ntexup-extension-stdlib#1.2.0.0")`.
 

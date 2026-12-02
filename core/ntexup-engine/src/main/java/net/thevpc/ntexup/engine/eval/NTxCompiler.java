@@ -749,7 +749,7 @@ public class NTxCompiler {
             context.log(NMsg.ofC("theme-repositories declaration must appear before pages").asError(), NTxUtils.sourceOf(node));
             return;
         }
-        List<NTxRepository> repositories = parseRepositories(context, node.getCallArgs(), node);
+        List<NTxRepository> repositories = parseRepositories(context, node.getCallArgs(), node, false);
         NTxCompiledDocumentImpl doc = (NTxCompiledDocumentImpl) context.compiledDocument();
         doc.setRepositories(repositories, context.source());
     }
@@ -760,7 +760,7 @@ public class NTxCompiler {
             context.log(NMsg.ofC("extension-repositories declaration must appear before pages").asError(), NTxUtils.sourceOf(node));
             return;
         }
-        List<NTxRepository> repositories = parseRepositories(context, node.getCallArgs(), node);
+        List<NTxRepository> repositories = parseRepositories(context, node.getCallArgs(), node, true);
         NTxCompiledDocumentImpl doc = (NTxCompiledDocumentImpl) context.compiledDocument();
         doc.setExtensionRepositories(repositories, context.source());
         NPath baseDir = doc.source() == null ? null : doc.source().path().orNull();
@@ -800,7 +800,8 @@ public class NTxCompiler {
         }
     }
 
-    private List<NTxRepository> parseRepositories(NTxResolutionContext context, List<NElement> args, NTxNode node) {
+    private List<NTxRepository> parseRepositories(NTxResolutionContext context, List<NElement> args, NTxNode node,
+                                                  boolean allowNamed) {
         List<NTxRepository> repositories = new ArrayList<>();
         int index = 0;
         for (NElement arg : args) {
@@ -809,7 +810,20 @@ public class NTxCompiler {
                 NPairElement pair = arg.asNamedPair().get();
                 String alias = pair.key().asStringValue().orNull();
                 String location = evaluateText(context, pair.value());
-                if (NBlankable.isBlank(location) && NTxRepository.DEFAULT_NAME.equalsIgnoreCase(alias)) {
+                if (!allowNamed) {
+                    // theme repository names come from the location itself
+                    context.log(NMsg.ofC("theme repository alias '%s' is ignored; the name is derived from '%s'",
+                            alias, location).asWarning(), NTxUtils.sourceOf(node));
+                    if (NBlankable.isBlank(location)) {
+                        context.log(NMsg.ofC("invalid repository entry %s", arg).asWarning(), NTxUtils.sourceOf(node));
+                        continue;
+                    }
+                    try {
+                        repositories.add(NTxRepository.parse(location, index));
+                    } catch (RuntimeException ex) {
+                        context.log(NMsg.ofC("invalid repository '%s' : %s", location, ex.getMessage()).asWarning(), NTxUtils.sourceOf(node));
+                    }
+                } else if (NBlankable.isBlank(location) && NTxRepository.DEFAULT_NAME.equalsIgnoreCase(alias)) {
                     repositories.add(NTxRepository.defaultRepository());
                 } else {
                     try {
@@ -941,9 +955,6 @@ public class NTxCompiler {
         try {
             if (name != null && (name.contains(":") || name.contains("#"))) {
                 NTxThemeId parsed = NTxThemeId.parse(name);
-                if (layout != null) {
-                    parsed = parsed.withLayout(layout);
-                }
                 if (version != null) {
                     parsed = parsed.withVersion(version);
                 }
@@ -952,7 +963,7 @@ public class NTxCompiler {
                 }
                 return new ParsedTheme(parsed, name);
             }
-            NTxThemeId id = new NTxThemeId(repository, name, layout, version);
+            NTxThemeId id = new NTxThemeId(repository, name, version);
             // the literal that normalization has to find in the source is the
             // name, not the reconstructed short id (named form may be split)
             return new ParsedTheme(id, id.name());

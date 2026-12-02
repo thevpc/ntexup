@@ -125,7 +125,7 @@ PDF and image rendering work headless. The interactive viewer needs a display.
 
 ```tson
 documentColorAccent = 3
-theme("meridian:medium#1.0")
+theme("meridian#1.0")
 
 content-slide(title: "Why ntexup?", variant: 2) {
     body {

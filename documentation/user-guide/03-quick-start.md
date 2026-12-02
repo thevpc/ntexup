@@ -42,7 +42,7 @@ This launches the Swing viewer. It **auto-refreshes** whenever you save changes 
 
 ```tson
 documentColorAccent = 1
-theme("classic:medium#1.0")
+theme("classic#1.0")
 
 include("01-styles")
 include("02-pages")

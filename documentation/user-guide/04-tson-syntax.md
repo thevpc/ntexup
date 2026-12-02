@@ -145,7 +145,7 @@ An `.ntx` file is a plain TSON document — no root wrapper required. A typical 
 
 ```tson
 documentColorAccent = 0
-theme("eniso:medium#1.0")
+theme("eniso#1.0")
 
 include("01-styles")
 include("02-pages")
@@ -164,7 +164,7 @@ themeShowPalette := false
 // in main.ntx — override BEFORE the theme
 documentTitle = "ntexup"
 documentColorAccent = 3
-theme("eniso:medium#1.0")
+theme("eniso#1.0")
 // theme's `documentColorAccent := 0` no longer applies (already defined)
 ```
 
@@ -383,7 +383,7 @@ include("02-pages/**/*.ntx")
 ```
 
 ```tson
-theme("eniso:medium#1.0")
+theme("eniso#1.0")
 import("shapes2d")
 ```
 

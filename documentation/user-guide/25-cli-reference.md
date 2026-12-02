@@ -138,8 +138,8 @@ nuts ntexup normalize . --force      # overwrite a non-empty output
 
 Copies external themes (`themes/`), includes (`imports/`) and files/images
 (`assets/`) into the project, then rewrites the references. It also rewrites
-`theme(...)` to its long `@local/name:layout#version` id and `import(...)` to
-the full NId, and adds `theme-repositories(local: "./themes", ...)`.
+`theme(...)` to its long `@themes/name#version` id and `import(...)` to
+the full NId, and adds `theme-repositories("./themes", ...)`.
 The operation is idempotent.
 
 ## `pdf` / `html` / `image`

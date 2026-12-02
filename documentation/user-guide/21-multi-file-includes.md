@@ -81,11 +81,11 @@ Example `main.ntx`:
 ```tson
 // Theme
 theme-repositories(
-    local: "./themes"
+    "./themes"
     default
 )
 documentColorAccent = 1
-theme("classic:medium#1.0")
+theme("classic#1.0")
 
 // Extensions
 extension-repositories(default)

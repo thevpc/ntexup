@@ -9,13 +9,10 @@ import net.thevpc.nuts.artifact.NVersion;
 import net.thevpc.nuts.elem.NElement;
 import net.thevpc.nuts.elem.NElementReader;
 import net.thevpc.nuts.elem.NObjectElementBuilder;
-import net.thevpc.nuts.elem.NPairElement;
 import net.thevpc.nuts.io.NPath;
 import net.thevpc.nuts.log.NMsgIntent;
 import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.util.NBlankable;
-import net.thevpc.nuts.util.NIllegalArgumentException;
-import net.thevpc.nuts.util.NStringUtils;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,22 +29,18 @@ import java.util.List;
  * {classic, "1.0", "1.2.0.0", [small, medium, large], medium}
  * }</pre>
  *
- * Each theme version also declares its layouts in
+ * Each theme version also declares its layouts in the same table shape in
  * {@code <theme>/<version>/ntexup-theme.tson}:
  *
  * <pre>{@code
- * theme(
- *     version: "1.0"
- *     binaries: "1.2.0.0"
- *     layouts: [small, medium, large]
- *     recommended: "medium"
- * )
+ * {name, version, binaries, layouts, recommended}
+ * {classic, "1.0", "1.2.0.0", [small, medium, large], medium}
  * }</pre>
  *
- * The named {@code theme(...)} form and the legacy flat
- * {@code template(name:..., layout:..., version:...)} entries are still
- * understood, and a theme version without a metadata file falls back to scanning
- * its {@code templates/} folders.
+ * A theme version without a metadata file falls back to scanning its
+ * {@code templates/} folders. Legacy {@code ndoc-*} and flat
+ * {@code template(...)} indexes are not read at runtime; {@code build-repo}
+ * migrates them.
  */
 public class NTxTemplateInfoLoader {
 
@@ -69,7 +62,7 @@ public class NTxTemplateInfoLoader {
                     List<NTxTemplateInfo> candidate = new ArrayList<>();
                     try {
                         loadRepository(NElementReader.ofTson().read(repoFile), name, path, repoRoot,
-                                List.of(), candidate, log);
+                                candidate, log);
                     } catch (Exception e) {
                         log.log(NMsg.ofC("unable to parse repository templates '%s' at '%s' : %s", name, repoFile, e).asError());
                         continue;
@@ -95,9 +88,7 @@ public class NTxTemplateInfoLoader {
         List<NPath> files = new ArrayList<>();
         for (String fileName : new String[]{
                 "ntexup-repository-" + NTxEngine.CURRENT_VERSION + ".tson",
-                "ntexup-repository.tson",
-                "ndoc-repository-" + NTxEngine.CURRENT_VERSION + ".tson",
-                "ndoc-repository.tson"
+                "ntexup-repository.tson"
         }) {
             NPath file = repoRoot.resolve(fileName);
             if (file.isRegularFile() && !files.contains(file)) {
@@ -108,99 +99,35 @@ public class NTxTemplateInfoLoader {
     }
 
     private void loadRepository(NElement elem, String repoName, NPath repoUrl, NPath repoRoot,
-                                List<String> defColumns, List<NTxTemplateInfo> allTemplates, NTxLogger log) {
+                                List<NTxTemplateInfo> allTemplates, NTxLogger log) {
         if (elem == null || elem.isNull()) {
             return;
         }
-        if (elem.isFragment()) {
-            List<String> columns = defColumns == null ? List.of() : defColumns;
-            for (NElement child : elem.asFragment().get().children()) {
-                if (isDefDeclaration(child)) {
-                    columns = parseDefColumns(child, log);
-                } else if (columns.isEmpty() && isHeaderRow(child)) {
-                    columns = parseHeaderRow(child);
-                } else {
-                    loadRepository(child, repoName, repoUrl, repoRoot, columns, allTemplates, log);
-                }
-            }
+        if (!elem.isFragment()) {
+            log.log(NMsg.ofC("unsupported repository index %s", elem).asWarning());
             return;
         }
-        if (isDefDeclaration(elem)) {
-            // a standalone def declares the schema for following siblings
+        List<NElement> children = elem.asFragment().get().children();
+        if (children.size() < 2) {
+            log.log(NMsg.ofC("repository index has no rows : %s", elem).asWarning());
             return;
         }
-        if (defColumns != null && !defColumns.isEmpty() && (elem.isObject() || elem.isArray())) {
-            loadDefinedRow(elem, defColumns, repoName, repoUrl, repoRoot, allTemplates, log);
+        NElement header = children.get(0);
+        if (!isHeaderRow(header)) {
+            log.log(NMsg.ofC("repository index has no header row : %s", header).asWarning());
             return;
         }
-        if (elem.isObject()) {
-            for (NElement child : elem.asObject().get().children()) {
-                loadRepository(child, repoName, repoUrl, repoRoot, defColumns, allTemplates, log);
+        List<String> columns = parseHeaderRow(header);
+        for (int i = 1; i < children.size(); i++) {
+            NElement row = children.get(i);
+            if (row.isObject() || row.isArray()) {
+                loadDefinedRow(row, columns, repoName, repoUrl, repoRoot, allTemplates, log);
+            } else {
+                log.log(NMsg.ofC("invalid repository row %s", row).asWarning());
             }
-        } else if (elem.isArray()) {
-            for (NElement child : elem.asArray().get().children()) {
-                loadRepository(child, repoName, repoUrl, repoRoot, defColumns, allTemplates, log);
-            }
-        } else if (elem.isNamedTuple("theme")) {
-            String themeName = null;
-            String version = null;
-            List<String> binaries = new ArrayList<>();
-            for (NElement o : elem.asTuple().get().params()) {
-                if (o.isNamedPair()) {
-                    NPairElement p = o.asNamedPair().get();
-                    String key = NStringUtils.strip(p.key().asStringValue().orNull());
-                    if ("name".equals(key) || "theme".equals(key)) {
-                        themeName = text(p.value());
-                    } else if ("version".equals(key)) {
-                        version = text(p.value());
-                    } else if ("binaries".equals(key) || "binary".equals(key) || "binary-versions".equals(key)) {
-                        parseBinaries(p.value(), binaries);
-                    }
-                } else {
-                    String s = text(o);
-                    if (!NBlankable.isBlank(s)) {
-                        if (themeName == null) {
-                            themeName = s;
-                        } else if (version == null) {
-                            version = s;
-                        }
-                    }
-                }
-            }
-            NTxThemeMeta indexMeta = NTxThemeMeta.parse(elem);
-            if (NBlankable.isBlank(themeName)) {
-                themeName = indexMeta.name();
-            }
-            if (NBlankable.isBlank(version)) {
-                version = indexMeta.version();
-            }
-            if (NBlankable.isBlank(themeName)) {
-                log.log(NMsg.ofC("invalid theme entry %s", elem).asWarning());
-                return;
-            }
-            loadTheme(repoRoot, repoName, repoUrl, themeName.trim(),
-                    NBlankable.isBlank(version) ? null : version.trim(), binaries,
-                    indexMeta.layoutNames(), indexMeta.recommendedLayout(), allTemplates, log);
-        } else if (elem.isNamedTuple("template")) {
-            loadLegacyTemplate(elem, repoName, repoUrl, allTemplates);
-        } else if (elem.isAnyString()) {
-            String themeName = text(elem);
-            if (!NBlankable.isBlank(themeName)) {
-                loadTheme(repoRoot, repoName, repoUrl, themeName.trim(), null, null, List.of(), null, allTemplates, log);
-            }
-        } else {
-            log.log(NMsg.ofC("unsupported repository entry %s", elem).asDebug().withIntent(NMsgIntent.READ));
         }
     }
 
-    private boolean isDefDeclaration(NElement elem) {
-        return elem != null && elem.isNamed("def") && elem.asObject().isPresent();
-    }
-
-    /**
-     * The compact index starts with a plain column row:
-     * {@code {name, version, binaries, layouts, recommended}}.
-     */
     private boolean isHeaderRow(NElement elem) {
         if (elem == null || !elem.isObject() || elem.isNamed()) {
             return false;
@@ -215,40 +142,6 @@ public class NTxTemplateInfoLoader {
         List<String> columns = new ArrayList<>();
         for (NElement cell : header.asObject().get().children()) {
             addColumn(columns, cell);
-        }
-        return columns;
-    }
-
-    /**
-     * Parses the schema of a compact index:
-     *
-     * <pre>{@code
-     * def{"name", "version", "binaries", "layouts", "recommended"}
-     * }</pre>
-     *
-     * The first array form and the parameter form are also accepted.
-     */
-    private List<String> parseDefColumns(NElement def, NTxLogger log) {
-        List<String> columns = new ArrayList<>();
-        List<NElement> params = def.asObject().get().params().orElse(List.of());
-        if (!params.isEmpty()) {
-            for (NElement param : params) {
-                addColumn(columns, param);
-            }
-        } else {
-            List<NElement> children = def.asObject().get().children();
-            if (children.size() == 1 && children.get(0).isArray()) {
-                for (NElement columnElement : children.get(0).asArray().get().children()) {
-                    addColumn(columns, columnElement);
-                }
-            } else {
-                for (NElement columnElement : children) {
-                    addColumn(columns, columnElement);
-                }
-            }
-        }
-        if (columns.isEmpty()) {
-            log.log(NMsg.ofC("invalid def schema %s", def).asWarning());
         }
         return columns;
     }
@@ -270,14 +163,10 @@ public class NTxTemplateInfoLoader {
         } else {
             return;
         }
-        NObjectElementBuilder builder = NElement.ofObjectBuilder();
-        for (int i = 0; i < columns.size() && i < cells.size(); i++) {
-            builder.add(columns.get(i), cells.get(i));
-        }
-        NTxThemeMeta meta = NTxThemeMeta.parse(builder.build());
+        NTxThemeMeta meta = NTxThemeMeta.parseRow(columns, cells);
         String themeName = meta.name();
         if (NBlankable.isBlank(themeName)) {
-            log.log(NMsg.ofC("invalid def row %s", row).asWarning());
+            log.log(NMsg.ofC("invalid repository row %s", row).asWarning());
             return;
         }
         loadTheme(repoRoot, repoName, repoUrl, themeName.trim(),
@@ -340,7 +229,7 @@ public class NTxTemplateInfoLoader {
             // the repository index already has everything needed; do not open the theme file
             binaries = (indexBinaries != null && !indexBinaries.isEmpty())
                     ? indexBinaries.toArray(new String[0])
-                    : new String[]{NTxEngine.CURRENT_VERSION};
+                    : new String[0];
         } else {
             meta = readThemeMeta(versionFolder, themeRoot, log);
             declaredName = firstNonBlank(meta.name(), themeName);
@@ -396,17 +285,15 @@ public class NTxTemplateInfoLoader {
             if (folder == null) {
                 continue;
             }
-            for (String fileName : new String[]{"ntexup-theme.tson", "ndoc-theme.tson"}) {
-                NPath file = folder.resolve(fileName);
-                if (file.isRegularFile()) {
-                    try {
-                        NTxThemeMeta meta = NTxThemeMeta.parse(NElementReader.ofTson().read(file));
-                        if (!meta.isEmpty()) {
-                            return meta;
-                        }
-                    } catch (Exception e) {
-                        log.log(NMsg.ofC("unable to parse theme metadata '%s' : %s", file, e).asWarning());
+            NPath file = folder.resolve("ntexup-theme.tson");
+            if (file.isRegularFile()) {
+                try {
+                    NTxThemeMeta meta = NTxThemeMeta.parseThemeFile(NElementReader.ofTson().read(file));
+                    if (!meta.isEmpty()) {
+                        return meta;
                     }
+                } catch (Exception e) {
+                    log.log(NMsg.ofC("unable to parse theme metadata '%s' : %s", file, e).asWarning());
                 }
             }
         }
@@ -438,73 +325,6 @@ public class NTxTemplateInfoLoader {
             default:
                 return 3;
         }
-    }
-
-    private void loadLegacyTemplate(NElement elem, String repoName, NPath repoUrl, List<NTxTemplateInfo> allTemplates) {
-        String name = null;
-        List<String> binaries = new ArrayList<>();
-        String layout = null;
-        String version = null;
-        boolean recommended = false;
-        for (NElement o : elem.asTuple().get().children()) {
-            if (o.isNamedPair()) {
-                NPairElement p = o.asNamedPair().get();
-                switch (p.key().asStringValue().get()) {
-                    case "recommended": {
-                        recommended = p.value().asBooleanValue().orElse(false);
-                        break;
-                    }
-                    case "name": {
-                        name = p.value().asStringValue().get();
-                        break;
-                    }
-                    case "binaries": {
-                        if (p.value().isArray()) {
-                            for (NElement child : p.value().asArray().get().children()) {
-                                binaries.add(child.asStringValue().get());
-                            }
-                        } else {
-                            binaries.add(p.value().asStringValue().get());
-                        }
-                        break;
-                    }
-                    case "version": {
-                        version = p.value().asStringValue().get();
-                        break;
-                    }
-                    case "layout": {
-                        layout = p.value().asStringValue().get();
-                        break;
-                    }
-                    default: {
-                        throw new NIllegalArgumentException(NMsg.ofC("unsupported %s", p));
-                    }
-                }
-            } else if (o.isName("recommended")) {
-                recommended = true;
-            } else {
-                throw new NIllegalArgumentException(NMsg.ofC("unsupported %s", o));
-            }
-        }
-        if (NBlankable.isBlank(version)) {
-            version = NTxEngine.CURRENT_VERSION;
-        }
-        if (NBlankable.isBlank(layout)) {
-            layout = "medium";
-        }
-        String relative = name + "/v" + version + "/templates/" + layout;
-        allTemplates.add(new NTxTemplateInfoImpl(
-                null,
-                NStringUtils.strip(name),
-                layout,
-                version,
-                repoUrl.resolveChild(relative).toString(),
-                recommended,
-                repoName,
-                repoUrl.toString(),
-                "/" + relative,
-                binaries.toArray(new String[0])
-        ));
     }
 
     private void parseBinaries(NElement value, List<String> out) {
@@ -614,111 +434,5 @@ public class NTxTemplateInfoLoader {
             log.log(NMsg.ofC("skipped %s template(s) not compatible with ntexup %s", skipped, NTxEngine.CURRENT_VERSION).asDebug().withIntent(NMsgIntent.READ));
         }
         return result;
-    }
-
-    // ---------------------------------------------------------------------
-    // legacy helper kept for source compatibility; the active loader no longer
-    // needs it, but external code may still call it.
-    // ---------------------------------------------------------------------
-    public List<NTxTemplateInfo> loadTemplateInfoOwn(String name, NPath path, NTxLogger log) {
-        List<NTxTemplateInfo> allTemplates = new ArrayList<>();
-        try {
-            if (NTxGitHelper.isGithubFolder(path.toString())) {
-                NPath nPath1 = NTxGitHelper.resolveGithubPath(path.toString(), log);
-                if (nPath1.resolve("ntexup-repository.tson").isRegularFile()) {
-                    String layout = path.parent().name();
-                    String version = path.parent().parent().name();
-                    try {
-                        loadTemplateInfoOwn(NElementReader.ofTson().read(nPath1.resolve("ntexup-repository.tson")), name, path, allTemplates, version, layout);
-                    } catch (Exception e) {
-                        log.log(NMsg.ofC("unable to parse repository templates '%s' at '%s' : %s", name, path, e).asError());
-                    }
-                } else {
-                    log.log(NMsg.ofC("repository template not found '%s' at '%s'", name, path).asWarning());
-                }
-            } else if (path.isLocal()) {
-                if (path.resolve("ntexup-repository.tson").isRegularFile()) {
-                    try {
-                        String layout = path.parent().name();
-                        String version = path.parent().parent().name();
-                        loadTemplateInfoOwn(NElementReader.ofTson().read(path.resolve("ntexup-repository.tson")), name, path, allTemplates, layout, version);
-                    } catch (Exception e) {
-                        log.log(NMsg.ofC("unable to parse repository templates '%s' at '%s' : %s", name, path, e).asError());
-                    }
-                } else {
-                    log.log(NMsg.ofC("repository template not found '%s' at '%s'", name, path).asWarning());
-                }
-            } else {
-                log.log(NMsg.ofC("unable to parse repository templates '%s' at '%s'", name, path).asWarning());
-            }
-        } catch (Exception e) {
-            log.log(NMsg.ofC("unable to load repository '%s' at '%s' : %s", name, path, e).asError());
-        }
-        return filterCompatible(allTemplates, log);
-    }
-
-    private void loadTemplateInfoOwn(NElement elem, String repoName, NPath repoPath, List<NTxTemplateInfo> allTemplates, String version, String layout) {
-        if (elem.isFragment()) {
-            for (NElement child : elem.asFragment().get().children()) {
-                loadTemplateInfoOwn(child, repoName, repoPath, allTemplates, version, layout);
-            }
-        } else if (elem.isNamedTuple("template")) {
-            String name = null;
-            List<String> binaries = new ArrayList<>();
-            boolean recommended = false;
-            for (NElement o : elem.asTuple().get().children()) {
-                if (o.isNamedPair()) {
-                    NPairElement p = o.asNamedPair().get();
-                    switch (p.key().asStringValue().get()) {
-                        case "recommended": {
-                            recommended = p.value().asBooleanValue().orElse(false);
-                            break;
-                        }
-                        case "name": {
-                            name = p.value().asStringValue().get();
-                            break;
-                        }
-                        case "binaries": {
-                            if (p.value().isArray()) {
-                                for (NElement child : p.value().asArray().get().children()) {
-                                    binaries.add(child.asStringValue().get());
-                                }
-                            } else {
-                                binaries.add(p.value().asStringValue().get());
-                            }
-                            break;
-                        }
-                        case "version": {
-                            version = p.value().asStringValue().get();
-                            break;
-                        }
-                        case "layout": {
-                            layout = p.value().asStringValue().get();
-                            break;
-                        }
-                        default: {
-                            throw new NIllegalArgumentException(NMsg.ofC("unsupported %s", p));
-                        }
-                    }
-                } else if (o.isName("recommended")) {
-                    recommended = true;
-                } else {
-                    throw new NIllegalArgumentException(NMsg.ofC("unsupported %s", o));
-                }
-            }
-            allTemplates.add(
-                    new NTxTemplateInfoImpl(
-                            null,
-                            NStringUtils.strip(name),
-                            layout, version, repoPath.resolveChild(NMsg.ofC("%s/v%s/templates/%s", name, version, layout).toString()).toString(),
-                            recommended,
-                            repoName, repoPath.toString(),
-                            NStringUtils.strip(NMsg.ofC("/%s/v%s/templates/%s", name, version, layout).toString()),
-                            binaries.toArray(new String[0])
-                    )
-            );
-        } else {
-            throw new NIllegalArgumentException(NMsg.ofC("unsupported %s", elem));
-        }
     }
 }

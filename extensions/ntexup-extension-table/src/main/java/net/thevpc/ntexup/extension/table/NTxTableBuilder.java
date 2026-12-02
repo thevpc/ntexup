@@ -99,7 +99,7 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         // filling the whole parent area (like text/flow nodes do), so the
         // rendered box stays compact inside grid/column cells.
         TableMeasure m = measure(rendererContext, node, td, cols);
-        double pad = m.pad;
+        NTxMargin padding = m.padding;
 
         // Materialize rows and cells as real child nodes so that structural
         // selectors (table-row / table-cell / table-column / table-header /
@@ -163,10 +163,10 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 cellCtx.paintBackground(cellRect);
                 List<NTxNode> contentChildren = cellNode.children();
                 NTxMargin cellPadding = NTxValueByName.getPadding(cellCtx);
-                double left = pad + cellPadding.getLeft();
-                double top = pad + cellPadding.getTop();
-                double right = pad + cellPadding.getRight();
-                double bottom = pad + cellPadding.getBottom();
+                double left = padding.getLeft() + cellPadding.getLeft();
+                double top = padding.getTop() + cellPadding.getTop();
+                double right = padding.getRight() + cellPadding.getRight();
+                double bottom = padding.getBottom() + cellPadding.getBottom();
                 if (!contentChildren.isEmpty()
                         && colW > left + right && rowH > top + bottom) {
                     NTxBounds2D innerRect = NTxBounds2D.ofWidth(
@@ -348,11 +348,9 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         if (rows == 0) {
             return null;
         }
-        double pad = 0.0;
         NTxMargin padding = NTxValueByName.getPadding(ctx);
-        if (padding != null) {
-            pad = padding.getLeft(); // use left as representative
-        }
+        double horizontalPadding = padding.getLeft() + padding.getRight();
+        double verticalPadding = padding.getTop() + padding.getBottom();
         // Measure the cells as they are painted: through the materialized cell
         // nodes, so each text gets its own cascaded font (table-cell /
         // table-header / table-column rules, px or %P), and with ${...}
@@ -391,10 +389,10 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                     }
                 }
             }
-            rowHeights[r] = (lineH > 0 ? lineH : baseLineH) + 2 * pad;
+            rowHeights[r] = (lineH > 0 ? lineH : baseLineH) + verticalPadding;
         }
         for (int c = 0; c < cols; c++) {
-            colWidths[c] = colWidths[c] + 2 * pad;
+            colWidths[c] += horizontalPadding;
         }
 
         // Resolve percentage cell padding against finite preliminary cell bounds.
@@ -433,7 +431,7 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         TableMeasure m = new TableMeasure();
         m.colWidths = colWidths;
         m.rowHeights = rowHeights;
-        m.pad = pad;
+        m.padding = padding;
         m.tableWidth = tableWidth;
         m.tableHeight = tableHeight;
         return m;
@@ -643,7 +641,7 @@ public class NTxTableBuilder implements NTxNodeBuilder {
     private static class TableMeasure {
         double[] colWidths;
         double[] rowHeights;
-        double pad;
+        NTxMargin padding;
         double tableWidth;
         double tableHeight;
     }
