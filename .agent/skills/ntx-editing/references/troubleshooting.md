@@ -18,7 +18,7 @@ and exits 1 on errors (`--strict`: also on warnings); older versions exit 0 rega
 | `unsupported operator INFIX in ...` | operator not implemented (e.g. ternary `?:`), or engine < 1.2 for comparisons/`&&`/`||` | rewrite with `if`; upgrade ntexup |
 | `cannot compare X and Y` | `<`/`>` between a number and a string | compare like with like |
 | `invalid expression ... : Empty token` | malformed operator expression (`1 +`) | fix the expression |
-| `**`, `__`, `~~` printed literally | markup outside `text()`, or unsupported marker | use `text("...")`; italic is `*x*`, no `__x__`/`~~x~~` |
+| `**`, `__`, `~~` printed literally | markup in a plain `¶` line, or unsupported marker | use a quoted string/`text("...")`; italic is `*x*` or `__x__`; `~~x~~` is not a marker |
 | `\n` printed as two chars | TSON strings are literal | real newline or `"""..."""` |
 | LaTeX broken | doubled backslashes | write `\frac` not `\\frac` |
 | image missing | path relative to wrong file | relative to the `.ntx` that contains `image(...)` |

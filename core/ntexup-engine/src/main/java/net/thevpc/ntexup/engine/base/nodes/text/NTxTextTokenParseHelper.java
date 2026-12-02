@@ -143,9 +143,101 @@ class NTxTextTokenParseHelper {
         List<NTxTextToken> tokens = new ArrayList<>();
         String raw = sb.toString();
         String masked = maskFlavorRegions(raw);
-        NText nt = mtf.stringToText(masked);
+        String normalized = normalizeAliases(masked);
+        NText nt = mtf.stringToText(normalized);
         collect(nt, new NTxTextOptions(), tokens);
         return tokens;
+    }
+
+    /**
+     * Normalizes the markdown-like aliases supported by ntexup into MTF markup.
+     *
+     * <p>MTF only knows {@code *italic*}, {@code **bold**} and {@code ##:pN:colour##}.
+     * ntexup documents the friendlier {@code __italic__} and {@code #Title#} /
+     * {@code ##Title##} / {@code ###Title###} forms, so they are rewritten here:
+     * {@code __x__} becomes {@code *x*}, and a hash-wrapped span becomes a primary
+     * style carrying its level ({@code #x#} -> {@code ##:p1:x##}, ...). The ntexup
+     * text collector then maps that level to the matching palette colour.
+     *
+     * <p>Code spans and escaped characters are intentionally left untouched.
+     */
+    private String normalizeAliases(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        int i = 0;
+        int n = text.length();
+        while (i < n) {
+            int codeEnd = codeSpanEnd(text, i);
+            if (codeEnd >= 0) {
+                out.append(text, i, codeEnd);
+                i = codeEnd;
+                continue;
+            }
+            char c = text.charAt(i);
+            if (c == '\\' && i + 1 < n) {
+                out.append(c).append(text.charAt(i + 1));
+                i += 2;
+                continue;
+            }
+            if (c == '_' && text.startsWith("__", i) && isAliasBoundary(text, i)) {
+                int end = closingDelimiter(text, i + 2, "__");
+                if (end > i + 2) {
+                    out.append('*').append(normalizeAliases(text.substring(i + 2, end))).append('*');
+                    i = end + 2;
+                    continue;
+                }
+            }
+            if (c == '#' && isAliasBoundary(text, i)) {
+                int run = 1;
+                while (i + run < n && text.charAt(i + run) == '#') {
+                    run++;
+                }
+                int level = Math.min(run, 15);
+                if (run == level) {
+                    char next = i + run < n ? text.charAt(i + run) : 0;
+                    if (next != 0 && next != '#' && next != ':' && next != '{' && next != ')') {
+                        int end = closingDelimiter(text, i + run, NStringUtils.repeat('#', run));
+                        if (end > i + run) {
+                            out.append("##:p").append(level).append(':')
+                                    .append(normalizeAliases(text.substring(i + run, end)))
+                                    .append("##");
+                            i = end + run;
+                            continue;
+                        }
+                    }
+                }
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
+    }
+
+    /**
+     * Returns the start of the closing delimiter on the same line, or {@code -1}.
+     */
+    private static int closingDelimiter(String text, int from, String delimiter) {
+        for (int i = from; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\n' || c == '\r') {
+                return -1;
+            }
+            if (text.startsWith(delimiter, i)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * True when the marker starts a word/span (start of line, whitespace or punctuation),
+     * so that identifiers such as {@code C#} or {@code foo__bar__} are not rewritten.
+     */
+    private static boolean isAliasBoundary(String text, int offset) {
+        if (offset == 0) {
+            return true;
+        }
+        char prev = text.charAt(offset - 1);
+        return !Character.isLetterOrDigit(prev) && prev != '_';
     }
 
     /**
@@ -519,7 +611,10 @@ class NTxTextTokenParseHelper {
                     options.foregroundColor = new Color(style.variant());
                     break;
                 case PRIMARY:
-                    options.foregroundColor = resolvePrimaryColor();
+                    // palette level: p1 -> documentColors[0], p2 -> documentColors[1], ...
+                    // (levels beyond the palette size wrap around)
+                    options.foregroundColor = NTxColors.resolveDefaultColorByIndex(
+                            Math.max(1, style.variant()), null, rendererContext);
                     break;
                 case KEYWORD:
                 case ENTITY:
@@ -562,36 +657,6 @@ class NTxTextTokenParseHelper {
                     break;
             }
         }
-    }
-
-    /**
-     * Color used for {@code PRIMARY} text styles, which is what MTF's {@code ##text##}
-     * markup produces. Themes may define {@code documentPrimaryColor}; otherwise the
-     * normal text color is used so that headings never fall back to an ANSI color.
-     */
-    private Color resolvePrimaryColor() {
-        if (rendererContext == null) {
-            return null;
-        }
-        Color c = resolveColorVar("documentPrimaryColor");
-        if (c == null) {
-            c = resolveColorVar("documentTextPrimary");
-        }
-        if (c == null) {
-            c = NTxColors.resolveDefaultColorByIndex(1, null, rendererContext);
-        }
-        return c;
-    }
-
-    private Color resolveColorVar(String name) {
-        if (rendererContext == null) {
-            return null;
-        }
-        NElement v = rendererContext.getVarValue(name).orNull();
-        if (v == null) {
-            return null;
-        }
-        return NTxValue.of(v).asColor().orNull();
     }
 
     List<NTxTextToken> readSpecial() {

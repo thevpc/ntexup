@@ -164,12 +164,11 @@ public class TestInlineFlavorInMarkup {
     }
 
     @Test
-    public void flavorStillRendersInsideMarkersMtfDoesNotImplement() {
+    public void flavorStillRendersInsideNtexupAliases() {
         renderDeck();
-        // mtf treats __...__ and #...# as literal text (no emphasis), so the flavor is just plain,
-        // but it must still be resolved rather than dropped.
-        assertNotNull(ProbeTextFlavor.call("B10"), "__it ...__ is literal, the flavor must still render: " + ProbeTextFlavor.CALLS);
-        assertNotNull(ProbeTextFlavor.call("B11"), "#it ...# is literal, the flavor must still render: " + ProbeTextFlavor.CALLS);
+        // __...__ and #...# are ntexup aliases (italic / heading); the flavor must still render.
+        assertNotNull(ProbeTextFlavor.call("B10"), "__it ...__ must still render the flavor: " + ProbeTextFlavor.CALLS);
+        assertNotNull(ProbeTextFlavor.call("B11"), "#it ...# must still render the flavor: " + ProbeTextFlavor.CALLS);
     }
 
     private static void renderDeck() {

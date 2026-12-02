@@ -87,25 +87,26 @@ The NTF markup is specified at <https://github.com/thevpc/nuts/blob/master/docum
 
 ## Rich Text Markers
 
-Rich-text markers are processed **inside text components** (`text()`, and `ntf()` for the NTF flavor) — never inside bare `¶` or bare quoted strings:
+Rich-text markers are processed **inside text components** (`text()`, `ntf()` for the NTF flavor, and quoted strings such as `"""..."""` used directly in a container). Bare `¶` lines render as plain text:
 
 | Marker | Meaning |
 |--------|---------|
 | `**text**` | bold |
-| `*text*` | italic |
+| `*text*` / `__text__` | italic |
 | `***text***` | bold italic |
 | `` `text` `` | inline code (accent color) |
 | `##:p1 text##` .. `##:p10 text##` | theme palette color |
 | `##:/ text##` / `##:_ text##` / `##:+ text##` | italic / underline / bold |
 | `\*`, `\#`, ... | escape a marker character |
-| `#Title 1#` | heading level 1 |
-| `##Title 2##` | heading level 2 |
-| `###Title 3###` | heading level 3 |
+| `#Title 1#` | heading level 1 (`documentColors[0]`) |
+| `##Title 2##` | heading level 2 (`documentColors[1]`) |
+| `###Title 3###` | heading level 3 (`documentColors[2]`) |
+| `####Title 4####` | heading level 4 (`documentColors[3]`, wraps for higher levels) |
 | `[[eq: X^2=\sin(\pi x)]]` | inline equation |
 | `[[ntf: ##:p1: hello##]]` | inline ntf flavor |
 
-> Markup is parsed by the nuts **MTF** format (markdown-like). `__text__` and `~~text~~` are **not** markers
-> (`__text__` only works in the legacy fallback tokenizer used when nuts-runtime is unavailable).
+> Markup is parsed by the nuts **MTF** format (markdown-like). ntexup also accepts `__text__` as an
+> italic alias for `*text*`. `~~text~~` is **not** a marker.
 
 ```tson
 text("""

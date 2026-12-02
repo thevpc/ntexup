@@ -20,9 +20,9 @@ page{
     // the flavor payload must stay verbatim even when it holds markup characters
     text("payload *it [[probe: B9 * _ # **]]* tail"),
 
-    // markers mtf does not implement: the text stays literal, but the flavor still renders
-    text("literal __it [[probe: B10]]__ tail"),
-    text("literal #it [[probe: B11]]# tail"),
+    // ntexup aliases: the text is emphasised/styled, and the flavor still renders inside
+    text("italic __it [[probe: B10]]__ tail"),
+    text("title #it [[probe: B11]]# tail"),
 
     // regions that must stay literal (never reach the flavor)
     text("code `[[probe: Z1]]` end"),
