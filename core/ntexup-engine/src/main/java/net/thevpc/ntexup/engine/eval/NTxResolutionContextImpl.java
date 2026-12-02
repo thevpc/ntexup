@@ -681,18 +681,16 @@ public class NTxResolutionContextImpl implements NTxResolutionContext {
         }
         if (path.isAnyString()) {
             String pathStr = path.asStringValue().get();
+            NTxSource declaringSource = source();
             if (NTxGitHelper.isGithubFolder(pathStr)) {
                 NPath pp = NTxGitHelper.resolveGithubPath(pathStr, log());
-                if (pp.isRegularFile()) {
-                    ((NTxCompiledDocumentImpl) compiledDocument).getFingerPrintBuilder()
-                            .addResource(pp, pathStr);
-                }
+                ((NTxCompiledDocumentImpl) compiledDocument).getFingerPrintBuilder()
+                        .addResource(pp, pathStr, declaringSource);
                 return pp;
             }
-            NTxSource source = source();
-            NPath pp = resolveRealPath(NTxUtils.resolvePath(path, source));
+            NPath pp = resolveRealPath(NTxUtils.resolvePath(path, source()));
             ((NTxCompiledDocumentImpl) compiledDocument).getFingerPrintBuilder()
-                    .addResource(pp, pathStr);
+                    .addResource(pp, pathStr, declaringSource);
             return pp;
         }
         throw new NIllegalArgumentException(NMsg.ofC("unsupported path type : %s", path));

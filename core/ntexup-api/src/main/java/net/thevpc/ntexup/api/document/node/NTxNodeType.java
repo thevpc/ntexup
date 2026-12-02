@@ -98,6 +98,9 @@ public class NTxNodeType {
     public static final String CTRL_INCLUDE ="include";
     public static final String CTRL_UNCOMPILED ="uncompiled";
     public static final String CTRL_IMPORT ="import";
+    public static final String CTRL_THEME ="theme";
+    public static final String CTRL_THEME_REPOSITORIES ="theme-repositories";
+    public static final String CTRL_EXTENSION_REPOSITORIES ="extension-repositories";
     public static final String CTRL_NAME ="ctrlname";
     public static final String CTRL_COMPLEX_RESULT ="ctrlcomplexresult";
     public static final String CTRL_SIMPLE_RESULT ="ctrlsimpleresult";

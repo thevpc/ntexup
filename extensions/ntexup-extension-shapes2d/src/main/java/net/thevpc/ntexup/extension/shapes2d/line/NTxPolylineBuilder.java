@@ -7,7 +7,6 @@ import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.node.NTxNodeType;
 import net.thevpc.ntexup.api.document.style.NTxPropName;
 import net.thevpc.ntexup.api.document.style.NTxProperties;
-import net.thevpc.ntexup.api.engine.NTxEngineTools;
 import net.thevpc.ntexup.api.engine.NTxNodeBuilderContext;
 import net.thevpc.ntexup.api.eval.NTxValue;
 import net.thevpc.ntexup.api.eval.NTxValueByType;
@@ -18,9 +17,12 @@ import net.thevpc.ntexup.api.document.elem2d.primitives.NtxElement2DPolyline;
 import net.thevpc.ntexup.lib.geometry2d.NTxElement2DFactory;
 import net.thevpc.nuts.elem.NElement;
 import net.thevpc.nuts.elem.NPairElement;
+import net.thevpc.nuts.elem.NParamOrChild;
 import net.thevpc.nuts.util.NOptional;
 
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public class NTxPolylineBuilder implements NTxNodeBuilder {
     private NTxProperties defaultStyles = new NTxProperties();
@@ -29,76 +31,39 @@ public class NTxPolylineBuilder implements NTxNodeBuilder {
         builderContext.id(NTxNodeType.POLYLINE)
                 .parseParam((info, buildContext) -> {
                     NElement k = info.peek();
-                    NTxEngineTools tools = buildContext.engine().tools();
                     if (k != null) {
-                        if(k.isNamedPair()) {
-                            NPairElement kk=k.asPair().get();
+                        if (k.isNamedPair()) {
+                            NPairElement kk = k.asPair().get();
                             String ks = kk.key().asStringValue().orNull();
                             if (NTxPropName.POINT.equals(ks)) {
                                 buildContext.addParamName(NTxPropName.POINTS);
-//                                if (buildContext.isAncestorScene3D(info.node())) {
-//                                    NOptional<NTxPoint3D> p2d = NTxValue.of(kk.value()).asHPoint3D();
-//                                    if (p2d.isPresent()) {
-//                                        tools.addPoint(info.node(), p2d.get());
-//                                        info.read();
-//                                        return true;
-//                                    } else {
-//                                        return false;
-//                                    }
-//                                } else {
-                                    NOptional<NTxPoint2D> p2d = NTxValue.of(kk.value()).asPoint2D();
-                                    if (p2d.isPresent()) {
-                                        tools.addPoint(info.node(), p2d.get());
-                                        info.read();
-                                        return true;
-                                    } else {
-                                        return false;
-                                    }
-//                                }
-                            } else if (NTxPropName.POINTS.equals(ks)) {
-                                buildContext.addParamName(NTxPropName.POINTS);
-//                                if (buildContext.isAncestorScene3D(info.node())) {
-//                                    NOptional<NTxPoint3D[]> p2d = NTxValue.of(kk.value()).asPoint3DArray();
-//                                    if (p2d.isPresent()) {
-//                                        tools.addPoints(info.node(), p2d.get());
-//                                        info.read();
-//                                        return true;
-//                                    } else {
-//                                        return false;
-//                                    }
-//                                } else {
-                                    NOptional<NTxPoint2D[]> p2d = NTxValue.of(kk.value()).asPoint2DArray();
-                                    if (p2d.isPresent()) {
-                                        info.read();
-                                        tools.addPoints(info.node(), p2d.get());
-                                        return true;
-                                    } else {
-                                        return false;
-                                    }
-//                                }
-                            }
-                        }else if(k.isTuple()){
-//                            if (buildContext.isAncestorScene3D(info.node())) {
-//                                NOptional<NTxPoint3D> p2d = NTxValue.of(k).asHPoint3D();
-//                                if (p2d.isPresent()) {
-//                                    buildContext.addParamName(NTxPropName.POINTS);
-//                                    tools.addPoint(info.node(), p2d.get());
-//                                    info.read();
-//                                    return true;
-//                                } else {
-//                                    return false;
-//                                }
-//                            } else {
-                                NOptional<NTxPoint2D> p2d = NTxValue.of(k).asPoint2D();
+                                NOptional<NTxPoint2D> p2d = NTxValue.of(kk.value()).asPoint2D();
                                 if (p2d.isPresent()) {
-                                    buildContext.addParamName(NTxPropName.POINTS);
-                                    tools.addPoint(info.node(), p2d.get());
+                                    // keep the raw element: number suffixes such as %P must survive
+                                    appendRawPoints(info.node(), List.of(kk.value()));
                                     info.read();
                                     return true;
-                                } else {
-                                    return false;
                                 }
-//                            }
+                                return false;
+                            } else if (NTxPropName.POINTS.equals(ks)) {
+                                buildContext.addParamName(NTxPropName.POINTS);
+                                NOptional<NTxPoint2D[]> p2d = NTxValue.of(kk.value()).asPoint2DArray();
+                                if (p2d.isPresent()) {
+                                    appendRawPoints(info.node(), rawPoints(kk.value()));
+                                    info.read();
+                                    return true;
+                                }
+                                return false;
+                            }
+                        } else if (k.isTuple()) {
+                            NOptional<NTxPoint2D> p2d = NTxValue.of(k).asPoint2D();
+                            if (p2d.isPresent()) {
+                                buildContext.addParamName(NTxPropName.POINTS);
+                                appendRawPoints(info.node(), List.of(k));
+                                info.read();
+                                return true;
+                            }
+                            return false;
                         }
                     }
                     return false;
@@ -108,24 +73,56 @@ public class NTxPolylineBuilder implements NTxNodeBuilder {
                 .renderComponent(this::render);
     }
 
+    /**
+     * Appends raw point elements to the {@code points} property.
+     *
+     * <p>Raw {@link NElement}s are kept (instead of converting them to plain doubles) so that a
+     * number suffix such as {@code %P} is still available when the points are resolved against
+     * the page at render time.
+     */
+    private static void appendRawPoints(NTxNode node, List<NElement> points) {
+        List<NElement> all = new ArrayList<>();
+        NElement existing = node.getPropertyValue(NTxPropName.POINTS).orNull();
+        if (existing != null) {
+            all.addAll(rawPoints(existing));
+        }
+        all.addAll(points);
+        node.setProperty(NTxPropName.POINTS, NElement.ofArray(all.toArray(new NElement[0])));
+    }
+
+    private static List<NElement> rawPoints(NElement value) {
+        List<NElement> all = new ArrayList<>();
+        if (value != null) {
+            if (value.isListOrParametrizedContainer()) {
+                for (NParamOrChild item : value.asListOrParametrizedContainer().get().paramsOrChildren()) {
+                    all.add(item.element());
+                }
+            } else {
+                all.add(value);
+            }
+        }
+        return all;
+    }
+
+    private NTxPoint2D[] resolvePoints(NTxNode node, NTxRendererContext rendererContext, NTxBounds2D b) {
+        List<NElement> raw = rawPoints(node.getPropertyValue(NTxPropName.POINTS).orNull());
+        NTxPoint2D[] points = new NTxPoint2D[raw.size()];
+        for (int i = 0; i < raw.size(); i++) {
+            // plain numbers are percentages of the polyline box, %P is a percentage of the page
+            points[i] = NTxLineBuilder.resolvePoint2D(raw.get(i), rendererContext, b);
+        }
+        return points;
+    }
+
     private void render(NTxRendererContext rendererContext) {
 
         NTxNode node = rendererContext.node();
         rendererContext = rendererContext.withDefaultStyles(defaultStyles);
         NTxBounds2D b = rendererContext.selfBounds2D();
         NTxGraphics g = rendererContext.graphics();
-        NTxPoint2D[] points = NTxValue.ofProp(node, NTxPropName.POINTS).asPoint2DArray().get();
-        if (NTxValueByType.getBoolean(rendererContext, "relative").orElse(false)) {
-            // relative points are percents of the polyline box, like line endpoints:
-            // independent of the output resolution and of where the box is laid out
-            NTxPoint2D[] mapped = new NTxPoint2D[points.length];
-            for (int i = 0; i < points.length; i++) {
-                mapped[i] = new NTxPoint2D(
-                        b.minX() + points[i].x / 100.0 * b.widthX(),
-                        b.minY() + points[i].y / 100.0 * b.widthY());
-            }
-            points = mapped;
-        }
+        NTxPoint2D[] points = resolvePoints(node, rendererContext, b);
+        // "relative" is kept as an accepted, now redundant flag: percentage coordinates are
+        // the default for polyline points, exactly like line endpoints.
         if (!rendererContext.isDry()) {
             Paint fc = rendererContext.getLineColor(true);
             NtxElement2DPolyline pl = (NtxElement2DPolyline) NTxElement2DFactory.polyline(points)

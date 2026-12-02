@@ -62,6 +62,20 @@ public class NTexupOptionsParser {
                             options.getOrCreate(ListTemplatesActionOptions.class);
                             continueParsingListTemplates(cmdLine, options);
                         })
+                        .when("normalize", "vendor").asArg(a -> {
+                            NormalizeActionOptions n = options.getOrCreate(NormalizeActionOptions.class);
+                            if (a.getStringValue().isPresent()) {
+                                n.addPath(NPath.of(a.stringValue()));
+                            }
+                            continueParsingNormalize(cmdLine, options);
+                        })
+                        .when("portable", "check-portable").asArg(a -> {
+                            PortableActionOptions p = options.getOrCreate(PortableActionOptions.class);
+                            if (a.getStringValue().isPresent()) {
+                                p.addPath(NPath.of(a.stringValue()));
+                            }
+                            continueParsingPortable(cmdLine, options);
+                        })
                         .when("pdf").asFlag(a -> {
                             options.getOrCreate(GenerateActionOptions.class);
                             continueParsingGeneratePdf(cmdLine, options);
@@ -222,6 +236,41 @@ public class NTexupOptionsParser {
                     .when("--git-provider").asEntry(a -> options.gitProvider = parseGitProvider(a.stringValue()))
                     .when("--prefer-system-git").asTrueFlag(a -> options.gitProvider = net.thevpc.ntexup.engine.eval.git.NTxGitProviderFactory.PROVIDER_SYSTEM)
                     .whenNonOption().asArg(a -> options.getOrCreate(BuildRepoActionOptions.class).addPath(NPath.of(a.image())))
+                    .withDefaults()
+                    .require()
+            ;
+        }
+    }
+
+    private void continueParsingNormalize(NCmdLine cmdLine, Options options) {
+        while (!cmdLine.isEmpty()) {
+            cmdLine.matcher()
+                    .when("--output", "-o").asEntry(a -> {
+                        options.getOrCreate(NormalizeActionOptions.class).output = NPath.of(a.stringValue());
+                    })
+                    .when("--force", "-f").asTrueFlag(a -> {
+                        options.getOrCreate(NormalizeActionOptions.class).force = true;
+                    })
+                    .when("--dump").asFlag(a -> options.getOrCreate(DumpDocumentOptions.class))
+                    .when("--git-provider").asEntry(a -> options.gitProvider = parseGitProvider(a.stringValue()))
+                    .when("--prefer-system-git").asTrueFlag(a -> options.gitProvider = net.thevpc.ntexup.engine.eval.git.NTxGitProviderFactory.PROVIDER_SYSTEM)
+                    .whenNonOption().asArg(a -> options.getOrCreate(NormalizeActionOptions.class).addPath(NPath.of(a.image())))
+                    .withDefaults()
+                    .require()
+            ;
+        }
+    }
+
+    private void continueParsingPortable(NCmdLine cmdLine, Options options) {
+        while (!cmdLine.isEmpty()) {
+            cmdLine.matcher()
+                    .when("--strict").asTrueFlag(a -> {
+                        options.getOrCreate(PortableActionOptions.class).strict = true;
+                    })
+                    .when("--dump").asFlag(a -> options.getOrCreate(DumpDocumentOptions.class))
+                    .when("--git-provider").asEntry(a -> options.gitProvider = parseGitProvider(a.stringValue()))
+                    .when("--prefer-system-git").asTrueFlag(a -> options.gitProvider = net.thevpc.ntexup.engine.eval.git.NTxGitProviderFactory.PROVIDER_SYSTEM)
+                    .whenNonOption().asArg(a -> options.getOrCreate(PortableActionOptions.class).addPath(NPath.of(a.image())))
                     .withDefaults()
                     .require()
             ;

@@ -95,8 +95,8 @@ public class PdfDocumentRenderer extends NTxDocumentStreamRendererBase implement
             float marginBottom = config.getMarginBottom() >= 0 ? config.getMarginBottom() : 0;
 
             Rectangle pdfPageSize = resolvePageSize(config);
-            float usableWidth = pdfPageSize.getWidth() - marginLeft - marginRight - 10f;
-            float usableHeight = pdfPageSize.getHeight() - marginTop - marginBottom - 10f;
+            float usableWidth = pdfPageSize.getWidth() - marginLeft - marginRight;
+            float usableHeight = pdfPageSize.getHeight() - marginTop - marginBottom;
 
             float totalMarginWidth = (imagesPerRow - 1) * margin;
             float totalMarginHeight = (imagesPerColumn - 1) * margin;
@@ -135,6 +135,7 @@ public class PdfDocumentRenderer extends NTxDocumentStreamRendererBase implement
                 img.scaleToFit(cellWidth, cellHeight);
 
                 PdfPCell cell = new PdfPCell(img, true);
+                cell.setPadding(0);
                 cell.setFixedHeight(cellHeight);
                 cell.setHorizontalAlignment(Element.ALIGN_CENTER);
                 cell.setVerticalAlignment(Element.ALIGN_MIDDLE);

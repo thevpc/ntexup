@@ -10,6 +10,7 @@ import net.thevpc.ntexup.api.renderer.NTxDocumentStreamRendererConfig;
 import net.thevpc.ntexup.api.renderer.NTxPdfMode;
 import net.thevpc.ntexup.cmdline.options.*;
 import net.thevpc.ntexup.engine.eval.NTxGitHelper;
+import net.thevpc.ntexup.engine.repo.NTxPortabilityTool;
 import net.thevpc.ntexup.engine.repo.RepoBuilderTool;
 import net.thevpc.ntexup.engine.renderer.dump.DumpDocumentRenderer;
 import net.thevpc.ntexup.engine.renderer.htmlstatic.HtmlStaticDocumentRenderer;
@@ -67,11 +68,23 @@ public class NTexupOptionsProcessor {
                 runActionBuildRepo(options, engine);
             }
         }
+        if (optionsMap.remove(Action.NORMALIZE) != null) {
+            if (info.visitedOptions.add(Action.NORMALIZE)) {
+                runActionNormalize(options, engine);
+            }
+        }
+        if (optionsMap.remove(Action.PORTABLE) != null) {
+            if (info.visitedOptions.add(Action.PORTABLE)) {
+                runActionPortable(options, engine);
+            }
+        }
         for (Map.Entry<Action, ActionOptions> a : new LinkedHashMap<>(optionsMap).entrySet()) {
             switch (a.getKey()) {
                 case DUMP:
                 case LIST_TEMPLATES:
-                case BUILD_REPO: {
+                case BUILD_REPO:
+                case NORMALIZE:
+                case PORTABLE: {
                     //wil be handled later!
                     break;
                 }
@@ -206,6 +219,105 @@ public class NTexupOptionsProcessor {
             if (tool.buildRepository(path)) {
                 engine.log().log(NMsg.ofC("repository built successfully at %s", path));
             }
+        }
+    }
+
+    private void runActionNormalize(Options options, NTxEngine engine) {
+        NormalizeActionOptions na = options.get(NormalizeActionOptions.class);
+        List<NPath> paths = new ArrayList<>(na.paths);
+        if (paths.isEmpty()) {
+            paths.add(NPath.of("."));
+        }
+        NTxPortabilityTool tool = new NTxPortabilityTool();
+        for (NPath path : paths) {
+            NPath output = na.output;
+            if (output != null && output.name().endsWith(".zip")) {
+                if (output.exists()) {
+                    if (!na.force) {
+                        throw new NIllegalArgumentException(NMsg.ofC(
+                                "normalize output '%s' already exists (use --force to overwrite)", output));
+                    }
+                    output.deleteTree();
+                }
+                NPath temp = NPath.ofTempFolder();
+                try {
+                    NTxPortabilityTool.NormalizeResult r = tool.normalize(engine, path, temp);
+                    output.mkParentDirs();
+                    NCompress.of().source(temp).skipRoot(true).to(output).run();
+                    printNormalizeResult(r, output);
+                } finally {
+                    temp.deleteTree();
+                }
+            } else {
+                if (output != null) {
+                    NPath sourceRoot = path.normalize().toAbsolute().isDirectory()
+                            ? path.normalize().toAbsolute()
+                            : path.normalize().toAbsolute().parent();
+                    if (output.normalize().toAbsolute().equals(sourceRoot)
+                            || sourceRoot.startsWith(output.normalize().toAbsolute())) {
+                        throw new NIllegalArgumentException(NMsg.ofC(
+                                "normalize output '%s' must not be the project folder or one of its parents", output));
+                    }
+                    if (output.exists() && !output.list().isEmpty()) {
+                        if (!na.force) {
+                            throw new NIllegalArgumentException(NMsg.ofC(
+                                    "normalize output '%s' is not empty (use --force to overwrite)", output));
+                        }
+                        output.deleteTree();
+                    }
+                }
+                NTxPortabilityTool.NormalizeResult r = tool.normalize(engine, path, output);
+                printNormalizeResult(r, output == null ? path : output);
+            }
+        }
+    }
+
+    private void printNormalizeResult(NTxPortabilityTool.NormalizeResult r, NPath target) {
+        NOut.println(NMsg.ofC("normalized %s : %s copied, %s rewritten, %s warning(s)",
+                target, r.copied().size(), r.rewritten().size(), r.warnings().size()));
+        for (String s : r.copied()) {
+            NOut.println(NMsg.ofC("  copied    %s", s));
+        }
+        for (String s : r.rewritten()) {
+            NOut.println(NMsg.ofC("  rewritten %s", s));
+        }
+        for (NTxPortabilityTool.Issue w : r.warnings()) {
+            NOut.println(NMsg.ofC("  warning   %s", w));
+        }
+        if (r.hasErrors()) {
+            throw new NExecutionException(
+                    NMsg.ofC("ntexup: normalize could not complete; see the errors above"), null, 1);
+        }
+    }
+
+    private void runActionPortable(Options options, NTxEngine engine) {
+        PortableActionOptions pa = options.get(PortableActionOptions.class);
+        List<NPath> paths = new ArrayList<>(pa.paths);
+        if (paths.isEmpty()) {
+            paths.add(NPath.of("."));
+        }
+        NTxPortabilityTool tool = new NTxPortabilityTool();
+        boolean failed = false;
+        for (NPath path : paths) {
+            NTxPortabilityTool.CheckResult r = tool.check(engine, path);
+            if (r.isPortable()) {
+                NOut.println(NMsg.ofC("portable : %s", path));
+            } else {
+                NOut.println(NMsg.ofC("not portable : %s", path));
+            }
+            for (NTxPortabilityTool.Issue issue : r.issues()) {
+                NOut.println(NMsg.ofC("  %-7s [%s] %s", issue.isError() ? "error" : "warning",
+                        issue.source(), issue.message()
+                                + (issue.reference() == null ? "" : " : " + issue.reference())));
+                if (issue.isError() || pa.strict) {
+                    failed = true;
+                }
+            }
+        }
+        if (failed) {
+            throw new NExecutionException(
+                    NMsg.ofC("ntexup: the document is not portable; run 'ntexup normalize' to fix it"),
+                    null, 1);
         }
     }
 

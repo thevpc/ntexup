@@ -143,6 +143,9 @@ Requires `import("plot2d")`.
 | `@define` | component/function definition |
 | `include` | include a file |
 | `import` | import an extension module |
+| `theme` | include a theme resolved from `theme-repositories` |
+| `theme-repositories` | ordered theme repository list |
+| `extension-repositories` | ordered extension repository list |
 | `return` | produce a result |
 
 ## Components (from themes/templates)

@@ -144,8 +144,8 @@ points: [(0,0), (50,0), (100,20)]
 An `.ntx` file is a plain TSON document — no root wrapper required. A typical `main.ntx`:
 
 ```tson
-themeName = "eniso"
 documentColorAccent = 0
+theme("eniso#1.0")
 
 include("01-styles")
 include("02-pages")
@@ -161,10 +161,10 @@ include("02-pages")
 documentTitle := "My Document"
 themeShowPalette := false
 
-// in main.ntx — override BEFORE the include
+// in main.ntx — override BEFORE the theme
 documentTitle = "ntexup"
 documentColorAccent = 3
-include("github://thevpc/ntexup-templates/eniso/v1.0/theme")
+theme("eniso#1.0")
 // theme's `documentColorAccent := 0` no longer applies (already defined)
 ```
 
@@ -234,18 +234,18 @@ text("Bold", font-bold)
 
 ## Rich Text Markers (inside text components)
 
-Rich-text markers are processed **inside text components** (`text()`, `ntf()`, and inside `ul`/`ol` items wrapped in `text()`). Bare `¶` or bare quoted strings render as plain text — markers are **not** processed there:
+Rich-text markers are processed **inside text components** (`text()`, `ntf()`, quoted strings such as `"..."`/`"""..."""` used directly in a container, and inside `ul`/`ol` items wrapped in `text()`). Bare `¶` lines render as plain text — markers are **not** processed there:
 
 ```tson
 ¶ Hello ##World##              // literal: "Hello ##World##"
-"Hello ##World##"              // literal (bare string)
+"Hello ##World##"              // marker -> subtitle
 text("Hello ##World##")        // marker -> subtitle
 ```
 
 | Marker | Meaning |
 |--------|---------|
 | `**text**` | bold |
-| `*text*` | italic |
+| `*text*` / `__text__` | italic |
 | `***text***` | bold italic |
 | `#text#` | title level 1 |
 | `##text##` | title level 2 |
@@ -380,7 +380,11 @@ A component can opt into implicit bodies with `@default-body(body, body2a, ...)`
 ```tson
 include("01-styles/*.ntx")
 include("02-pages/**/*.ntx")
-include("github://thevpc/ntexup-templates/${themeName}/v1.0/theme")
+```
+
+```tson
+theme("eniso#1.0")
+import("shapes2d")
 ```
 
 ```tson

@@ -173,9 +173,10 @@ class A {}
 Rules that bite:
 - **Strings are literal**: `\n` is two characters, `\frac` needs no escaping. Use a real newline
   or `"""…"""` for multi-line. Only the closing quote char can be escaped.
-- **Markup only inside `text()`** (MTF format): `**b**`, `*i*`, `***bi***`, `` `code` ``,
+- **Rich text** (MTF format) works in `text()`, `ntf()` and quoted strings (`"..."`/`"""..."""`):
+  `**b**`, `*i*` / `__i__`, `***bi***`, `` `code` ``, `#title#`, `##title##`,
   `##:p3 palette color##`, `##:/ italic##`, `##:_ underline##`, `##:+ bold##`, `\*` to escape.
-  `__x__` and `~~x~~` are NOT markup. Bare `"..."` / `¶` lines are plain text.
+  `~~x~~` is NOT markup. Bare `¶` lines are plain text.
 - **`¶` eats the rest of the line**, closing braces included. `ul{ ¶ a ¶ b }` on one line
   is ONE item and leaves `{` unclosed — later pages silently nest inside it. One `¶` per line,
   or use quoted strings. (ntexup ≥1.2 logs `syntax error : missing rbrace`.)

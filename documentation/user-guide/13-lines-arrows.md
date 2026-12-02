@@ -32,28 +32,25 @@ line(from: (10, 10), to: (80, 90),
 
 ## Polyline
 
-`polyline` draws a sequence of connected segments. Points are absolute page
-coordinates (pixels), like the geometry primitives they are built from; unlike
-`line` endpoints they are not percentages. It accepts the same
-line styling and arrowhead properties as `line`, plus an optional label and flow
-animation.
+`polyline` draws a sequence of connected segments. Like `line` endpoints, its
+points are percentages of the polyline's box (the parent area it is laid out
+in), never absolute pixels. Use a `%P` suffix on a coordinate to make that
+coordinate a percentage of the page/slide instead:
 
 ```tson
-polyline(points: ((80, 200), (220, 120), (360, 240), (500, 160)),
+polyline(points: ((10, 70), (35, 30), (60, 70), (90, 30)),
          stroke: 2,
          start-arrow: simple(),
          end-arrow: triangle())
-```
 
-Add the `relative` flag to give the points as percentages of the polyline's box
-instead (like `line` endpoints). Relative points do not depend on the output
-resolution or on where the box is laid out, which is what you want inside grids
-and cards:
-
-```tson
-polyline(points: ((10, 70), (35, 30), (60, 70), (90, 30)), relative,
+// second point is 50% of the page width, 30% of the box height
+polyline(points: ((10, 70), (50%P, 30), (60, 70), (90, 30)),
          stroke: 2, end-arrow: triangle())
 ```
+
+Points do not depend on the output resolution or on where the box is laid out,
+which is what you want inside grids and cards. The old `relative` flag is still
+accepted for compatibility but is now redundant.
 
 Points may also be written one per argument:
 

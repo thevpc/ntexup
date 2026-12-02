@@ -11,4 +11,7 @@ net.thevpc.ntexup.engine.parser.nodeparsers.CallSpecialParser
 net.thevpc.ntexup.engine.parser.nodeparsers.IfSpecialParser
 net.thevpc.ntexup.engine.parser.nodeparsers.IncludeSpecialParser
 net.thevpc.ntexup.engine.parser.nodeparsers.ImportSpecialParser
+net.thevpc.ntexup.engine.parser.nodeparsers.ThemeSpecialParser
+net.thevpc.ntexup.engine.parser.nodeparsers.ThemeRepositoriesSpecialParser
+net.thevpc.ntexup.engine.parser.nodeparsers.ExtensionRepositoriesSpecialParser
 net.thevpc.ntexup.engine.parser.nodeparsers.StylesSpecialParser

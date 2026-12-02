@@ -60,6 +60,116 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
     private final Map<Object, NTxPendingTask> pendingTasks = new ConcurrentHashMap<>();
     private NTxProgressBindingHandler progressBindingHandler;
     private boolean progressBindingHandlerResolved = false;
+    private List<NTxRepository> repositories;
+    private NTxSource repositoriesSource;
+    private List<NTxRepository> extensionRepositories;
+    private NTxSource extensionRepositoriesSource;
+    private final List<ThemeUse> usedThemes = Collections.synchronizedList(new ArrayList<>());
+    private final List<ImportUse> usedImports = Collections.synchronizedList(new ArrayList<>());
+    private final List<ResourceRef> resourceRefs = Collections.synchronizedList(new ArrayList<>());
+    private final Set<String> resourceRefKeys = ConcurrentHashMap.newKeySet();
+
+    /**
+     * A theme declaration resolved while compiling the document.
+     */
+    public static class ThemeUse {
+        private final NTxSource source;
+        private final String declaredId;
+        private final NTxThemeId themeId;
+        private final String repositoryName;
+        private final String repositoryLocation;
+        private final NPath themePath;
+
+        public ThemeUse(NTxSource source, String declaredId, NTxThemeId themeId,
+                        String repositoryName, String repositoryLocation, NPath themePath) {
+            this.source = source;
+            this.declaredId = declaredId;
+            this.themeId = themeId;
+            this.repositoryName = repositoryName;
+            this.repositoryLocation = repositoryLocation;
+            this.themePath = themePath;
+        }
+
+        public NTxSource source() {
+            return source;
+        }
+
+        public String declaredId() {
+            return declaredId;
+        }
+
+        public NTxThemeId themeId() {
+            return themeId;
+        }
+
+        public String repositoryName() {
+            return repositoryName;
+        }
+
+        public String repositoryLocation() {
+            return repositoryLocation;
+        }
+
+        public NPath themePath() {
+            return themePath;
+        }
+    }
+
+    /**
+     * An import declaration resolved while compiling the document.
+     */
+    public static class ImportUse {
+        private final NTxSource source;
+        private final String declaredId;
+        private final String resolvedId;
+
+        public ImportUse(NTxSource source, String declaredId, String resolvedId) {
+            this.source = source;
+            this.declaredId = declaredId;
+            this.resolvedId = resolvedId;
+        }
+
+        public NTxSource source() {
+            return source;
+        }
+
+        public String declaredId() {
+            return declaredId;
+        }
+
+        public String resolvedId() {
+            return resolvedId;
+        }
+    }
+
+    /**
+     * A path reference found while compiling or rendering the document. Keeping
+     * the declaring source is what lets normalization rewrite the reference in the
+     * file that owns it, not blindly in every file.
+     */
+    public static class ResourceRef {
+        private final NTxSource source;
+        private final String rawPath;
+        private final NPath resolvedPath;
+
+        public ResourceRef(NTxSource source, String rawPath, NPath resolvedPath) {
+            this.source = source;
+            this.rawPath = rawPath;
+            this.resolvedPath = resolvedPath;
+        }
+
+        public NTxSource source() {
+            return source;
+        }
+
+        public String rawPath() {
+            return rawPath;
+        }
+
+        public NPath resolvedPath() {
+            return resolvedPath;
+        }
+    }
 
     public class FingerprintBuilder {
         private final Map<String, NDefinition> effectiveDependencies = new HashMap<>();
@@ -93,7 +203,11 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
                 String normalized = nPath.normalize().toString();
                 if (!contentFiles.containsKey(normalized)) {
                     if (nPath.exists()) {
-                        if (nPath.isFile()) {
+                        if (nPath.isDirectory()) {
+                            for (NPath pp : nPath.list()) {
+                                addContent(pp);
+                            }
+                        } else if (nPath.isRegularFile()) {
                             NPath s = source().path().orNull();
                             if (s != null && nPath.startsWith(s)) {
                                 NOptional<String> r = nPath.stripParent(s);
@@ -111,10 +225,6 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
                                     nPath.toString(),
                                     nPath.readBytes()
                             ));
-                        } else if (nPath.isDirectory()) {
-                            for (NPath pp : nPath.list()) {
-                                addContent(pp);
-                            }
                         }
                     }
                 }
@@ -136,6 +246,21 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
         }
 
         public void addResource(NPath pp, String pathStr) {
+            addResource(pp, pathStr, source());
+        }
+
+        public void addResource(NPath pp, String pathStr, NTxSource declaringSource) {
+            if (pp != null || pathStr != null) {
+                String sourceKey = declaringSource == null ? "" : declaringSource.path().map(Object::toString).orElse("");
+                String resolvedKey = pp == null ? "" : pp.toString();
+                String refKey = sourceKey + "\u0000" + pathStr + "\u0000" + resolvedKey;
+                if (resourceRefKeys.add(refKey)) {
+                    resourceRefs.add(new ResourceRef(declaringSource, pathStr, pp));
+                }
+            }
+            if (pp == null || pathStr == null) {
+                return;
+            }
             // If we haven't tracked this logical path yet
             if (!effectiveResources.containsKey(pathStr)) {
                 NTxManifestResourceType t = NTxManifestResourceType.LOCAL;
@@ -366,6 +491,73 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
 
     public FingerprintBuilder getFingerPrintBuilder() {
         return fingerPrintBuilder;
+    }
+
+    /**
+     * The ordered repositories declared by the document, or the built-in
+     * {@code default} GitHub repository when the document declared none.
+     */
+    public List<NTxRepository> getRepositories() {
+        if (repositories == null || repositories.isEmpty()) {
+            return List.of(NTxRepository.defaultRepository());
+        }
+        return Collections.unmodifiableList(repositories);
+    }
+
+    /**
+     * The repositories explicitly declared by the document, or {@code null}.
+     */
+    public List<NTxRepository> getDeclaredRepositories() {
+        return repositories == null ? null : Collections.unmodifiableList(repositories);
+    }
+
+    public NTxSource getRepositoriesSource() {
+        return repositoriesSource;
+    }
+
+    public void setRepositories(List<NTxRepository> repositories, NTxSource source) {
+        this.repositories = repositories == null ? new ArrayList<>() : new ArrayList<>(repositories);
+        this.repositoriesSource = source;
+    }
+
+    public List<NTxRepository> getExtensionRepositories() {
+        if (extensionRepositories == null) {
+            return List.of();
+        }
+        return Collections.unmodifiableList(extensionRepositories);
+    }
+
+    public NTxSource getExtensionRepositoriesSource() {
+        return extensionRepositoriesSource;
+    }
+
+    public void setExtensionRepositories(List<NTxRepository> repositories, NTxSource source) {
+        this.extensionRepositories = repositories == null ? new ArrayList<>() : new ArrayList<>(repositories);
+        this.extensionRepositoriesSource = source;
+    }
+
+    public void addThemeUse(ThemeUse use) {
+        if (use != null) {
+            usedThemes.add(use);
+        }
+    }
+
+    public List<ThemeUse> getUsedThemes() {
+        return new ArrayList<>(usedThemes);
+    }
+
+    public void addImportUse(ImportUse use) {
+        if (use != null) {
+            usedImports.add(use);
+        }
+    }
+
+    public List<ImportUse> getUsedImports() {
+        return new ArrayList<>(usedImports);
+    }
+
+    public List<ResourceRef> getResourceRefs() {
+        return new ArrayList<>(resourceRefs);
     }
 
     public void addMonitoredSource(NPath path) {
