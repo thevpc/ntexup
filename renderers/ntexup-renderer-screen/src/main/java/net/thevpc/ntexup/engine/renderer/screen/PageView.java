@@ -741,8 +741,14 @@ public class PageView extends JComponent {
                 }
                 renderPending = false;
                 boolean more = renderInvalidated || (d != null && (cw != tw || ch != th));
-                renderInvalidated = false;
                 if (more) {
+                    // Keep renderInvalidated set: requestRender() returns early
+                    // when the image is valid and not invalidated, so clearing
+                    // it first silently dropped the follow-up pass. A frame tick
+                    // coalesced into this pass was then lost (the frame request
+                    // was already consumed) and the animation froze.
+                    // requestRender() clears the flag when it schedules.
+                    renderInvalidated = true;
                     requestRender(true);
                 }
             }
