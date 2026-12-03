@@ -13,8 +13,9 @@ import static org.junit.jupiter.api.Assertions.fail;
  *
  * <p>Baselines live in {@code src/test/resources/golden}. A missing baseline is
  * an error unless {@code -Dntexup.golden.update=true} (or the
- * {@code NTEXUP_GOLDEN_UPDATE} environment variable) is set, which writes the
- * current render as the new baseline. Mismatches write the actual image under
+ * {@code NTEXUP_GOLDEN_UPDATE} environment variable) is set; in that mode a
+ * missing or mismatching baseline is (re)written from the current render,
+ * while baselines within tolerance are left untouched. Mismatches write the actual image under
  * {@code target/golden-actual} so it can be inspected.
  *
  * <p>The comparison is pixel based with a small channel tolerance and a tiny
@@ -55,6 +56,10 @@ final class GoldenImages {
             fail("Unable to read golden baseline " + golden);
         }
         if (expected.getWidth() != actual.getWidth() || expected.getHeight() != actual.getHeight()) {
+            if (updateMode()) {
+                write(actual, golden);
+                return;
+            }
             write(actual, actualDir.resolve(name + ".png"));
             fail("Golden size mismatch for " + name + ": expected "
                     + expected.getWidth() + "x" + expected.getHeight()
@@ -72,6 +77,10 @@ final class GoldenImages {
         }
         double ratio = total == 0 ? 0 : (double) differing / total;
         if (ratio > DIFF_PIXEL_BUDGET) {
+            if (updateMode()) {
+                write(actual, golden);
+                return;
+            }
             write(actual, actualDir.resolve(name + ".png"));
             fail("Golden mismatch for " + name + ": " + differing + "/" + total
                     + " pixels differ (" + String.format("%.3f%%", ratio * 100)
