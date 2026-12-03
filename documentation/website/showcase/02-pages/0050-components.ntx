@@ -1,0 +1,39 @@
+content-slide(title:"Reusable components & themes", section:"Build once, reuse everywhere"){
+    body{
+        grid(3, 3, rows-weight:[0.75, 0.8, 0.8]){
+            stat("8", "ready-made themes", accentColor:documentColors[0])
+            stat("12", "accent palettes", accentColor:documentColors[1])
+            stat("5", "output formats", accentColor:documentColors[2])
+            card(accentColor:documentColors[0]){
+                kicker("DECLARATIVE")
+                ul(bullet-align:top){
+                    • "Describe content, not coordinates"
+                    • "Grids, weights and spans"
+                }
+            }
+            card(accentColor:documentColors[1]){
+                kicker("PROGRAMMABLE")
+                ul(bullet-align:top){
+                    • "Variables, loops, conditions"
+                    • "@define your own nodes"
+                }
+            }
+            card(accentColor:documentColors[2]){
+                kicker("GIT-FRIENDLY")
+                ul(bullet-align:top){
+                    • "Plain text, readable diffs"
+                    • "Multi-file & GitHub includes"
+                }
+            }
+            hint-info("Information"){
+                text("Callouts, theorems and panels ship with every theme.", text-wrap:wrap)
+            }
+            hint-warning(title:"Heads-up"){
+                text("Switch the theme in one line, no slide edits.", text-wrap:wrap)
+            }
+            hint-success(title:"Ready"){
+                text("nuts ntexup check . reports 0 errors.", text-wrap:wrap)
+            }
+        }
+    }
+}

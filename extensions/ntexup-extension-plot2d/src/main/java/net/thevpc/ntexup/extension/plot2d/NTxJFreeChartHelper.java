@@ -96,7 +96,14 @@ public class NTxJFreeChartHelper {
                 plot.setRenderer(i, renderer);
             }
 
-            plot.getRenderer().setSeriesPaint(i, supplier.getNextPaint());
+            // each curve owns its renderer (index i) holding a single series (index 0):
+            // an explicit color/stroke wins, otherwise the next palette paint is used
+            java.awt.Paint nextPaint = supplier.getNextPaint();
+            XYItemRenderer seriesRenderer = plot.getRenderer(i);
+            seriesRenderer.setSeriesPaint(0, pd.pld.color != null && pd.color != null ? pd.color : nextPaint);
+            if (pd.pld.stroke != null && pd.stroke != null) {
+                seriesRenderer.setSeriesStroke(0, pd.stroke);
+            }
         }
         // Create chart
 

@@ -1,0 +1,48 @@
+content-slide(title:"From plain text to a finished slide", section:"Write it like code"){
+    body{
+        grid(2, 1, columns-weight:[1, 1.25]){
+            code("""
+grid(2, 2){
+  stat("98.7%", "pass rate")
+  eq("\hat{f}(\xi)=\int f(x)e^{-2\pi ix\xi}dx")
+  plot2d(x:dtimes(-6,6,200)){
+    area{ f(x):"sin(x)*exp(-x*x/12)" }
+  }
+  scene3d(transform:{
+      rotate(to:(0,100,0), angle:30)
+      scale:0.6}){
+    box(size:(40,10,40))
+    pyramid(size:(26,24,26), position:(7,10,7))
+  }
+}
+""", title:"slide.ntx", fontSize:2.1%P)
+            grid(2, 2){
+                tile("STAT"){
+                    stat("98.7%", "pass rate")
+                }
+                tile("MATH"){
+                    eq("\hat{f}(\xi)=\int_{-\infty}^{\infty} f(x)\,e^{-2\pi i x\xi}\,dx", at:center, font-size:2.9%P)
+                }
+                tile("PLOT"){
+                    plot2d(x:dtimes(-6, 6, 200)){
+                        area{
+                            f(x):"sin(x)*exp(-x*x/12)"
+                            title:"damped wave"
+                            color:documentColors[1]
+                            stroke:2
+                        }
+                    }
+                }
+                tile("3D"){
+                    scene3d(draw-contour, real-position:(0, 0, 0), real-size:(40, 46, 40),
+                        transform:{rotate(to:(0, 100, 0), angle:30) scale:0.6}){
+                        box(size:(40, 10, 40), position:(0, 0, 0), background-color:documentColors[10],
+                            faces:{top:{background-color:documentColors[1]}})
+                        pyramid(size:(26, 24, 26), position:(7, 10, 7), background-color:documentColors[7],
+                            faces:{front:{background-color:documentColors[0]} right:{background-color:documentColors[3]}})
+                    }
+                }
+            }
+        }
+    }
+}

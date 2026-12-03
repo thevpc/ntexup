@@ -115,6 +115,20 @@ recommended), one derived `ntexup-repository-<binaryVersion>.tson` per
 referenced binary version, and one `ntexup-theme.tson` per theme version,
 discovering layouts from the `templates/` folders.
 
+It also renders thumbnails for every theme version, so a reader can see what a
+theme looks like before using it:
+
+| File | Content |
+|---|---|
+| `<theme>/<version>/thumbnails/cover.png` | the first page |
+| `<theme>/<version>/thumbnails/overview.png` | the first four pages, 2x2 |
+
+Thumbnails are rendered from a preview deck (`vars.ntx` + `pages/`):
+`<theme>/<version>/preview/` when the theme ships one, otherwise the shared
+`<repository>/preview/`, otherwise the theme's recommended template layout.
+A theme that fails to render is reported as a warning and does not fail the
+build. Pass `--no-thumbnails` to only rebuild the index files.
+
 ## `portable`
 
 ```bash

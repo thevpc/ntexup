@@ -1,0 +1,20 @@
+// README showcase deck: each page is rendered to documentation/website/screenshots/
+// by ./make-screenshots. Switch the theme here to preview the same pages elsewhere.
+themeName = "classic"
+
+documentColorAccent=0
+themeShowPalette=false
+documentTitle="ntexup"
+documentSubtitle="Documents & slides, written like code"
+documentSubsubtitle="Math · diagrams · plots · 3D · themes — from plain text"
+documentAuthor="thevpc"
+documentAuthorEmail="github.com/thevpc/ntexup"
+documentAuthorAffiliation="Open source · Java · TSON"
+documentChapter="Showcase"
+documentDate="2026-12-03"
+documentVersion="v1.2.0.0"
+
+import("scoreboard" "table")
+
+include("01-styles")
+include("02-pages")

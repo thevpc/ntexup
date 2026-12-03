@@ -210,8 +210,9 @@ public class NTexupOptionsProcessor {
     }
 
     private void runActionBuildRepo(Options options, NTxEngine engine) {
-        RepoBuilderTool tool = new RepoBuilderTool(engine.log());
-        List<NPath> paths = new ArrayList<>(options.get(BuildRepoActionOptions.class).paths);
+        BuildRepoActionOptions bo = options.get(BuildRepoActionOptions.class);
+        RepoBuilderTool tool = new RepoBuilderTool(engine.log(), bo.thumbnails ? engine : null);
+        List<NPath> paths = new ArrayList<>(bo.paths);
         if (paths.isEmpty()) {
             paths.add(NPath.of("."));
         }
@@ -445,9 +446,16 @@ public class NTexupOptionsProcessor {
                 //(-o dir/ , --output-dir, several documents) says 'container' : testing the
                 //target for isDirectory() would make a second identical run nest one level
                 //deeper than the first, because the first run created that directory
+                //a container (and a standalone html export) is a single file, so an
+                //existing directory output can only mean "write it inside". A bundle
+                //export, on the other hand, keeps its target as-is: testing isDirectory()
+                //there would make a second identical run nest one level deeper than the
+                //first, because the first run created that directory
+                boolean singleFile = ntxp || (htmlStatic && ga.htmlStandalone);
                 boolean intoFolder = ga.output == null
                         || ga.outputDirectory
-                        || paths.size() > 1;
+                        || paths.size() > 1
+                        || (singleFile && expecteOutput.isDirectory());
                 if (ntxp) {
                     output = namedTarget(expecteOutput, intoFolder, documentBaseName(path), ".ntxp");
                 } else if (ga.htmlStandalone) {
@@ -519,6 +527,16 @@ public class NTexupOptionsProcessor {
      */
     private static String documentBaseName(NPath document) {
         String name = document.name();
+        if (document.isDirectory() || name.isEmpty() || name.equals(".") || name.equals("..")) {
+            // a folder document is named after the folder itself, not after "." or ".."
+            NPath abs = document.toAbsolute();
+            name = abs.name();
+            if (name.isEmpty() || name.equals(".") || name.equals("..")) {
+                NPath parent = abs.parent();
+                name = parent == null ? "" : parent.name();
+            }
+            return name.isEmpty() ? "document" : name;
+        }
         int dot = name.lastIndexOf('.');
         return dot > 0 ? name.substring(0, dot) : name;
     }

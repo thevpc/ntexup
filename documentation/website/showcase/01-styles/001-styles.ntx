@@ -1,0 +1,48 @@
+// prefer the sibling checkout of ntexup-templates when present, else GitHub
+theme-repositories(
+    "../../../../ntexup-templates"
+    "github://thevpc/ntexup-templates"
+)
+
+theme(themeName)
+
+@define code(code, title:"", fontSize:""){
+    group(margin:1.5){
+        rectangle(background-color:either(themeCodeBg, "#0f172a"), draw-contour, line-color:either(themeCodeLine, "#334155"), round-corner:2)
+        group(position:(4, 5), size:(92, 92), origin:top-left){
+            text("${title}", position:(0, 0), origin:top-left, font-size:1.6%P, font-bold, color:"#94a3b8")
+            group(position:(0, 3%P), size:(100, 88), origin:top-left){
+                source(
+                    ntexup,
+                    "${code}",
+                    font-size:either(fontSize, 1.9%P),
+                    at:top-left,
+                    background-color:either(themeCodeBg, "#0f172a"),
+                    color:"#f8fafc",
+                    draw-contour:false,
+                    padding:0
+                )
+            }
+        }
+    }
+}
+
+@define tile(title){
+    group(margin:1.5){
+        rectangle(background-color:documentSurface, draw-contour, line-color:documentLine, round-corner:2,
+            shadow:{distance:(0, 1), radius:4, color:either(themeCardShadow, "#0000001a")})
+        group(position:(5, 6), size:(90, 90), origin:top-left){
+            text("${title}", position:(0, 0), origin:top-left, font-size:1.9%P, font-bold, color:documentColors[0])
+            group(position:(0, 12), size:(100, 88), origin:top-left){
+                slot
+            }
+        }
+    }
+}
+
+@define node(name, label, x, y, w:24, h:20, fill:"", ink:""){
+    rectangle(name:"${name}", position:(x, y), origin:center, size:(w, h),
+        background-color:either(fill, documentSurface), draw-contour, line-color:documentLine, round-corner:3){
+        text("${label}", at:center, font-size:2%P, font-bold, color:either(ink, documentTextPrimary))
+    }
+}
