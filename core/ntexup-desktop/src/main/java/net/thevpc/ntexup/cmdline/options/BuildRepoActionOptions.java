@@ -7,6 +7,10 @@ import java.util.List;
 
 public class BuildRepoActionOptions extends ActionOptions {
     public List<NPath> paths = new ArrayList<>();
+    /**
+     * render thumbnails/cover.png and thumbnails/overview.png for every theme version
+     */
+    public boolean thumbnails = true;
     public BuildRepoActionOptions() {
         super(Action.BUILD_REPO);
     }

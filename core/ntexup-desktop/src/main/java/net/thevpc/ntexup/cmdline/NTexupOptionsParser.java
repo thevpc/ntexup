@@ -232,6 +232,8 @@ public class NTexupOptionsParser {
     private void continueParsingBuildRepository(NCmdLine cmdLine, Options options) {
         while (!cmdLine.isEmpty()) {
             cmdLine.matcher()
+                    .when("--thumbnails").asFlag(a -> options.getOrCreate(BuildRepoActionOptions.class).thumbnails = a.booleanValue())
+                    .when("--no-thumbnails").asTrueFlag(a -> options.getOrCreate(BuildRepoActionOptions.class).thumbnails = false)
                     .when("--dump").asFlag(a -> options.getOrCreate(DumpDocumentOptions.class))
                     .when("--git-provider").asEntry(a -> options.gitProvider = parseGitProvider(a.stringValue()))
                     .when("--prefer-system-git").asTrueFlag(a -> options.gitProvider = net.thevpc.ntexup.engine.eval.git.NTxGitProviderFactory.PROVIDER_SYSTEM)

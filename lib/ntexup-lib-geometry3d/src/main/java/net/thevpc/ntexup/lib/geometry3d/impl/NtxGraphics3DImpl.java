@@ -138,7 +138,287 @@ public class NtxGraphics3DImpl implements NtxGraphics3D {
     public static class DrawCommand {
         NTxMatrix3D transform;
         NtxElement3DPrimitive primitive;
+        /**
+         * centroid depth in camera space (larger is nearer the camera)
+         */
         double depth;
+        /**
+         * camera-space points
+         */
+        NTxPoint3D[] cam;
+        double minX, maxX, minY, maxY;
+        /**
+         * camera-space plane (unit normal oriented toward the camera, +z), only
+         * for filled surfaces that are not seen edge-on
+         */
+        boolean hasPlane;
+        double nx, ny, nz, nd;
+
+        void initDepth(NTxPoint3D[] cam) {
+            this.cam = cam;
+            minX = minY = Double.MAX_VALUE;
+            maxX = maxY = -Double.MAX_VALUE;
+            double sz = 0;
+            for (NTxPoint3D p : cam) {
+                minX = Math.min(minX, p.x);
+                maxX = Math.max(maxX, p.x);
+                minY = Math.min(minY, p.y);
+                maxY = Math.max(maxY, p.y);
+                sz += p.z;
+            }
+            depth = cam.length == 0 ? 0 : sz / cam.length;
+            NTxElement3DPrimitiveType ty = primitive.type();
+            if (cam.length >= 3 && (ty == NTxElement3DPrimitiveType.POLYGON || ty == NTxElement3DPrimitiveType.TRIANGLE)) {
+                // Newell normal: robust for any planar polygon
+                double x = 0, y = 0, z = 0;
+                for (int i = 0; i < cam.length; i++) {
+                    NTxPoint3D a = cam[i];
+                    NTxPoint3D b = cam[(i + 1) % cam.length];
+                    x += (a.y - b.y) * (a.z + b.z);
+                    y += (a.z - b.z) * (a.x + b.x);
+                    z += (a.x - b.x) * (a.y + b.y);
+                }
+                double len = Math.sqrt(x * x + y * y + z * z);
+                if (len > 1e-12) {
+                    x /= len;
+                    y /= len;
+                    z /= len;
+                    if (z < 0) {
+                        x = -x;
+                        y = -y;
+                        z = -z;
+                    }
+                    if (z > 1e-6) {
+                        hasPlane = true;
+                        nx = x;
+                        ny = y;
+                        nz = z;
+                        nd = -(x * cam[0].x + y * cam[0].y + z * cam[0].z);
+                    }
+                }
+            }
+        }
+
+        double side(NTxPoint3D p) {
+            return nx * p.x + ny * p.y + nz * p.z + nd;
+        }
+    }
+
+    /**
+     * A polyline (helix, curve...) spans a wide depth range: sorting it as a
+     * single item puts it entirely in front of or behind every other shape.
+     * Each segment is sorted on its own instead, so a helix wraps around a
+     * pillar.
+     */
+    private static java.util.List<NtxElement3DPrimitive> splitForDepth(NtxElement3DPrimitive p) {
+        if (p.type() == NTxElement3DPrimitiveType.POLYLINE) {
+            NTxPoint3D[] pts = p.points();
+            if (pts != null && pts.length > 2) {
+                java.util.List<NtxElement3DPrimitive> r = new ArrayList<>(pts.length - 1);
+                for (int i = 0; i < pts.length - 1; i++) {
+                    NtxElement3DPolyline s = new NtxElement3DPolyline(new NTxPoint3D[]{pts[i], pts[i + 1]});
+                    s.copyStyle(p);
+                    r.add(s);
+                }
+                return r;
+            }
+        }
+        return java.util.Collections.singletonList(p);
+    }
+
+    /**
+     * Painter's ordering. Items are first sorted far-to-near by centroid depth,
+     * then every pair whose screen bounds overlap is ordered by plane tests
+     * (an item entirely on the camera side of a face's plane is drawn after
+     * that face), and a stable topological sort applies those constraints.
+     * Sorting by a single depth value alone draws the hidden faces of a
+     * pyramid over its visible ones.
+     */
+    static final class DepthSorter {
+        private static final int MAX_PAIRWISE = 6000;
+
+        static DrawCommand[] sort(java.util.List<DrawCommand> items) {
+            items.sort(Comparator.comparingDouble(c -> c.depth));
+            int n = items.size();
+            DrawCommand[] init = items.toArray(new DrawCommand[0]);
+            if (n < 2 || n > MAX_PAIRWISE) {
+                return init;
+            }
+            double sx = 0;
+            for (DrawCommand c : init) {
+                sx = Math.max(sx, Math.max(c.maxX - c.minX, c.maxY - c.minY));
+            }
+            double eps = Math.max(1e-9, sx * 1e-6);
+            // fast overlap search: items sorted by minX
+            Integer[] byX = new Integer[n];
+            for (int i = 0; i < n; i++) {
+                byX[i] = i;
+            }
+            Arrays.sort(byX, Comparator.comparingDouble(i -> init[i].minX));
+            java.util.List<java.util.List<Integer>> after = new ArrayList<>(n);
+            for (int i = 0; i < n; i++) {
+                after.add(null);
+            }
+            int[] inDegree = new int[n];
+            for (int ii = 0; ii < n; ii++) {
+                int a = byX[ii];
+                DrawCommand ca = init[a];
+                for (int jj = ii + 1; jj < n; jj++) {
+                    int b = byX[jj];
+                    DrawCommand cb = init[b];
+                    if (cb.minX >= ca.maxX - eps) {
+                        break;
+                    }
+                    if (cb.minY >= ca.maxY - eps || ca.minY >= cb.maxY - eps) {
+                        continue;
+                    }
+                    if (!ca.hasPlane && !cb.hasPlane) {
+                        continue;
+                    }
+                    if (!overlap2D(ca.cam, cb.cam, eps)) {
+                        continue;
+                    }
+                    int r = order(ca, cb, eps);
+                    if (r < 0) {
+                        addEdge(after, inDegree, a, b);
+                    } else if (r > 0) {
+                        addEdge(after, inDegree, b, a);
+                    }
+                }
+            }
+            // Kahn's algorithm, preferring the centroid order; cycles are broken
+            // by emitting the farthest remaining item.
+            java.util.PriorityQueue<Integer> ready = new java.util.PriorityQueue<>();
+            for (int i = 0; i < n; i++) {
+                if (inDegree[i] == 0) {
+                    ready.add(i);
+                }
+            }
+            boolean[] done = new boolean[n];
+            DrawCommand[] out = new DrawCommand[n];
+            int k = 0;
+            int scan = 0;
+            while (k < n) {
+                int cur;
+                if (!ready.isEmpty()) {
+                    cur = ready.poll();
+                    if (done[cur]) {
+                        continue;
+                    }
+                } else {
+                    while (done[scan]) {
+                        scan++;
+                    }
+                    cur = scan;
+                }
+                done[cur] = true;
+                out[k++] = init[cur];
+                java.util.List<Integer> next = after.get(cur);
+                if (next != null) {
+                    for (int m : next) {
+                        if (!done[m] && --inDegree[m] == 0) {
+                            ready.add(m);
+                        }
+                    }
+                }
+            }
+            return out;
+        }
+
+        /**
+         * Separating-axis test on the screen projection (camera x/y); items are
+         * convex (segments, triangles, quads). Touching does not count, so
+         * neighbouring faces that only share an edge get no constraint.
+         */
+        static boolean overlap2D(NTxPoint3D[] a, NTxPoint3D[] b, double eps) {
+            return !separatedByEdgeOf(a, a, b, eps) && !separatedByEdgeOf(b, a, b, eps);
+        }
+
+        private static boolean separatedByEdgeOf(NTxPoint3D[] e, NTxPoint3D[] a, NTxPoint3D[] b, double eps) {
+            int n = e.length;
+            int edges = n == 2 ? 1 : n;
+            for (int i = 0; i < edges; i++) {
+                NTxPoint3D p = e[i];
+                NTxPoint3D q = e[(i + 1) % n];
+                double ax = -(q.y - p.y);
+                double ay = q.x - p.x;
+                double len = Math.sqrt(ax * ax + ay * ay);
+                if (len < 1e-12) {
+                    continue;
+                }
+                ax /= len;
+                ay /= len;
+                double amin = Double.MAX_VALUE, amax = -Double.MAX_VALUE;
+                for (NTxPoint3D t : a) {
+                    double d = t.x * ax + t.y * ay;
+                    amin = Math.min(amin, d);
+                    amax = Math.max(amax, d);
+                }
+                double bmin = Double.MAX_VALUE, bmax = -Double.MAX_VALUE;
+                for (NTxPoint3D t : b) {
+                    double d = t.x * ax + t.y * ay;
+                    bmin = Math.min(bmin, d);
+                    bmax = Math.max(bmax, d);
+                }
+                if (amax <= bmin + eps || bmax <= amin + eps) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static void addEdge(java.util.List<java.util.List<Integer>> after, int[] inDegree, int from, int to) {
+            java.util.List<Integer> l = after.get(from);
+            if (l == null) {
+                l = new ArrayList<>(4);
+                after.set(from, l);
+            }
+            l.add(to);
+            inDegree[to]++;
+        }
+
+        /**
+         * @return -1 when a must be drawn before b, 1 when after, 0 when unknown
+         */
+        private static int order(DrawCommand a, DrawCommand b, double eps) {
+            int ra = a.hasPlane ? faceVs(a, b, eps) : 0;
+            int rb = b.hasPlane ? -faceVs(b, a, eps) : 0;
+            if (ra == 0) {
+                return rb;
+            }
+            if (rb == 0 || rb == ra) {
+                return ra;
+            }
+            // Contradicting planes: typically two neighbouring faces of a convex
+            // surface, each lying behind the other's plane. They do not really
+            // overlap on screen, and constraining them would only create cycles.
+            return 0;
+        }
+
+        /**
+         * @return -1 when x lies on the camera side of (or on) f's plane, so f is
+         * drawn first; 1 when x lies behind it; 0 when x straddles the plane
+         */
+        private static int faceVs(DrawCommand f, DrawCommand x, double eps) {
+            boolean front = true;
+            boolean back = true;
+            for (NTxPoint3D p : x.cam) {
+                double s = f.side(p);
+                if (s < -eps) {
+                    front = false;
+                }
+                if (s > eps) {
+                    back = false;
+                }
+                if (!front && !back) {
+                    return 0;
+                }
+            }
+            if (front) {
+                return -1;
+            }
+            return 1;
+        }
     }
 
 
@@ -234,35 +514,28 @@ public class NtxGraphics3DImpl implements NtxGraphics3D {
         double oldCenterY = projectionCenterY;
         //NTxMatrix3D old = getTransform3D() == null ? NTxMatrix3D.identity() : getTransform3D();
         final double[] ext = {Double.MAX_VALUE, -Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE};
-        DrawCommand[] commands = Arrays.stream(primitives).map(primitive -> {
-                    DrawCommand c = new DrawCommand();
-                    c.primitive = primitive;
-                    c.transform = primitive.getTransform();
-                    NTxMatrix3D t = c.transform == null ? transform3D : transform3D.multiply(c.transform);
-                    NTxPoint3D[] newPoints = Arrays.stream(primitive.points()).map(x -> {
-                        NTxPoint3D pWorld = t.multiplyPoint(x);
-                        NTxPoint3D pCam = camera.getViewMatrix().multiplyPoint(pWorld);
-                        return pCam;
-                    }).toArray(NTxPoint3D[]::new);
-                    for (NTxPoint3D pCam : newPoints) {
-                        ext[0] = Math.min(ext[0], pCam.x);
-                        ext[1] = Math.max(ext[1], pCam.x);
-                        ext[2] = Math.min(ext[2], pCam.y);
-                        ext[3] = Math.max(ext[3], pCam.y);
-                    }
-                    c.depth = Arrays.stream(newPoints)
-                            .mapToDouble(p -> p.z)
-                            .min()
-                            .orElse(0);
-                    return c;
-                })
-                .sorted(new Comparator<DrawCommand>() {
-                    @Override
-                    public int compare(DrawCommand t1, DrawCommand t2) {
-                        return Double.compare(t1.depth,t2.depth);
-                    }
-                })
-                .toArray(DrawCommand[]::new);
+        NTxMatrix3D viewMatrix = camera.getViewMatrix();
+        java.util.List<DrawCommand> list = new ArrayList<>();
+        for (NtxElement3DPrimitive primitive : primitives) {
+            for (NtxElement3DPrimitive part : splitForDepth(primitive)) {
+                DrawCommand c = new DrawCommand();
+                c.primitive = part;
+                c.transform = primitive.getTransform();
+                NTxMatrix3D t = c.transform == null ? transform3D : transform3D.multiply(c.transform);
+                NTxPoint3D[] pts = part.points();
+                NTxPoint3D[] cam = new NTxPoint3D[pts.length];
+                for (int i = 0; i < pts.length; i++) {
+                    cam[i] = viewMatrix.multiplyPoint(t.multiplyPoint(pts[i]));
+                    ext[0] = Math.min(ext[0], cam[i].x);
+                    ext[1] = Math.max(ext[1], cam[i].x);
+                    ext[2] = Math.min(ext[2], cam[i].y);
+                    ext[3] = Math.max(ext[3], cam[i].y);
+                }
+                c.initDepth(cam);
+                list.add(c);
+            }
+        }
+        DrawCommand[] commands = DepthSorter.sort(list);
         computeProjection(ext[0], ext[1], ext[2], ext[3]);
         for (DrawCommand cmd : commands) {
             switch (cmd.primitive.type()) {

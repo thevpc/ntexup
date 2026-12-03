@@ -1,0 +1,51 @@
+content-slide(title:"3D scenes, charts and live data", section:"Beyond bullet points"){
+    body{
+        grid(3, 1, columns-weight:[1, 1, 1.25]){
+            tile("scene3d"){
+                scene3d(draw-contour, real-position:(0, 0, 0), real-size:(60, 82, 60),
+                    transform:{rotate(to:(0, 100, 0), angle:30) scale:0.62}){
+                    box(size:(60, 12, 60), position:(0, 0, 0), background-color:documentColors[10],
+                        faces:{top:{background-color:documentColors[1]}})
+                    box(size:(44, 14, 44), position:(8, 12, 8), background-color:documentColors[5],
+                        faces:{top:{background-color:documentColors[6]}})
+                    pyramid(size:(32, 28, 32), position:(14, 26, 14), background-color:documentColors[7],
+                        faces:{front:{background-color:documentColors[0]} right:{background-color:documentColors[3]} left:{background-color:documentColors[4]}})
+                    sphere(radius:(16, 16, 16), position:(30, 66, 30), meridians:24, parallels:16,
+                        background-color:documentColors[2])
+                }
+            }
+            col(rows-weight:[1, 1]){
+                tile("Helix"){
+                    scene3d(real-position:(0, 0, 0), real-size:(40, 50, 40),
+                        transform:{rotate(to:(0, 100, 0), angle:25) scale:0.55}){
+                        helix(position:(20, 0, 20), radius:(16, 16, 16), height:46, turns:4.0,
+                            line-color:documentColors[0], stroke:basic(width:2))
+                        sphere(radius:(7, 7, 7), position:(20, 23, 20), background-color:documentColors[2])
+                    }
+                }
+                tile("Area chart"){
+                    plot2d(x:dtimes(-10, 10, 400)){
+                        area{
+                            f(x):"100*abs(cos(pow(abs(x),1.5))/(1+0.2*abs(x)))"
+                            title:"signal"
+                            color:documentColors[0]
+                            stroke:2
+                        }
+                    }
+                }
+            }
+            scoreboard(
+                title:"Release leaderboard",
+                subtitle:"Pages rendered per second",
+                theme:"dark",
+                scores:[
+                    {name:"PDF", sub-name:"vector output", score:92.5},
+                    {name:"PNG", sub-name:"contact sheets", score:88.0},
+                    {name:"HTML", sub-name:"animated player", score:79.5},
+                    {name:"Viewer", sub-name:"live reload", score:71.25},
+                    {name:"Check", sub-name:"headless CI", score:97.0}
+                ]
+            )
+        }
+    }
+}

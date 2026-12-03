@@ -482,10 +482,18 @@ public class NTxCompiler {
         //first unset any parent COMPONENT_BODY_VAR_NAME and create a new context!
         DefaultNTxNode block = DefaultNTxNode.ofBlock();
         block.setParent(d);
+        // assignments are evaluated eagerly, in order, inside the callee scope. The
+        // call arguments therefore go first: an argument such as
+        // title: either("${title}", "Note") must read the caller's 'title', not the
+        // callee's own default for a parameter of the same name. Defaults come after,
+        // only for the parameters the call left out, then the slot.
         List<NTxNode> assigns = new ArrayList<>();
+        List<NTxNode> defaultAssigns = new ArrayList<>();
+        List<String> defaultNames = new ArrayList<>();
         for (NTxNodeDefParam expectedParam : expectedParams) {
             if (expectedParam.value() != null) {
-                assigns.add(DefaultNTxNode.ofAssign(expectedParam.name(), expectedParam.value(), context.source()));
+                defaultAssigns.add(DefaultNTxNode.ofAssign(expectedParam.name(), expectedParam.value(), context.source()));
+                defaultNames.add(expectedParam.name());
             }
         }
         List<NElement> callBody = c.getCallBody();
@@ -537,7 +545,7 @@ public class NTxCompiler {
                 callBody = Collections.singletonList(NTxUtils.addCompilerDeclarationPath(wrappedCallBody, c.source()));
             }
         }
-        assigns.add(DefaultNTxNode.ofAssign(NTxUtils.COMPONENT_SLOT_VAR_NAME, NElement.ofArray(callBody.toArray(new NElement[0])), context.source()));
+        NTxNode slotAssign = DefaultNTxNode.ofAssign(NTxUtils.COMPONENT_SLOT_VAR_NAME, NElement.ofArray(callBody.toArray(new NElement[0])), context.source());
 
         List<NElement> callArgs = c.getCallArgs();
 
@@ -568,6 +576,19 @@ public class NTxCompiler {
                 }
             }
         }
+        for (int i = 0; i < defaultAssigns.size(); i++) {
+            if (!assignedNames.contains(defaultNames.get(i))) {
+                assigns.add(defaultAssigns.get(i));
+            }
+        }
+        // a declared parameter without default that the call left out is bound to ""
+        // so that either("${p}", fallback) falls back instead of leaking "${p}"
+        for (NTxNodeDefParam expectedParam : expectedParams) {
+            if (expectedParam.value() == null && !assignedNames.contains(expectedParam.name())) {
+                assigns.add(DefaultNTxNode.ofAssign(expectedParam.name(), NElement.ofString(""), context.source()));
+            }
+        }
+        assigns.add(slotAssign);
         NTxNode[] oldBody = d.body();
         // component parameters / slot are fixed for the compiled page: their
         // render-time assignment must never invalidate the page graph

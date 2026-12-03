@@ -213,6 +213,8 @@ Output shows:
 
 ####) ```sh build-repo  [path]```
 Build or update a template repository index. Used for maintaining template collections.
+Also renders ```<theme>/<version>/thumbnails/cover.png``` and ```overview.png``` for every theme
+(use ```sh --no-thumbnails``` to skip them).
 
 ```sh
 # Build repository in current directory
@@ -223,6 +225,9 @@ nuts ntexup build-repo ./templates/
 
 # Build with debug output
 nuts ntexup build-repo --dump
+
+# Rebuild the index files only
+nuts ntexup build-repo --no-thumbnails
 ```
 
 ---

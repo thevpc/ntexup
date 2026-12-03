@@ -1,0 +1,20 @@
+#!/bin/bash
+# Renders this deck into ../screenshots/ (the images used by the README) and
+# composes ../screenshots/themes.png from the theme thumbnails produced by
+# `nuts ntexup build-repo` in a sibling ntexup-templates checkout.
+set -e
+cd "$(dirname "$0")"
+out=../screenshots
+tmp=$(mktemp -d)
+${NUTS:-nuts} -Zy ntexup image --dpi=110 -o "$tmp/" .
+names=(cover source-to-slide mathematics diagrams 3d-and-data components)
+rm -f "$out"/*.png
+mkdir -p "$out"
+for i in "${!names[@]}"; do
+  cp "$tmp/page-$(printf %02d $((i + 1))).png" "$out/$(printf %02d "$i")-${names[$i]}.png"
+done
+rm -rf "$tmp"
+templates=../../../../ntexup-templates
+if [ -d "$templates" ]; then
+  python3 make-theme-gallery.py "$templates" "$out/themes.png"
+fi

@@ -48,6 +48,7 @@ public class NTxStyleParser {
                 NTxPropName.DEBUG,
                 NTxPropName.DEBUG_COLOR,
                 NTxPropName.FONT_FAMILY,
+                NTxPropName.LETTER_SPACING,
                 NTxPropName.RAISED,
                 NTxPropName.FONT_BOLD,
                 NTxPropName.FONT_ITALIC,

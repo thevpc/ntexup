@@ -94,6 +94,10 @@ public class DefaultNTxRendererContext extends NTxResolutionContextImpl implemen
         setVar("static", () -> NElement.ofBoolean(!isAnimate()));
         setVar("print", () -> NElement.ofBoolean(isPrint()));
         setVar("screen", () -> NElement.ofBoolean(!isPrint()));
+        // Page numbering (1-based), e.g. a theme footer: text("${pageNumber} / ${pageCount}")
+        setVar("pageNumber", () -> NElement.ofInt(compiledPage == null ? 0 : compiledPage.index() + 1));
+        setVar("pageLabel", () -> NElement.ofString(String.format("%02d", compiledPage == null ? 0 : compiledPage.index() + 1)));
+        setVar("pageCount", () -> NElement.ofInt(compiledPage == null || compiledPage.document() == null ? 0 : compiledPage.document().pages().size()));
 
         this.selfBounds2D = selfBounds2D;
         this.parentBounds2D = parentBounds2D;

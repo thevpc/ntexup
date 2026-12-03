@@ -95,11 +95,14 @@ public class NTxFunctionCases extends NTxNumericFunction {
         if (m.matches()) {
             double lo = Double.parseDouble(m.group(1));
             double hi = Double.parseDouble(m.group(2));
-            return v >= lo && v <= hi;
+            return Double.isFinite(v) && v >= lo && v <= hi;
         }
         m = COMPARE.matcher(s);
         if (m.matches()) {
             double b = Double.parseDouble(m.group(2));
+            if (!Double.isFinite(v)) {
+                return false;
+            }
             switch (m.group(1)) {
                 case "<":
                     return v < b;

@@ -1,0 +1,54 @@
+content-slide(title:"Diagrams that live next to your text", section:"Diagram-ready"){
+    body{
+        grid(2, 2, columns-weight:[1.2, 1], rows-weight:[1, 1.15]){
+            tile("Connectors · shapes2d"){
+                node("src", "Write .ntx", 12, 50, fill:documentColors[0], ink:white)
+                node("cmp", "Compile", 41, 22)
+                node("chk", "Check", 41, 78)
+                node("out", "PDF · HTML · PNG", 82, 50, w:30, fill:documentColors[1], ink:white)
+                connector("src", "cmp", route:"rounded", bend-radius:6, end-arrow:triangle-full(), stroke:2, color:documentColors[0])
+                connector("src", "chk", route:"rounded", bend-radius:6, end-arrow:triangle-full(), stroke:2, color:documentColors[0])
+                connector("cmp", "out", route:"rounded", bend-radius:6, end-arrow:triangle-full(), stroke:2, color:documentColors[1])
+                connector("chk", "out", route:"rounded", bend-radius:6, end-arrow:triangle-full(), stroke:2, color:documentColors[1])
+            }
+            tile("UML use cases · PlantUML"){
+                uml(at:center, size:(100, 100), """
+                    left to right direction
+                    actor Author as a
+                    actor Reviewer as r
+                    rectangle ntexup {
+                      usecase "Write .ntx" as w
+                      usecase "Render PDF" as p
+                      usecase "Review diff" as d
+                    }
+                    a --> w
+                    w --> p
+                    r --> d
+                    d ..> w : <<include>>
+                """)
+            }
+            tile("Gantt · project plan"){
+                gantt(size:(100, 90), at:center, """
+                    [Outline] requires 3 days
+                    then [Draft slides] requires 5 days
+                    [Figures] starts at [Outline]'s end and requires 4 days
+                    then [Review] requires 3 days
+                    [Draft slides] is colored in LightSkyBlue/RoyalBlue
+                    [Figures] is colored in Pink/Crimson
+                    [Talk] happens at [Review]'s end
+                """)
+            }
+            tile("UML classes"){
+                uml(at:center, size:(100, 100), """
+                    left to right direction
+                    interface Renderer
+                    Renderer <|.. PdfRenderer
+                    Renderer <|.. HtmlRenderer
+                    Renderer : render(doc)
+                    PdfRenderer : vector
+                    HtmlRenderer : animate
+                """)
+            }
+        }
+    }
+}

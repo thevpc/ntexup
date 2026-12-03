@@ -1,6 +1,10 @@
 package net.thevpc.ntexup.engine.repo;
 
+import net.thevpc.ntexup.api.engine.NTxCompiledDocument;
+import net.thevpc.ntexup.api.engine.NTxEngine;
 import net.thevpc.ntexup.api.log.NTxLogger;
+import net.thevpc.ntexup.api.renderer.NTxDocumentStreamRenderer;
+import net.thevpc.ntexup.api.renderer.NTxDocumentStreamRendererConfig;
 import net.thevpc.nuts.artifact.NVersion;
 import net.thevpc.nuts.elem.NElement;
 import net.thevpc.nuts.elem.NElementReader;
@@ -47,8 +51,23 @@ import java.util.TreeSet;
  *     recommended: "medium"
  * )
  * }</pre>
+ *
+ * <p>When an engine is supplied, every theme version also gets thumbnails so a
+ * reader can tell what a theme looks like without rendering it:</p>
+ *
+ * <pre>{@code
+ * <theme>/<version>/thumbnails/cover.png      first page
+ * <theme>/<version>/thumbnails/overview.png   first four pages, 2x2
+ * }</pre>
+ *
+ * <p>They are rendered from a preview deck ({@code vars.ntx} + {@code pages/}):
+ * {@code <theme>/<version>/preview/} when the theme ships one, else the shared
+ * {@code <repository>/preview/}, else the theme's recommended template layout.</p>
  */
 public class RepoBuilderTool {
+    public static final String THUMBNAILS_FOLDER = "thumbnails";
+    public static final String PREVIEW_FOLDER = "preview";
+
     private static class RepoEntry {
         private final String name;
         private final String version;
@@ -67,9 +86,18 @@ public class RepoBuilderTool {
     }
 
     private final NTxLogger log;
+    private final NTxEngine engine;
 
     public RepoBuilderTool(NTxLogger log) {
+        this(log, null);
+    }
+
+    /**
+     * @param engine when non null, thumbnails are rendered for every theme version
+     */
+    public RepoBuilderTool(NTxLogger log, NTxEngine engine) {
         this.log = log;
+        this.engine = engine;
     }
 
     public boolean buildRepository(NPath path) {
@@ -87,6 +115,9 @@ public class RepoBuilderTool {
                     RepoEntry entry = buildThemeVersion(themeFolder.name(), versionFolder);
                     if (entry != null) {
                         entries.add(entry);
+                        if (engine != null) {
+                            buildThumbnails(path, entry, versionFolder);
+                        }
                     }
                 }
             }
@@ -153,6 +184,81 @@ public class RepoBuilderTool {
             log.log(NMsg.ofC("removed legacy theme metadata %s", legacyMeta));
         }
         return entry;
+    }
+
+    /**
+     * Renders {@code thumbnails/cover.png} and {@code thumbnails/overview.png} for
+     * one theme version. A failure is logged and never fails the repository build.
+     */
+    private void buildThumbnails(NPath repository, RepoEntry entry, NPath versionFolder) {
+        NPath temp = null;
+        try {
+            temp = NPath.ofTempFolder();
+            NPath deck = resolvePreviewDeck(repository, versionFolder);
+            if (deck != null) {
+                StringBuilder main = new StringBuilder();
+                NPath vars = deck.resolve("vars.ntx");
+                if (vars.isRegularFile()) {
+                    main.append("include(").append(quote(vars.toAbsolute().normalize().toString())).append(")\n");
+                }
+                main.append("include(").append(quote(versionFolder.resolve("theme").toAbsolute().normalize().toString())).append(")\n");
+                main.append("include(").append(quote(deck.resolve("pages").toAbsolute().normalize().toString())).append(")\n");
+                temp.resolve("main.ntx").writeString(main.toString());
+            } else if (entry.recommended != null) {
+                engine.createProject(temp, versionFolder.resolve("templates").resolve(entry.recommended), null);
+            } else {
+                log.log(NMsg.ofC("no preview deck nor template layout for %s#%s, thumbnails skipped", entry.name, entry.version).asWarning());
+                return;
+            }
+            NTxCompiledDocument doc = engine.loadDocument(temp);
+            int pageCount = doc.pages().size();
+            if (pageCount == 0) {
+                log.log(NMsg.ofC("preview of %s#%s has no pages, thumbnails skipped", entry.name, entry.version).asWarning());
+                return;
+            }
+            NPath out = versionFolder.resolve(THUMBNAILS_FOLDER).mkdirs();
+            renderThumbnail(doc, List.of(1), 1, 1, 60, out.resolve("cover.png"));
+            List<Integer> firstPages = new ArrayList<>();
+            for (int i = 1; i <= Math.min(4, pageCount); i++) {
+                firstPages.add(i);
+            }
+            int gx = firstPages.size() > 1 ? 2 : 1;
+            int gy = firstPages.size() > 2 ? 2 : 1;
+            renderThumbnail(doc, firstPages, gx, gy, 48, out.resolve("overview.png"));
+            log.log(NMsg.ofC("rendered thumbnails of %s#%s into %s", entry.name, entry.version, out));
+        } catch (RuntimeException ex) {
+            log.log(NMsg.ofC("unable to render thumbnails of %s#%s : %s", entry.name, entry.version, ex).asWarning());
+        } finally {
+            if (temp != null) {
+                try {
+                    temp.deleteTree();
+                } catch (RuntimeException ignored) {
+                }
+            }
+        }
+    }
+
+    private NPath resolvePreviewDeck(NPath repository, NPath versionFolder) {
+        for (NPath deck : new NPath[]{versionFolder.resolve(PREVIEW_FOLDER), repository.resolve(PREVIEW_FOLDER)}) {
+            if (deck.resolve("pages").isDirectory()) {
+                return deck;
+            }
+        }
+        return null;
+    }
+
+    private void renderThumbnail(NTxCompiledDocument doc, List<Integer> pages, int gridX, int gridY, int dpi, NPath output) {
+        NTxDocumentStreamRenderer renderer = engine.newImageRenderer().get();
+        NTxDocumentStreamRendererConfig config = new NTxDocumentStreamRendererConfig();
+        config.setDpi(dpi);
+        config.setGridX(gridX);
+        config.setGridY(gridY);
+        renderer.setStreamRendererConfig(config);
+        // property names of the image renderer (ImageDocumentRenderer.PROP_*)
+        renderer.setProperty("image.pages", new ArrayList<>(pages));
+        renderer.setProperty("image.format", "png");
+        renderer.setOutput(output);
+        renderer.render(doc);
     }
 
     private void writeRepositoryFile(NPath file, List<RepoEntry> entries) {

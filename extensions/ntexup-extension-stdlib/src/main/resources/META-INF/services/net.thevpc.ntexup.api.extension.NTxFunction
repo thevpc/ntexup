@@ -37,3 +37,4 @@ net.thevpc.ntexup.extension.commonfunctions.numbers.NTxFunctionSpreadPct
 net.thevpc.ntexup.extension.commonfunctions.numbers.NTxFunctionClaim
 net.thevpc.ntexup.extension.commonfunctions.numbers.NTxFunctionWithinPct
 net.thevpc.ntexup.extension.commonfunctions.numbers.NTxFunctionCases
+net.thevpc.ntexup.extension.commonfunctions.numbers.NTxFunctionClaimText

@@ -1,0 +1,42 @@
+content-slide(title:"Mathematics, typeset like LaTeX", section:"Math-native"){
+    body{
+        grid(2, 1, columns-weight:[1.15, 1]){
+            col(rows-weight:[1, 1, 1, 1]){
+                definition("Gaussian integral"){
+                    eq("\int_{-\infty}^{+\infty} e^{-x^2}\,dx = \sqrt{\pi}", font-size:4%P)
+                }
+                theorem("Maxwell–Faraday"){
+                    eq("\nabla \times \mathbf{E} = -\frac{\partial \mathbf{B}}{\partial t}", font-size:4%P)
+                }
+                example("Basel problem"){
+                    eq("\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}", font-size:4%P)
+                }
+                remark("Inline too"){
+                    text("Euler: [[eq: e^{i\pi} + 1 = 0]] sits inside running text.", font-size:2.1%P)
+                }
+            }
+            tile("Plotted from expressions"){
+                plot2d(x:dtimes(-4, 4, 300)){
+                    curve{
+                        f(x):"exp(-x*x)"
+                        title:"e^(-x²)"
+                        color:documentColors[0]
+                        stroke:2
+                    }
+                    curve{
+                        f(x):"sin(3*x)/(1+x*x)"
+                        title:"sin 3x / (1+x²)"
+                        color:documentColors[3]
+                        stroke:2
+                    }
+                    area{
+                        f(x):"0.5*cos(x)*exp(-abs(x)/2)"
+                        title:"damped cosine"
+                        color:documentColors[1]
+                        stroke:2
+                    }
+                }
+            }
+        }
+    }
+}

@@ -10,6 +10,8 @@ public class NtxFontInfo {
     public Boolean italic;
     public Boolean bold;
     public String family;
+    /** extra space between letters, as a fraction of the font size (0.1 = 10% of an em) */
+    public Double letterSpacing;
 
     public NtxFontInfo() {
     }
@@ -23,7 +25,9 @@ public class NtxFontInfo {
     }
 
     public NtxFontInfo copy() {
-        return new NtxFontInfo(size, baseFont, italic, bold, family);
+        NtxFontInfo c = new NtxFontInfo(size, baseFont, italic, bold, family);
+        c.letterSpacing = letterSpacing;
+        return c;
     }
 
     public NtxFontInfo applyDefaults(NtxFontInfo defaultFont) {
@@ -39,6 +43,9 @@ public class NtxFontInfo {
             }
             if (this.bold == null && defaultFont.bold != null) {
                 this.bold = defaultFont.bold;
+            }
+            if (this.letterSpacing == null && defaultFont.letterSpacing != null) {
+                this.letterSpacing = defaultFont.letterSpacing;
             }
             if (this.family == null && defaultFont.family != null) {
                 this.family = defaultFont.family;
