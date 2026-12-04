@@ -32,7 +32,42 @@ nuts ntexup <command> [options]
 | `--gui` | Force GUI mode |
 | `--help` | Show help |
 
-With no command at all, ntexup opens the viewer on the current directory.
+With no command at all, ntexup opens the viewer on the source (the current directory by default).
+
+## Source and chained renders
+
+One command renders **one source**, given with `-i` (alias `--input`, `--source`): a `.ntx` file,
+a project folder or a git url. Without `-i`, the source is the current directory.
+`-i` may appear anywhere on the line, and only once.
+
+Every bare word is a command, so the rendering commands (`show`, `html`, `pdf`, `image`,
+`html-folder`, `html-standalone`, `ntxp`, `check`, `dump`) chain: each one adds a target.
+
+```bash
+nuts ntexup -i deck.ntx show pdf -o dist/deck.pdf        # viewer + pdf
+nuts ntexup -i deck.ntx -o dist/ pdf image --dpi=96 -o dist/png/ html-standalone
+nuts ntexup pdf show                                     # both on the current directory
+```
+
+- **Options keep their value until redefined.** A target takes the options as they stand when
+  the next command starts (or the line ends): options written after a command configure it *and*
+  the targets after it. In the second line above, `pdf` writes `dist/deck.pdf`, `image` writes
+  96 dpi pages into `dist/png/`, and `html-standalone` inherits both (`dist/png/deck.html`).
+- An empty value resets an option to its default: `--dpi=`, `--pages=`, `-o=`.
+- `-o` ending with `/` sets a folder that every following target writes into, each under its own
+  name (`deck.pdf`, `deck.html`, `deck.ntxp`, `deck/`). `-o dist/deck.pdf` names the file of the
+  current target only; its folder (`dist/`) is kept for the following ones.
+- A dpi inherited from an earlier target does not turn a pdf raster: only `--pdf-raster`
+  (or `--pdf-mode=raster`) or a `--dpi` written for that pdf does.
+- Format specific options (`--html-width`, `--pdf-mode`, `--format`, `--page-labels`, ...) apply to
+  the targets that understand them ; ntexup warns when no target uses one.
+- The document is compiled once for all targets ; two targets writing the same file fail before
+  anything is rendered.
+- `show` starts first and does not block ; the other targets run in command line order. When the
+  viewer is open, errors are reported but do not end the process (that would close the viewer).
+  Without a display, the other targets still run and the command exits with code 1.
+- An unknown word is an error with a suggestion (`unknown command 'poen' ; did you mean 'open' ?`).
+  A positional source (`ntexup show deck.ntx`) still works but is deprecated: use `-i`.
 
 ## `new`
 
@@ -65,9 +100,9 @@ So `nuts ntexup new -t=classic --show --documentation` creates `./main.ntx` (plu
 ## `show`
 
 ```bash
-nuts ntexup show .                     # current folder
-nuts ntexup show path/to/project
-nuts ntexup show slides.ntx            # single file
+nuts ntexup show                       # current folder
+nuts ntexup show -i path/to/project
+nuts ntexup show -i slides.ntx         # single file
 ```
 
 Opens the live rendering viewer that refreshes on file change.
@@ -75,8 +110,8 @@ Opens the live rendering viewer that refreshes on file change.
 ## `html`
 
 ```bash
-nuts ntexup html .                # open current folder in the browser
-nuts ntexup html path/to/slides.ntx
+nuts ntexup html                  # current folder, written to dist/html
+nuts ntexup html -i path/to/slides.ntx -o out/
 ```
 
 ## `documentation`
@@ -159,18 +194,19 @@ The operation is idempotent.
 ## `pdf` / `html` / `image`
 
 ```bash
-nuts ntexup pdf . -o out.pdf            # vector PDF (default)
-nuts ntexup pdf . -o out.pdf --pdf-mode=raster --dpi=150
-nuts ntexup image . -o target/img       # render every page to an image
-nuts ntexup image . -o page.png --pages=2-5   # render a page range
-nuts ntexup pdf . -o out.pdf --page-size=a4
+nuts ntexup pdf -o out.pdf             # vector PDF (default)
+nuts ntexup pdf -o out.pdf --pdf-mode=raster --dpi=150
+nuts ntexup image -o target/img/        # render every page to an image
+nuts ntexup image -o page.png --pages=2-5     # render a page range
+nuts ntexup -i slides.ntx pdf -o out.pdf --page-size=a4
 ```
 
 Common options:
 
 | Option | Effect |
 |--------|--------|
-| `-o` / `--output <out>` | Output file (or folder if it ends with `/`) |
+| `-i` / `--input <src>` | The source: file, project folder or git url (default: current folder) |
+| `-o` / `--output <out>` | Output file (or folder if it ends with `/`, kept for the following targets) |
 | `-p` / `--pages <range>` | Page range, e.g. `2-5`, `3,5,8-10`, `all` |
 | `--dpi <n>` | Image resolution; for PDF, raster resolution (a positive value selects raster mode unless `--pdf-mode` is explicit) |
 | `--pdf-mode <vector\|raster>` | PDF encoding (default `vector`); aliases `native` and `image` |
@@ -187,7 +223,7 @@ Common options:
 | `--landscape` / `--portrait` | Page orientation |
 | `--show-page-number` | Draw page numbers |
 | `--var-<name>=<value>` | Override a document variable |
-| `--dump` | Dump the parsed model instead of rendering |
+| `--dump` | Write the rendered primitives (`.tson`) instead of this target |
 
 Global options (any command): `--git-provider=<jgit|system>` and `--prefer-system-git`
 
@@ -199,8 +235,8 @@ The same preference can be set without the flag via the `ntexup.git.provider` sy
 ## `check`
 
 ```bash
-nuts ntexup check .                    # validate every page, write nothing
-nuts ntexup check . --strict --diagnostics=target/diag.json
+nuts ntexup check                      # validate every page, write nothing
+nuts ntexup check --strict --diagnostics=target/diag.json
 ```
 
 Renders every page in memory at low resolution (so render-time errors are caught too,
@@ -216,7 +252,8 @@ ntexup: 2 error(s), 0 warning(s)
   error   [main.ntx] syntax error : missing rbrace, in page{ul{¶ a ¶ b } }...
 ```
 
-and exit with code **1 when errors were logged** (with `--strict`, also when warnings were).
+and exit with code **1 when errors were logged** (with `--strict`, also when warnings were),
+unless the viewer was opened by the same command. One summary covers every target.
 The engine keeps rendering after most errors, so the output file may exist even when the
 command fails. `--diagnostics=FILE` writes the same report as json:
 
@@ -228,7 +265,7 @@ command fails. `--diagnostics=FILE` writes the same report as json:
 ## Images for review (N-up sheets)
 
 ```bash
-nuts ntexup image --grid=4x2 --page-labels -o target/review/ .   # sheet-01.png = pages 1-8
+nuts ntexup image --grid=4x2 --page-labels -o target/review/   # sheet-01.png = pages 1-8
 ```
 
 Lays pages out 4 per row, 2 rows per image, each captioned with its page number and source
@@ -238,10 +275,12 @@ file. Sheets are capped at 2400px wide unless `--dpi` is given. With `--page-lab
 ## `dump`
 
 ```bash
-nuts ntexup dump .                     # dump the document model
+nuts ntexup dump                       # dump the engine (extensions, services)
+nuts ntexup pdf --dump -o out/         # write the rendered primitives of the source as out/<name>.tson
 ```
 
-Prints the parsed document structure (useful for debugging).
+Alone, `dump` prints the engine. Within a target (`pdf --dump`, `dump` right after a rendering
+command), it replaces that target's output by its rendered primitives (useful for debugging).
 
 ## `install-editor-syntax`
 

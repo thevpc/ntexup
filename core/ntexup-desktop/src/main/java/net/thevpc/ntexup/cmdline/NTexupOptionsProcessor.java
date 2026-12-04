@@ -10,6 +10,7 @@ import net.thevpc.ntexup.api.renderer.NTxDocumentStreamRendererConfig;
 import net.thevpc.ntexup.api.renderer.NTxPdfMode;
 import net.thevpc.ntexup.cmdline.options.*;
 import net.thevpc.ntexup.engine.eval.NTxGitHelper;
+import net.thevpc.ntexup.engine.impl.DefaultNTxEngine;
 import net.thevpc.ntexup.engine.repo.NTxPortabilityTool;
 import net.thevpc.ntexup.engine.repo.RepoBuilderTool;
 import net.thevpc.ntexup.engine.renderer.dump.DumpDocumentRenderer;
@@ -28,15 +29,16 @@ import net.thevpc.nuts.mon.NChronometer;
 import net.thevpc.nuts.util.NValidationException;
 import net.thevpc.nuts.util.*;
 
+import java.awt.GraphicsEnvironment;
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class NTexupOptionsProcessor {
 
     private static class Info {
         Options options;
-        Set<Action> visitedOptions;
         NTxEngine engine;
+        /** the viewer's own engine when render targets run next to it ; else {@link #engine} */
+        NTxEngine viewerEngine;
         MainFrame mainFrame;
     }
 
@@ -44,97 +46,86 @@ public class NTexupOptionsProcessor {
 
         Info info = new Info();
         info.options = options;
-        info.visitedOptions = new HashSet<>();
         info.engine = engine;
+        info.viewerEngine = engine;
+        for (NMsg w : options.parseWarnings) {
+            engine.log().log(w);
+        }
         if (options.gitProvider != null) {
             engine.setEnv(NTxGitHelper.CONFIG_GIT_PROVIDER, options.gitProvider);
         }
-        LinkedHashMap<Action, ActionOptions> optionsMap = options.actionOptions.stream().collect(Collectors.toMap(x -> x.action, x -> x, (v1, v2) -> v2, LinkedHashMap::new));
+        if (options.contains(Action.DUMP)) {
+            engine.dump();
+        }
+        if (options.contains(Action.LIST_TEMPLATES)) {
+            runActionListTemplates(options, engine);
+        }
+        if (options.contains(Action.BUILD_REPO)) {
+            runActionBuildRepo(options, engine);
+        }
+        if (options.contains(Action.NORMALIZE)) {
+            runActionNormalize(options, engine);
+        }
+        if (options.contains(Action.PORTABLE)) {
+            runActionPortable(options, engine);
+        }
+        EditorActionOptions editor = options.get(EditorActionOptions.class);
+        if (editor != null) {
+            NSysEditorSupportCmd.of()
+                    .source(NPath.of("https://github.com/thevpc/ntexup/raw/refs/heads/main/documentation/integration/ntx-support"))
+                    .languageId("ntexup")
+                    .languageName("NTexUp")
+                    .languageVersion("1.0.0")
+                    .fileExtension("ntx")
+                    .fileName("*.ntx")
+                    .addEditorFamilies(editor.getSyntaxInfo().toArray(new NSysEditorFamily[0]))
+                    .run();
+        }
+        if (options.contains(Action.NEW)) {
+            runActionNew(info);
+        }
+        // the viewer starts first and does not block (its window loads the document
+        // asynchronously) ; the render targets then run in command line order. The
+        // viewer gets its own engine so that both never share one engine's state
+        List<GenerateActionOptions> targets = options.targets();
+        boolean viewer = options.contains(Action.SHOW_DOCUMENT) || options.contains(Action.SHOW_FRAME);
+        boolean viewerSkipped = viewer && !targets.isEmpty() && GraphicsEnvironment.isHeadless();
+        boolean viewerOpen = false;
+        if (viewerSkipped) {
+            engine.log().log(NMsg.ofC("the screen viewer needs a display : rendering the other targets only").asError());
+        }
+        if (viewer && !viewerSkipped) {
+            if (!targets.isEmpty()) {
+                info.viewerEngine = newViewerEngine(options);
+            }
+            runActionShowFrame(info);
+            if (options.contains(Action.SHOW_DOCUMENT)) {
+                runActionOpenInViewer(info);
+                viewerOpen = true;
+            }
+        }
+        if (!targets.isEmpty()) {
+            runTargets(targets, options.sourceOrCurrentFolder(), info, viewerOpen);
+        }
+        if (viewerSkipped) {
+            throw new NExecutionException(
+                    NMsg.ofC("ntexup: the screen viewer needs a display ; the other targets were rendered"), null, 1);
+        }
+    }
 
-        if (optionsMap.remove(Action.DUMP) != null) {
-            if (optionsMap.containsKey(Action.GENERATE)) {
-                //rendered primitives dump is produced by the generate action itself
-            } else if (info.visitedOptions.add(Action.DUMP)) {
-                engine.dump();
-            }
+    private NTxEngine newViewerEngine(Options options) {
+        NTxEngine e = new DefaultNTxEngine();
+        if (options.gitProvider != null) {
+            e.setEnv(NTxGitHelper.CONFIG_GIT_PROVIDER, options.gitProvider);
         }
-        if (optionsMap.remove(Action.LIST_TEMPLATES) != null) {
-            if (info.visitedOptions.add(Action.LIST_TEMPLATES)) {
-                runActionListTemplates(options, engine);
-            }
-        }
-        if (optionsMap.remove(Action.BUILD_REPO) != null) {
-            if (info.visitedOptions.add(Action.BUILD_REPO)) {
-                runActionBuildRepo(options, engine);
-            }
-        }
-        if (optionsMap.remove(Action.NORMALIZE) != null) {
-            if (info.visitedOptions.add(Action.NORMALIZE)) {
-                runActionNormalize(options, engine);
-            }
-        }
-        if (optionsMap.remove(Action.PORTABLE) != null) {
-            if (info.visitedOptions.add(Action.PORTABLE)) {
-                runActionPortable(options, engine);
-            }
-        }
-        for (Map.Entry<Action, ActionOptions> a : new LinkedHashMap<>(optionsMap).entrySet()) {
-            switch (a.getKey()) {
-                case DUMP:
-                case LIST_TEMPLATES:
-                case BUILD_REPO:
-                case NORMALIZE:
-                case PORTABLE: {
-                    //wil be handled later!
-                    break;
-                }
-                case SHOW_FRAME: {
-                    optionsMap.remove(a.getKey());
-                    runActionShowFrame(info);
-                    break;
-                }
-                case SHOW_HTML: {
-                    optionsMap.remove(a.getKey());
-                    runActionShowHtml(info);
-                    break;
-                }
-                case NEW: {
-                    optionsMap.remove(a.getKey());
-                    runActionNew(info);
-                    break;
-                }
-                case SHOW_DOCUMENT: {
-                    optionsMap.remove(a.getKey());
-                    runActionOpenInViewer(info);
-                    break;
-                }
-                case GENERATE: {
-                    optionsMap.remove(a.getKey());
-                    runActionGenerate(info);
-                    break;
-                }
-                case EDITOR: {
-                    EditorActionOptions v = (EditorActionOptions) a.getValue();
-                    NSysEditorSupportCmd.of()
-                            .source(NPath.of("https://github.com/thevpc/ntexup/raw/refs/heads/main/documentation/integration/ntx-support"))
-                            .languageId("ntexup")
-                            .languageName("NTexUp")
-                            .languageVersion("1.0.0")
-                            .fileExtension("ntx")
-                            .fileName("*.ntx")
-                            .addEditorFamilies(v.getSyntaxInfo().toArray(new NSysEditorFamily[0]))
-                            .run();
-                    break;
-                }
-            }
-        }
+        return e;
     }
 
     private void runActionShowFrame(Info info) {
         if (info.mainFrame == null) {
             NSwingUtils.setSharedWorkspaceInstance();
             FlatLightLaf.setup();
-            info.mainFrame = new MainFrame(info.engine);
+            info.mainFrame = new MainFrame(info.viewerEngine);
             info.mainFrame.setAppMode(true);
         }
         ShowFrameActionOptions showFrameActionOptions = info.options.getOrCreate(ShowFrameActionOptions.class);
@@ -144,41 +135,6 @@ public class NTexupOptionsProcessor {
         if(false){
             info.mainFrame.displayFrame();
         }
-    }
-
-    private void runActionShowHtml(Info info) {
-        ShowHtmlActionOptions showFrameActionOptions = info.options.getOrCreate(ShowHtmlActionOptions.class);
-        if (showFrameActionOptions != null && showFrameActionOptions.html) {
-            NPath expecteOutput=showFrameActionOptions.path;
-            if (expecteOutput == null) {
-                expecteOutput = NPath.of(".").resolve("dist/html").toAbsolute();
-            }
-            List<NPath> paths = info.options.get(ShowActionOptions.class).paths;
-            for (NPath path : paths) {
-                NChronometer ch = NChronometer.of();
-                NTxCompiledDocument doc = info.engine.loadDocument(path);
-                if (doc.pages().isEmpty()) {
-                    info.engine.log().log(NMsg.ofC("no pages to render : %s", path.normalize().toAbsolute()).asError());
-                    return;
-                }
-                NTxDocumentStreamRendererConfig renderConfig = new NTxDocumentStreamRendererConfig();
-                NTxDocumentStreamRenderer renderer = info.engine.newHtmlRenderer().get();
-                renderer.setStreamRendererConfig(renderConfig);
-                NPath output = null;
-                if (paths.size() == 1) {
-                    output = expecteOutput;
-                } else {
-                    output = expecteOutput.resolve(path.name());
-                }
-                renderer.setOutput(output);
-                renderer.render(doc);
-                ch.stop();
-                info.engine.log().log(NMsg.ofC("generated : %s (%s) in %s", output.normalize().toAbsolute(), NMemoryFormat.DEFAULT.format(NMemorySize.ofBytes(output.contentLength()).normalize()), ch).asInfo().withDurationMillis(ch.durationMs()));
-
-            }
-
-        }
-
     }
 
     private void runActionListTemplates(Options options, NTxEngine engine) {
@@ -323,32 +279,51 @@ public class NTexupOptionsProcessor {
     }
 
     /**
-     * Runs the generation while collecting every warning/error the engine logs, then
-     * prints a summary, optionally writes it as json (--diagnostics=FILE) and fails
-     * with exit code 1 when errors were logged (or warnings, with --strict). The engine
-     * keeps going after most errors, so without this a broken deck "succeeds".
+     * Compiles the source once and renders it for every target, while collecting every
+     * warning/error the engine logs ; then prints a summary, optionally writes it as json
+     * (--diagnostics=FILE) and fails with exit code 1 when errors were logged (or warnings,
+     * with --strict). The engine keeps going after most errors, so without this a broken
+     * deck "succeeds". A failing target does not stop the next ones.
      */
-    private void runActionGenerate(List<NPath> paths, NPath expecteOutput, Info info) {
-        GenerateActionOptions ga = info.options.get(GenerateActionOptions.class);
+    private void runTargets(List<GenerateActionOptions> targets, NPath source, Info info, boolean viewerOpen) {
         NTxDiagnosticsCollector diagnostics = new NTxDiagnosticsCollector();
         info.engine.addLog(diagnostics);
         RuntimeException failure = null;
         try {
-            runActionGenerate0(paths, expecteOutput, info, diagnostics);
+            List<NPath> outputs = new ArrayList<>();
+            for (GenerateActionOptions t : targets) {
+                outputs.add(resolveOutput(t, source));
+            }
+            checkOutputConflicts(targets, outputs);
+            NTxCompiledDocument doc = info.engine.loadDocument(source);
+            if (doc.pages().isEmpty()) {
+                info.engine.log().log(NMsg.ofC("no pages to render : %s", source.normalize().toAbsolute()).asError());
+            } else {
+                for (int i = 0; i < targets.size(); i++) {
+                    try {
+                        renderTarget(targets.get(i), outputs.get(i), source, doc, info, diagnostics);
+                    } catch (RuntimeException ex) {
+                        if (failure == null) {
+                            failure = ex;
+                        }
+                        diagnostics.log(NMsg.ofC("%s : %s", formatName(targets.get(i)), ex).asError());
+                    }
+                }
+            }
         } catch (RuntimeException ex) {
             failure = ex;
             diagnostics.log(NMsg.ofC("%s", ex).asError());
         } finally {
             info.engine.removeLog(diagnostics);
         }
-        reportDiagnostics(diagnostics, ga, failure);
+        reportDiagnostics(diagnostics, info.options, failure, viewerOpen);
     }
 
-    private void reportDiagnostics(NTxDiagnosticsCollector diagnostics, GenerateActionOptions ga, RuntimeException failure) {
+    private void reportDiagnostics(NTxDiagnosticsCollector diagnostics, Options options, RuntimeException failure, boolean viewerOpen) {
         List<NTxDiagnosticsCollector.Diagnostic> errors = diagnostics.errors();
         List<NTxDiagnosticsCollector.Diagnostic> warnings = diagnostics.warnings();
-        if (ga != null && ga.diagnosticsFile != null) {
-            ga.diagnosticsFile.mkParentDirs().writeString(diagnostics.toJson());
+        if (options.diagnosticsFile != null) {
+            options.diagnosticsFile.mkParentDirs().writeString(diagnostics.toJson());
         }
         NOut.println(NMsg.ofC("ntexup: %s error(s), %s warning(s)", errors.size(), warnings.size()));
         List<NTxDiagnosticsCollector.Diagnostic> all = new ArrayList<>(errors);
@@ -356,147 +331,179 @@ public class NTexupOptionsProcessor {
         for (NTxDiagnosticsCollector.Diagnostic d : all) {
             NOut.println(NMsg.ofC("  %-7s [%s] %s", d.level, d.source, d.message));
         }
-        boolean strict = ga != null && ga.strict;
-        if (!errors.isEmpty() || (strict && !warnings.isEmpty())) {
+        if (!errors.isEmpty() || (options.strict && !warnings.isEmpty())) {
+            if (viewerOpen) {
+                // failing the process would close the viewer that was just opened
+                NOut.println(NMsg.ofC("ntexup: the viewer stays open ; no failing exit code is set"));
+                return;
+            }
             throw new NExecutionException(
                     NMsg.ofC("ntexup finished with %s error(s) and %s warning(s)", errors.size(), warnings.size()),
                     failure, 1);
         }
     }
 
-    private void runActionGenerate0(List<NPath> paths, NPath expecteOutput, Info info, NTxDiagnosticsCollector diagnostics) {
-        if (expecteOutput == null) {
-            expecteOutput = NPath.of(".");
+    /**
+     * Where a target writes, before anything is rendered (no side effect). A null
+     * {@link GenerateActionOptions#output} means the current folder.
+     */
+    private NPath resolveOutput(GenerateActionOptions t, NPath source) {
+        String baseName = documentBaseName(source);
+        NPath out = t.output;
+        NPath target = out == null ? NPath.of(".") : out;
+        boolean intoFolder = out == null || t.outputDirectory;
+        switch (t.outputFormat) {
+            case CHECK:
+                return null;
+            case IMAGE:
+                //a folder (pages are named after their number) or a file pattern
+                return target;
+            case DUMP:
+                return intoFolder || target.isDirectory() ? target.resolve(baseName + ".tson") : target;
+            case HTML:
+                if (out == null) {
+                    return NPath.of(".").resolve("dist/html").toAbsolute();
+                }
+                return intoFolder ? target.resolve(baseName) : target;
+            case HTML_STATIC:
+            case NTXP: {
+                //a folder export is a directory (or a zip of one), a standalone export is
+                //one html file and a container is one ntxp file. Only what the user typed
+                //(-o dir/) says 'container' for a bundle : testing the target for
+                //isDirectory() would make a second identical run nest one level deeper
+                //than the first, because the first run created that directory. A single
+                //file (container or standalone html), on the other hand, can only go
+                //inside an existing directory
+                boolean ntxp = t.outputFormat == OutputFormat.NTXP;
+                boolean singleFile = ntxp || t.htmlStandalone;
+                boolean into = intoFolder || (singleFile && target.isDirectory());
+                if (ntxp) {
+                    return namedTarget(target, into, baseName, ".ntxp");
+                }
+                if (t.htmlStandalone) {
+                    return namedTarget(target, into, baseName, ".html", ".zip");
+                }
+                return into ? target.resolve(baseName) : target;
+            }
+            case PDF:
+            default:
+                return namedTarget(target, intoFolder || target.isDirectory(), baseName, ".pdf");
         }
-        GenerateActionOptions ga = info.options.get(GenerateActionOptions.class);
-        boolean image = ga != null && ga.outputFormat == OutputFormat.IMAGE;
-        boolean check = ga != null && ga.outputFormat == OutputFormat.CHECK;
-        boolean htmlStatic = ga != null && ga.outputFormat == OutputFormat.HTML_STATIC;
-        boolean ntxp = ga != null && ga.outputFormat == OutputFormat.NTXP;
-        DumpDocumentOptions dumpOptions = info.options.get(DumpDocumentOptions.class);
-        boolean dump = dumpOptions != null;
-        NTxDocumentStreamRendererConfig renderConfig = createStreamRendererConfig(ga);
-        for (NPath path : paths) {
-            NChronometer ch = NChronometer.of();
-            NTxCompiledDocument doc = info.engine.loadDocument(path);
-            if (doc.pages().isEmpty()) {
-                info.engine.log().log(NMsg.ofC("no pages to render : %s", path.normalize().toAbsolute()).asError());
+    }
+
+    /**
+     * Two targets writing the same file would silently overwrite one another : fail
+     * before rendering anything. Image targets may share a folder.
+     */
+    private void checkOutputConflicts(List<GenerateActionOptions> targets, List<NPath> outputs) {
+        Map<NPath, GenerateActionOptions> seen = new HashMap<>();
+        for (int i = 0; i < targets.size(); i++) {
+            GenerateActionOptions t = targets.get(i);
+            NPath o = outputs.get(i);
+            if (o == null || t.outputFormat == OutputFormat.IMAGE) {
                 continue;
             }
-            if (check) {
-                // render every page in memory and discard it: compiling alone would miss
-                // render-time errors. A low resolution keeps it fast.
-                NTxDocumentStreamRendererConfig checkConfig = renderConfig.copy();
-                if (checkConfig.getDpi() <= 0) {
-                    checkConfig.setDpi(24);
+            NPath key = o.normalize().toAbsolute();
+            GenerateActionOptions other = seen.put(key, t);
+            if (other != null) {
+                throw new NIllegalArgumentException(NMsg.ofC(
+                        "%s and %s would both write %s ; give one of them its own -o", formatName(other), formatName(t), key));
+            }
+        }
+    }
+
+    private static String formatName(GenerateActionOptions t) {
+        switch (t.outputFormat) {
+            case HTML_STATIC:
+                return t.htmlStandalone ? "html-standalone" : "html-folder";
+            default:
+                return t.outputFormat.name().toLowerCase();
+        }
+    }
+
+    private void renderTarget(GenerateActionOptions t, NPath output, NPath source, NTxCompiledDocument doc, Info info, NTxDiagnosticsCollector diagnostics) {
+        NChronometer ch = NChronometer.of();
+        NTxDocumentStreamRendererConfig renderConfig = createStreamRendererConfig(t);
+        List<Integer> pages = t.pages == null ? new ArrayList<>() : t.pages;
+        if (t.outputFormat == OutputFormat.CHECK) {
+            // render every page in memory and discard it: compiling alone would miss
+            // render-time errors. A low resolution keeps it fast.
+            if (renderConfig.getDpi() <= 0) {
+                renderConfig.setDpi(24);
+            }
+            ImageDocumentRenderer checker = (ImageDocumentRenderer) info.engine.newImageRenderer().get();
+            checker.setStreamRendererConfig(renderConfig);
+            checker.setProperty(ImageDocumentRenderer.PROP_PAGES, pages);
+            int n = checker.renderImages(doc).size();
+            ch.stop();
+            info.engine.log().log(NMsg.ofC("checked %s page(s) of %s in %s", n, source.normalize().toAbsolute(), ch).asInfo());
+            return;
+        }
+        NTxDocumentStreamRenderer renderer;
+        switch (t.outputFormat) {
+            case DUMP: {
+                renderer = info.engine.newStreamRenderer("dump").get();
+                renderer.setProperty(DumpDocumentRenderer.PROP_PAGES, pages);
+                renderer.setProperty(DumpDocumentRenderer.PROP_LEVEL, t.dumpLevel);
+                if (t.dumpWithImage) {
+                    renderer.setProperty(DumpDocumentRenderer.PROP_WITH_IMAGE, Boolean.TRUE);
                 }
-                ImageDocumentRenderer checker = (ImageDocumentRenderer) info.engine.newImageRenderer().get();
-                checker.setStreamRendererConfig(checkConfig);
-                checker.setProperty(ImageDocumentRenderer.PROP_PAGES, ga.pages);
-                int n = checker.renderImages(doc).size();
-                ch.stop();
-                info.engine.log().log(NMsg.ofC("checked %s page(s) of %s in %s", n, path.normalize().toAbsolute(), ch).asInfo());
-                continue;
+                if (t.dumpNoInfos) {
+                    renderer.setProperty(DumpDocumentRenderer.PROP_INFOS, Boolean.FALSE);
+                }
+                break;
             }
-            NTxDocumentStreamRenderer renderer = dump
-                    ? info.engine.newStreamRenderer("dump").get()
-                    : image
-                    ? info.engine.newImageRenderer().get()
-                    : htmlStatic
-                    ? info.engine.newStreamRenderer("html-static").get()
-                    : ntxp
-                    ? info.engine.newStreamRenderer("ntxp").get()
-                    : info.engine.newPdfRenderer().get();
-            renderer.setStreamRendererConfig(renderConfig);
-            if (image) {
-                renderer.setProperty(ImageDocumentRenderer.PROP_PAGES, ga == null ? null : ga.pages);
-                renderer.setProperty(ImageDocumentRenderer.PROP_FORMAT, ga == null ? null : ga.imageFormat);
-                renderer.setProperty(ImageDocumentRenderer.PROP_LABELS, ga != null && ga.pageLabels);
+            case IMAGE: {
+                renderer = info.engine.newImageRenderer().get();
+                renderer.setProperty(ImageDocumentRenderer.PROP_PAGES, pages);
+                renderer.setProperty(ImageDocumentRenderer.PROP_FORMAT, t.imageFormat);
+                renderer.setProperty(ImageDocumentRenderer.PROP_LABELS, t.pageLabels);
+                break;
             }
-            if (htmlStatic || ntxp) {
+            case HTML: {
+                renderer = info.engine.newHtmlRenderer().get();
+                break;
+            }
+            case HTML_STATIC:
+            case NTXP: {
                 //an ntxp container holds html-static paint streams, so it takes the same knobs
-                if (ga.htmlWidth > 0) {
-                    renderer.setProperty(HtmlStaticDocumentRenderer.PROP_WIDTH, ga.htmlWidth);
+                boolean htmlStatic = t.outputFormat == OutputFormat.HTML_STATIC;
+                renderer = info.engine.newStreamRenderer(htmlStatic ? "html-static" : "ntxp").get();
+                if (t.htmlWidth != null && t.htmlWidth > 0) {
+                    renderer.setProperty(HtmlStaticDocumentRenderer.PROP_WIDTH, t.htmlWidth);
                 }
-                if (ga.htmlNoAnimate) {
+                if (t.htmlNoAnimate) {
                     renderer.setProperty(HtmlStaticDocumentRenderer.PROP_ANIMATE, Boolean.FALSE);
                 }
-                if (htmlStatic && ga.htmlStandalone) {
+                if (htmlStatic && t.htmlStandalone) {
                     renderer.setProperty(HtmlStaticDocumentRenderer.PROP_STANDALONE, Boolean.TRUE);
                 }
-                if (htmlStatic && ga.htmlNoMinify) {
+                if (htmlStatic && t.htmlNoMinify) {
                     //only the html bundle ships a player ; a container ships no javascript to minify
                     renderer.setProperty(HtmlStaticDocumentRenderer.PROP_MINIFY, Boolean.FALSE);
                 }
+                break;
             }
-            if (dump) {
-                renderer.setProperty(DumpDocumentRenderer.PROP_PAGES, ga == null ? null : ga.pages);
-                renderer.setProperty(DumpDocumentRenderer.PROP_LEVEL, dumpOptions.level);
-                if (dumpOptions.withImage) {
-                    renderer.setProperty(DumpDocumentRenderer.PROP_WITH_IMAGE, Boolean.TRUE);
-                }
-                if (dumpOptions.noInfos) {
-                    renderer.setProperty(DumpDocumentRenderer.PROP_INFOS, Boolean.FALSE);
-                }
+            case PDF:
+            default: {
+                renderer = info.engine.newPdfRenderer().get();
+                break;
             }
-            NPath output;
-            if (htmlStatic || ntxp) {
-                //a folder export is a directory (or a zip of one), a standalone export is
-                //one html file and a container is one ntxp file. Only what the user typed
-                //(-o dir/ , --output-dir, several documents) says 'container' : testing the
-                //target for isDirectory() would make a second identical run nest one level
-                //deeper than the first, because the first run created that directory
-                //a container (and a standalone html export) is a single file, so an
-                //existing directory output can only mean "write it inside". A bundle
-                //export, on the other hand, keeps its target as-is: testing isDirectory()
-                //there would make a second identical run nest one level deeper than the
-                //first, because the first run created that directory
-                boolean singleFile = ntxp || (htmlStatic && ga.htmlStandalone);
-                boolean intoFolder = ga.output == null
-                        || ga.outputDirectory
-                        || paths.size() > 1
-                        || (singleFile && expecteOutput.isDirectory());
-                if (ntxp) {
-                    output = namedTarget(expecteOutput, intoFolder, documentBaseName(path), ".ntxp");
-                } else if (ga.htmlStandalone) {
-                    output = namedTarget(expecteOutput, intoFolder, documentBaseName(path), ".html", ".zip");
-                } else {
-                    output = intoFolder ? expecteOutput.resolve(documentBaseName(path)) : expecteOutput;
-                }
-            } else if (paths.size() == 1) {
-                if (expecteOutput.isDirectory() || (image && ga != null && ga.outputDirectory)) {
-                    if (image) {
-                        output = expecteOutput.mkdirs();
-                    } else if (dump) {
-                        output = expecteOutput.mkdirs().resolve(path.name()).resolveSibling(NPathRenameOptions.ofExtension("tson"));
-                    } else {
-                        output = expecteOutput.resolve(path.name()).resolveSibling(NPathRenameOptions.ofExtension("pdf"));
-                    }
-                } else {
-                    if (image) {
-                        output = expecteOutput;
-                    } else if (dump) {
-                        output = expecteOutput;
-                    } else {
-                        output = expecteOutput.resolveSibling(NPathRenameOptions.ofExtension("pdf"));
-                    }
-                }
-            } else {
-                if (image) {
-                    output = expecteOutput.resolve(path.name());
-                } else if (dump) {
-                    output = expecteOutput.resolve(path.name()).resolveSibling(NPathRenameOptions.ofExtension("tson"));
-                } else {
-                    output = expecteOutput.resolve(path.name()).resolveSibling(NPathRenameOptions.ofExtension("pdf"));
-                }
-            }
-            renderer.setOutput(output);
-            renderer.render(doc);
-            diagnostics.addOutput(output);
-            ch.stop();
-            info.engine.log().log(NMsg.ofC("generated : %s in %s", output.normalize().toAbsolute(), ch).asInfo().withDurationMillis(ch.durationMs()));
-
         }
+        renderer.setStreamRendererConfig(renderConfig);
+        if (t.outputFormat == OutputFormat.IMAGE && (t.output == null || t.outputDirectory)) {
+            output.mkdirs();
+        } else {
+            NPath parent = output.toAbsolute().parent();
+            if (parent != null) {
+                parent.mkdirs();
+            }
+        }
+        renderer.setOutput(output);
+        renderer.render(doc);
+        diagnostics.addOutput(output);
+        ch.stop();
+        info.engine.log().log(NMsg.ofC("generated : %s in %s", output.normalize().toAbsolute(), ch).asInfo().withDurationMillis(ch.durationMs()));
     }
 
     /**
@@ -541,63 +548,44 @@ public class NTexupOptionsProcessor {
         return dot > 0 ? name.substring(0, dot) : name;
     }
 
-    private NTxDocumentStreamRendererConfig createStreamRendererConfig(GenerateActionOptions ga) {
+    private NTxDocumentStreamRendererConfig createStreamRendererConfig(GenerateActionOptions t) {
         NTxDocumentStreamRendererConfig c = new NTxDocumentStreamRendererConfig();
-        if (ga != null) {
-            c.setDpi(ga.dpi);
-            c.setGridX(ga.gridX);
-            c.setGridY(ga.gridY);
-            NTxPdfMode pdfMode = ga.pdfMode;
-            if (pdfMode == null && ga.dpi > 0) {
-                pdfMode = NTxPdfMode.RASTER;
-            }
-            if (pdfMode != null) {
-                c.setPdfMode(pdfMode);
-            }
-            if (ga.marginTop >= 0) {
-                c.setMarginTop(ga.marginTop);
-            }
-            if (ga.marginBottom >= 0) {
-                c.setMarginBottom(ga.marginBottom);
-            }
-            if (ga.marginLeft >= 0) {
-                c.setMarginLeft(ga.marginLeft);
-            }
-            if (ga.marginRight >= 0) {
-                c.setMarginRight(ga.marginRight);
-            }
-            if (ga.pageWidth != null) {
-                c.setPageWidth(ga.pageWidth);
-            }
-            if (ga.pageHeight != null) {
-                c.setPageHeight(ga.pageHeight);
-            }
-            c.setOrientation(ga.orientation);
-            c.setShowPageNumber(ga.showPageNumber);
+        int dpi = t.dpi == null ? 0 : t.dpi;
+        if (t.outputFormat == OutputFormat.PDF && !t.dpiOwn && t.pdfMode != NTxPdfMode.RASTER) {
+            //a dpi inherited from an earlier target (image --dpi 96 pdf) is not meant for a vector pdf
+            dpi = 0;
         }
+        c.setDpi(dpi);
+        c.setGridX(t.gridX == null ? 1 : t.gridX);
+        c.setGridY(t.gridY == null ? 1 : t.gridY);
+        NTxPdfMode pdfMode = t.pdfMode;
+        if (pdfMode == null && t.dpiOwn && dpi > 0) {
+            pdfMode = NTxPdfMode.RASTER;
+        }
+        if (pdfMode != null) {
+            c.setPdfMode(pdfMode);
+        }
+        if (t.marginTop != null) {
+            c.setMarginTop(t.marginTop);
+        }
+        if (t.marginBottom != null) {
+            c.setMarginBottom(t.marginBottom);
+        }
+        if (t.marginLeft != null) {
+            c.setMarginLeft(t.marginLeft);
+        }
+        if (t.marginRight != null) {
+            c.setMarginRight(t.marginRight);
+        }
+        if (t.pageWidth != null) {
+            c.setPageWidth(t.pageWidth);
+        }
+        if (t.pageHeight != null) {
+            c.setPageHeight(t.pageHeight);
+        }
+        c.setOrientation(t.orientation);
+        c.setShowPageNumber(t.showPageNumber);
         return c;
-    }
-
-    private void runActionGenerate(Info info) {
-        List<NPath> paths = new ArrayList<>();
-
-        NewActionOptions newActionOptions = info.options.get(NewActionOptions.class);
-        if (newActionOptions != null) {
-            paths.addAll(newActionOptions.paths);
-        }
-        if (info.options.get(ShowActionOptions.class) != null) {
-            paths.addAll(info.options.get(ShowActionOptions.class).paths);
-        }
-        paths.addAll(info.options.get(GenerateActionOptions.class).paths);
-
-        if (paths.isEmpty()) {
-            paths.add(NPath.ofUserDirectory());
-        }
-        NPath expecteOutput = info.options.get(GenerateActionOptions.class).output;
-        if (expecteOutput == null) {
-            expecteOutput = NPath.of(".");
-        }
-        runActionGenerate(paths, expecteOutput, info);
     }
 
     private void runActionNew(Info info) {
@@ -655,7 +643,11 @@ public class NTexupOptionsProcessor {
             }
         }
         if (info.options.get(NewActionOptions.class).generatePdf) {
-            runActionGenerate(info.options.get(NewActionOptions.class).paths, null, info);
+            for (NPath path : info.options.get(NewActionOptions.class).paths) {
+                GenerateActionOptions pdf = new GenerateActionOptions();
+                pdf.output = info.options.get(NewActionOptions.class).generatePdfOutput;
+                runTargets(Collections.singletonList(pdf), path, info, false);
+            }
         }
     }
 
@@ -671,9 +663,8 @@ public class NTexupOptionsProcessor {
         }
 
         if (paths.isEmpty()) {
-            if (info.options.get(ShowFrameActionOptions.class).ifNoProjectViewCurrentDirectory) {
-                paths.add(NPath.ofUserDirectory());
-            }
+            //documentation and reopen name their own document ; show opens the source
+            paths.add(info.options.sourceOrCurrentFolder());
         }
 
         for (NPath path : paths) {
