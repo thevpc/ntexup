@@ -74,7 +74,7 @@ nuts ntexup pdf show                                     # both on the current d
 ```bash
 nuts ntexup new -t=classic:medium
 nuts ntexup new --template=classic
-nuts ntexup new --template=classic:small --show
+nuts ntexup new myproject -t=classic:small show pdf -o dist/
 nuts ntexup new --template=classic --documentation
 ```
 
@@ -88,14 +88,16 @@ Supported `-t/--template` values — a **template** name optionally followed by 
 - a bare template name (e.g. `classic`) resolves to the recommended layout (`classic:medium`)
 - a `-` is accepted as an alias separator (`classic-medium` = `classic:medium`); a plain number or `#number` picks by index in `list-templates`; a path (any value with `/` or `\`) is used verbatim
 
-**What `new` does:** creates a new project folder (the current directory by default) from the template. `--show` / `--documentation` are **post-creation actions that add windows to the viewer** — they do not replace the creation:
+**What `new` does:** creates a new project folder (the current directory, or the given path) from the template. Rendering commands written after it (`show`, `pdf`, `image`, ...) apply to the new project, with the usual options:
 
-- `--show` — open the newly created project in the viewer after creation
+- `new myproject show` — open the newly created project in the viewer
+- `new myproject pdf -o dist/` — render it to `dist/myproject.pdf`
 - `--documentation` — also open the ntexup documentation deck in the viewer
-- `--pdf[=<out>]` — render the new project to PDF instead of showing it
 - `--documentation-pdf[=<out>]` — render the documentation deck to PDF
 
-So `nuts ntexup new -t=classic --show --documentation` creates `./main.ntx` (plus `pages/`), then opens two viewer windows: the new project and the documentation deck.
+`--show` and `--pdf[=<out>]` still work but are deprecated: use `show` and `pdf -o <out>`.
+
+So `nuts ntexup new -t=classic show --documentation` creates `./main.ntx` (plus `pages/`), then opens two viewer windows: the new project and the documentation deck.
 
 ## `show`
 

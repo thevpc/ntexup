@@ -634,21 +634,6 @@ public class NTexupOptionsProcessor {
                 }
             }
         }
-        if (info.options.get(NewActionOptions.class).openViewer) {
-            if (info.mainFrame == null) {
-                runActionShowFrame(info);
-            }
-            for (NPath path : info.options.get(NewActionOptions.class).paths) {
-                info.mainFrame.getService().openProject(path);
-            }
-        }
-        if (info.options.get(NewActionOptions.class).generatePdf) {
-            for (NPath path : info.options.get(NewActionOptions.class).paths) {
-                GenerateActionOptions pdf = new GenerateActionOptions();
-                pdf.output = info.options.get(NewActionOptions.class).generatePdfOutput;
-                runTargets(Collections.singletonList(pdf), path, info, false);
-            }
-        }
     }
 
 

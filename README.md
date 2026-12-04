@@ -114,7 +114,7 @@ nuts -y install ntexup
 
 ```bash
 mkdir my-deck && cd my-deck
-nuts ntexup new -t=meridian:medium --show
+nuts ntexup new -t=meridian:medium show
 ```
 
 The viewer refreshes automatically whenever you save a `.ntx` file.

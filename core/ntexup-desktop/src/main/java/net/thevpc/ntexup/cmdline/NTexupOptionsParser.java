@@ -205,9 +205,34 @@ public class NTexupOptionsParser {
                         }
                         continueParsingPortable(cmdLine, options);
                     })
-                    .when("new").asTrueFlag(a -> {
-                        options.getOrCreate(NewActionOptions.class);
-                        continueParsingNew(cmdLine, options);
+                    .when("new").asTrueFlag(a -> options.getOrCreate(NewActionOptions.class))
+                    .when("--template", "-t").asEntry(a -> requireNew(options, "--template").templateUrl = a.stringValue())
+                    .when("--show").asFlag(a -> {
+                        requireNew(options, "--show");
+                        options.parseWarnings.add(NMsg.ofC("new --show is deprecated, use : new ... show").asWarning());
+                        c.startShow();
+                    })
+                    .when("--pdf").asFlag(a -> {
+                        requireNew(options, "--pdf");
+                        options.parseWarnings.add(NMsg.ofC("new --pdf is deprecated, use : new ... pdf [-o <file>]").asWarning());
+                        c.startTarget(OutputFormat.PDF, false);
+                        if (a.getStringValue().isPresent()) {
+                            c.setOutput(a.stringValue());
+                        }
+                    })
+                    .when("--documentation").asFlag(a -> {
+                        requireNew(options, "--documentation");
+                        options.getOrCreate(ShowFrameActionOptions.class);
+                        options.getOrCreate(ShowActionOptions.class).addPath(NPath.of(DOCUMENTATION_URL));
+                    })
+                    .when("--documentation-pdf").asFlag(a -> {
+                        requireNew(options, "--documentation-pdf");
+                        options.setSource(NPath.of(DOCUMENTATION_URL));
+                        GenerateActionOptions t = new GenerateActionOptions();
+                        if (a.getStringValue().isPresent()) {
+                            t.output = NPath.of(a.stringValue());
+                        }
+                        options.actionOptions.add(t);
                     })
                     .when("--gui").asFlag(a -> {
                         options.getOrCreate(ShowFrameActionOptions.class);
@@ -237,6 +262,10 @@ public class NTexupOptionsParser {
                         }
                     });
             matchRenderOptions(m, c)
+                    .whenArg(u -> !u.isOption() && u.isNonOption() && options.get(NewActionOptions.class) != null).asArg(a -> {
+                        //new [path] : the folder of the project to create
+                        options.get(NewActionOptions.class).addPath(NPath.of(a.image()));
+                    })
                     .whenArg(u -> !u.isOption() && u.isNonOption() && looksLikePath(u.image())).asArg(a -> {
                         options.parseWarnings.add(NMsg.ofC("a positional source ('%s') is deprecated, use -i %s", a.image(), a.image()).asWarning());
                         options.setSource(NPath.of(a.image()));
@@ -249,6 +278,17 @@ public class NTexupOptionsParser {
             ;
         }
         c.finish();
+        NewActionOptions newProject = options.get(NewActionOptions.class);
+        if (newProject != null && options.source == null
+                && (!options.targets().isEmpty() || options.contains(Action.SHOW_DOCUMENT))) {
+            //new myproject show pdf : the rendering commands apply to the created project
+            if (newProject.paths.size() > 1) {
+                throw new NIllegalArgumentException(NMsg.ofC("rendering after new needs a single project, got %s", newProject.paths));
+            }
+            if (!newProject.paths.isEmpty()) {
+                options.setSource(newProject.paths.get(0));
+            }
+        }
         if (options.isEmpty()) {
             options.getOrCreate(ShowFrameActionOptions.class).ifNoProjectViewCurrentDirectory = true;
             options.getOrCreate(ShowActionOptions.class);
@@ -302,39 +342,12 @@ public class NTexupOptionsParser {
         cmdLine.skipAll();
     }
 
-    private void continueParsingNew(NCmdLine cmdLine, Options options) {
-        while (!cmdLine.isEmpty()) {
-            cmdLine.matcher()
-                    .when("--dump").asFlag(a -> options.getOrCreate(DumpDocumentOptions.class))
-                    .when("--git-provider").asEntry(a -> options.gitProvider = parseGitProvider(a.stringValue()))
-                    .when("--prefer-system-git").asTrueFlag(a -> options.gitProvider = net.thevpc.ntexup.engine.eval.git.NTxGitProviderFactory.PROVIDER_SYSTEM)
-                    .when("--show").asFlag(a -> {
-                        options.getOrCreate(NewActionOptions.class).openViewer = true;
-                    })
-                    .when("--documentation").asFlag(a -> {
-                        options.getOrCreate(ShowFrameActionOptions.class);
-                        options.getOrCreate(ShowActionOptions.class).addPath(NPath.of(DOCUMENTATION_URL));
-                    })
-                    .when("--pdf").asFlag(a -> {
-                        options.getOrCreate(NewActionOptions.class).generatePdf = true;
-                        if (a.getStringValue().isPresent()) {
-                            options.getOrCreate(NewActionOptions.class).generatePdfOutput = NPath.of(a.stringValue());
-                        }
-                    })
-                    .when("--documentation-pdf").asFlag(a -> {
-                        options.setSource(NPath.of(DOCUMENTATION_URL));
-                        GenerateActionOptions t = new GenerateActionOptions();
-                        if (a.getStringValue().isPresent()) {
-                            t.output = NPath.of(a.stringValue());
-                        }
-                        options.actionOptions.add(t);
-                    })
-                    .when("--template", "-t").asEntry(a -> options.getOrCreate(NewActionOptions.class).templateUrl = a.stringValue())
-                    .whenNonOption().asArg(a -> options.getOrCreate(NewActionOptions.class).addPath(NPath.of(a.image())))
-                    .withDefaults()
-                    .require()
-            ;
+    private static NewActionOptions requireNew(Options options, String option) {
+        NewActionOptions n = options.get(NewActionOptions.class);
+        if (n == null) {
+            throw new NIllegalArgumentException(NMsg.ofC("%s is an option of the new command", option));
         }
+        return n;
     }
 
     private void continueParsingReopen(NCmdLine cmdLine, Options options) {
