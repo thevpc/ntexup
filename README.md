@@ -178,7 +178,7 @@ for (i: [1 -> 3]) {
 
 | Authoring | Content | Output |
 |---|---|---|
-| TSON syntax · variables, loops, conditions · reusable components · themes and templates · CSS-like styles · multi-file projects and GitHub includes | LaTeX math · Markdown and rich text · syntax-highlighted code · 2D and 3D shapes · plot2d · PlantUML UML, Gantt, network, and wireframe diagrams · tables and scoreboards · PNG, JPEG, SVG, GIF, WebP, and AVIF images | Vector PDF · HTML · PNG images · live auto-refreshing viewer · headless CLI · Java extension API |
+| TSON syntax · variables, loops, conditions · reusable components · themes and templates · CSS-like styles · multi-file projects and GitHub includes | LaTeX math · Markdown and rich text · syntax-highlighted code · 2D and 3D shapes · plot2d · PlantUML UML, Gantt, network, and wireframe diagrams · tables and scoreboards · PNG, JPEG, SVG, GIF, WebP, and AVIF images | Vector PDF · HTML · PNG images · ntxp playback container · deterministic source archives (`zip`/`ntxb`/`ntxn`) · live auto-refreshing viewer · headless CLI · Java extension API |
 
 ---
 

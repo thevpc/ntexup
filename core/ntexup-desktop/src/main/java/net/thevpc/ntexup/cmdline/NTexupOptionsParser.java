@@ -31,10 +31,11 @@ import java.util.*;
 public class NTexupOptionsParser {
     private static final String DOCUMENTATION_URL = "https://github.com/thevpc/ntexup-doc-slides.git";
     private static final List<String> RENDER_COMMANDS = Arrays.asList(
-            "show", "open", "html", "pdf", "image", "html-folder", "html-standalone", "ntxp", "check", "dump");
+            "show", "open", "html", "pdf", "image", "html-folder", "html-standalone", "ntxp", "check", "dump",
+            "zip", "ntxb", "ntxn");
     private static final List<String> OTHER_COMMANDS = Arrays.asList(
             "documentation", "documentation-pdf", "reopen", "build-repo", "list-templates", "normalize", "vendor",
-            "portable", "check-portable", "new", "install-editor-syntax");
+            "bundle", "portable", "check-portable", "new", "install-editor-syntax");
 
     /**
      * Running state of a chained command line. Options update {@link #state} ; a target
@@ -162,6 +163,9 @@ public class NTexupOptionsParser {
                     .when("html-standalone").asFlag(a -> c.startTarget(OutputFormat.HTML_STATIC, true))
                     .when("check").asFlag(a -> c.startTarget(OutputFormat.CHECK, false))
                     .when("ntxp").asFlag(a -> c.startTarget(OutputFormat.NTXP, false))
+                    .when("zip").asFlag(a -> c.startTarget(OutputFormat.ZIP, false))
+                    .when("ntxb").asFlag(a -> c.startTarget(OutputFormat.BUNDLE, false))
+                    .when("ntxn").asFlag(a -> c.startTarget(OutputFormat.NORMALIZED, false))
                     .when("dump", "--dump").asFlag(a -> c.dumpTouched = a.booleanValue())
                     .when("documentation").asTrueFlag(a -> {
                         options.getOrCreate(ShowFrameActionOptions.class);
@@ -193,6 +197,16 @@ public class NTexupOptionsParser {
                     })
                     .when("normalize", "vendor").asArg(a -> {
                         NormalizeActionOptions n = options.getOrCreate(NormalizeActionOptions.class);
+                        n.mode = net.thevpc.ntexup.engine.repo.NTxPortabilityTool.Mode.NORMALIZED;
+                        if (a.getStringValue().isPresent()) {
+                            n.addPath(NPath.of(a.stringValue()));
+                        }
+                        continueParsingNormalize(cmdLine, options);
+                    })
+                    .when("bundle").asArg(a -> {
+                        // deprecated spelling of ntxb (kept so existing scripts keep working)
+                        NormalizeActionOptions n = options.getOrCreate(NormalizeActionOptions.class);
+                        n.mode = net.thevpc.ntexup.engine.repo.NTxPortabilityTool.Mode.BUNDLE;
                         if (a.getStringValue().isPresent()) {
                             n.addPath(NPath.of(a.stringValue()));
                         }

@@ -22,11 +22,15 @@ nuts ntexup <command> [options]
 | `reopen` | Re-open the last viewed project in the viewer |
 | `build-repo` | Build a local template repository |
 | `list-templates` | List available templates |
-| `normalize` | Copy external themes/includes/assets into the project and rewrite references |
+| `bundle` | Vendor assets/includes **in place**; versioned remote themes kept |
+| `normalize` (alias `vendor`) | Vendor themes/assets/includes **in place** |
 | `portable` | Verify that every resource lives inside the project (exit 1 otherwise) |
 | `pdf` | Render to PDF |
 | `image` | Render to a set of images (PNG per page by default, or N-up sheets) |
 | `check` | Render every page in memory to surface errors; writes nothing |
+| `zip` | Raw source archive, nothing rewritten |
+| `ntxb` | Source archive: assets vendored, versioned remote themes kept |
+| `ntxn` | Source archive: every external resource vendored |
 | `dump` | Dump the parsed document model to the console |
 | `install-editor-syntax` | Install syntax highlighting for editors |
 | `--gui` | Force GUI mode |
@@ -40,8 +44,9 @@ One command renders **one source**, given with `-i` (alias `--input`, `--source`
 a project folder or a git url. Without `-i`, the source is the current directory.
 `-i` may appear anywhere on the line, and only once.
 
-Every bare word is a command, so the rendering commands (`show`, `html`, `pdf`, `image`,
-`html-folder`, `html-standalone`, `ntxp`, `check`, `dump`) chain: each one adds a target.
+Every bare word is a command, so the rendering and source-archive commands (`show`, `html`, `pdf`, `image`,
+`html-folder`, `html-standalone`, `ntxp`, `check`, `dump`, `zip`, `ntxb`, `ntxn`) chain:
+each one adds a target.
 
 ```bash
 nuts ntexup -i deck.ntx show pdf -o dist/deck.pdf        # viewer + pdf
@@ -49,6 +54,7 @@ nuts ntexup -i deck.ntx -o dist/ pdf image --dpi=96 -o dist/png/ html-standalone
 nuts ntexup pdf show                                     # both on the current directory
 ```
 
+- **Outputs go under `target/` by default.** `pdf`, `image`, `html`, `ntxp`, `zip`, `ntxb`, `ntxn` and `dump` never write into the sources unless you pass `-o` (use `-o ./` for the current folder).
 - **Options keep their value until redefined.** A target takes the options as they stand when
   the next command starts (or the line ends): options written after a command configure it *and*
   the targets after it. In the second line above, `pdf` writes `dist/deck.pdf`, `image` writes
@@ -112,7 +118,7 @@ Opens the live rendering viewer that refreshes on file change.
 ## `html`
 
 ```bash
-nuts ntexup html                  # current folder, written to dist/html
+nuts ntexup html                  # current folder, written to target/html
 nuts ntexup html -i path/to/slides.ntx -o out/
 ```
 
@@ -178,20 +184,81 @@ project folder: remote `github://`/`http(s)` references, absolute paths,
 external theme repositories, and includes that resolve outside the project.
 Exits with code **1** when the deck is not portable.
 
-## `normalize`
+## Source archives: `zip`, `ntxb`, `ntxn`
+
+These three commands produce a deterministic zip of the project sources (`.git`,
+the top-level `target/` and the archive being written are excluded). They work
+standalone or chained with the rendering commands:
 
 ```bash
-nuts ntexup normalize .              # in place
+nuts ntexup zip .                    # raw source archive -> ./name.zip
+nuts ntexup zip . -o dist/src.zip
+
+nuts ntexup ntxb .                   # target/name.ntxb archive
+nuts ntexup ntxb . -o dist/          # dist/name.ntxb
+nuts ntexup ntxb . -o dist/src.ntxb
+
+nuts ntexup ntxn .                   # target/name.ntxn archive
+nuts ntexup ntxn . -o dist/src.ntxn
+
+# all three archives in one pass, source untouched
+nuts ntexup -i . -o dist/ zip ntxb ntxn
+```
+
+Like `pdf`, `zip`/`ntxb`/`ntxn` **always write an output and never change the
+source**. To transform the project itself, use the explicit verbs:
+
+```bash
+nuts ntexup bundle .                 # bundle in place (versioned remote themes kept)
+nuts ntexup normalize .              # normalize in place (themes vendored)
+nuts ntexup vendor .                 # alias of normalize
+nuts ntexup bundle . -o dist/        # transform into a copy instead
+```
+
+| mode | assets / images / includes | themes | extension |
+|------|----------------------------|--------|-----------|
+| `zip` | untouched | untouched | `.zip` |
+| `ntxb` (bundle) | vendored | versioned remote themes kept; local/absolute/unversioned themes copied to `./themes` | `.ntxb` |
+| `ntxn` (normalized) | vendored | vendored | `.ntxn` |
+
+`zip`/`ntxb`/`ntxn` are output verbs: standalone or chained, they always write
+an archive and never edit the source, exactly like `pdf`. No `-o` means
+`target/<name>.<ext>`; a folder `-o` writes `<dir>/<name>.<ext>`.
+
+The in-place transforms are the separate verbs `bundle` (keep versioned remote
+themes) and `normalize`/`vendor` (vendor everything). With no `-o` they edit the
+project; with an `-o` folder they write a copy; with an archive name they write
+an archive.
+
+**Mutation is decided by the verb, not by `-o`.** `ntxb`/`ntxn`/`zip` never
+modify the source. Only `bundle`/`normalize` without `-o` do, and that is the
+only way to request an in-place transform.
+
+`--dry` prints what would be copied/rewritten without touching anything. Put it
+**after** `ntexup` (`nuts ntexup --dry ...`); before `ntexup`, Nuts only prints
+the command line and never runs the transform.
+
+Bundle vs normalize, on a theme resolved from a local or absolute path: `ntxb`
+copies it to `themes/<name>/v<version>/theme` and rewrites the include/theme
+declaration; `ntxn` vendors every external resource. A versioned theme coming
+from a remote repository is left as declared by `ntxb` (the version is expected
+to resolve to the same theme later). Imports are canonicalized to their full
+NId in both modes.
+
+## `bundle` / `normalize` (in-place transforms)
+
+```bash
+nuts ntexup bundle .                 # bundle in place (versioned themes kept)
+nuts ntexup normalize .              # normalize in place (everything vendored)
 nuts ntexup normalize . -o dist/     # normalized copy
-nuts ntexup normalize . -o dist.zip  # normalized bundle
+nuts ntexup normalize . -o dist.ntxn # normalized archive
 nuts ntexup normalize . --force      # overwrite a non-empty output
 ```
 
-Copies external themes (`themes/`), includes (`imports/`) and files/images
-(`assets/`) into the project, then rewrites the references. It also rewrites
-`theme(...)` to its long `@themes/name#version` id and `import(...)` to
-the full NId, and adds `theme-repositories("./themes", ...)`.
-The operation is idempotent.
+These are the only commands that edit the project by default; `vendor` is an
+alias of `normalize`. The operation is idempotent (a second run is a no-op,
+apart from canonicalizing `import(...)` ids inside a newly vendored theme on the
+first repeat).
 
 ## `pdf` / `html` / `image`
 
@@ -208,7 +275,7 @@ Common options:
 | Option | Effect |
 |--------|--------|
 | `-i` / `--input <src>` | The source: file, project folder or git url (default: current folder) |
-| `-o` / `--output <out>` | Output file (or folder if it ends with `/`, kept for the following targets) |
+| `-o` / `--output <out>` | Output file (or folder if it ends with `/`, kept for the following targets); default is `target/` |
 | `-p` / `--pages <range>` | Page range, e.g. `2-5`, `3,5,8-10`, `all` |
 | `--dpi <n>` | Image resolution; for PDF, raster resolution (a positive value selects raster mode unless `--pdf-mode` is explicit) |
 | `--pdf-mode <vector\|raster>` | PDF encoding (default `vector`); aliases `native` and `image` |
@@ -221,6 +288,7 @@ Common options:
 | `--page-labels` | (image) caption each page with `page N · file.ntx` (the file that produced it) |
 | `--strict` | Exit 1 on warnings too (default: only on errors) |
 | `--diagnostics <file>` | Write the error/warning report as json |
+| `--dry` | For `zip`/`ntxb`/`ntxn` and in-place transforms, print what would change and write nothing (place it after `ntexup`) |
 | `--margin[-top|bottom|left|right] <n>` | Page margins |
 | `--landscape` / `--portrait` | Page orientation |
 | `--show-page-number` | Draw page numbers |
@@ -247,7 +315,7 @@ as `pdf`/`image`.
 
 ## Diagnostics and exit code
 
-`pdf`, `image`, `html-*`, `ntxp` and `check` end with a summary:
+`pdf`, `image`, `html-*`, `ntxp`, `zip`, `ntxb`, `ntxn` and `check` end with a summary:
 
 ```
 ntexup: 2 error(s), 0 warning(s)

@@ -345,17 +345,22 @@ include, no absolute path, no theme fetched at render time.
 
 ```bash
 nuts ntexup portable .          # check; exit 1 when the deck is not portable
-nuts ntexup normalize .         # fix in place
+nuts ntexup bundle .            # fix in place, keeping versioned remote themes
+nuts ntexup normalize .         # fix in place, vendoring themes too
 nuts ntexup normalize . -o dist # write a normalized copy to dist/
-nuts ntexup normalize . -o dist.zip
+nuts ntexup ntxn .              # write target/<name>.ntxn (archive)
+nuts ntexup ntxb .              # write target/<name>.ntxb (bundle archive)
 ```
 
-`normalize`:
+`bundle` / `normalize`:
 
-- copies external themes into `themes/<name>/v<version>/theme`,
+- copies external themes into `themes/<name>/v<version>/theme` (local/absolute
+  themes always; versioned remote themes only with `normalize`),
 - copies external `include(...)` files/folders into `imports/`,
 - copies external images/files into `assets/`,
 - adds or refreshes `theme-repositories("./themes", ...)`,
+- resolves computed includes such as `include(eitherPath(...))` to their final
+  relative path (the expression is evaluated at normalization time),
 - rewrites safe path literals to their new relative locations,
 - rewrites `theme(...)` to its long `@themes/name#version` id,
 - rewrites `import("stdlib")` to the long NId

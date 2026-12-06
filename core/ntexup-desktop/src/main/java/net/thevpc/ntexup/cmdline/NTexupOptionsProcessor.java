@@ -12,6 +12,7 @@ import net.thevpc.ntexup.cmdline.options.*;
 import net.thevpc.ntexup.engine.eval.NTxGitHelper;
 import net.thevpc.ntexup.engine.impl.DefaultNTxEngine;
 import net.thevpc.ntexup.engine.repo.NTxPortabilityTool;
+import net.thevpc.ntexup.engine.repo.NTxSourceArchive;
 import net.thevpc.ntexup.engine.repo.RepoBuilderTool;
 import net.thevpc.ntexup.engine.renderer.dump.DumpDocumentRenderer;
 import net.thevpc.ntexup.engine.renderer.htmlstatic.HtmlStaticDocumentRenderer;
@@ -186,22 +187,21 @@ public class NTexupOptionsProcessor {
             paths.add(NPath.of("."));
         }
         NTxPortabilityTool tool = new NTxPortabilityTool();
+        boolean dry = NSession.of().isDry();
         for (NPath path : paths) {
             NPath output = na.output;
-            if (output != null && output.name().endsWith(".zip")) {
-                if (output.exists()) {
-                    if (!na.force) {
-                        throw new NIllegalArgumentException(NMsg.ofC(
-                                "normalize output '%s' already exists (use --force to overwrite)", output));
-                    }
-                    output.deleteTree();
+            boolean archive = output != null && isSourceArchive(output.name());
+            if (archive) {
+                if (output.exists() && !na.force && !dry) {
+                    throw new NIllegalArgumentException(NMsg.ofC(
+                            "%s output '%s' already exists (use --force to overwrite)",
+                            modeName(na.mode), output));
                 }
                 NPath temp = NPath.ofTempFolder();
                 try {
-                    NTxPortabilityTool.NormalizeResult r = tool.normalize(engine, path, temp);
-                    output.mkParentDirs();
-                    NCompress.of().source(temp).skipRoot(true).to(output).run();
-                    printNormalizeResult(r, output);
+                    NTxPortabilityTool.NormalizeResult r = tool.normalize(engine, path, temp, na.mode, dry);
+                    NTxSourceArchive.write(temp, output, dry);
+                    printNormalizeResult(r, output, na.mode, dry);
                 } finally {
                     temp.deleteTree();
                 }
@@ -213,37 +213,52 @@ public class NTexupOptionsProcessor {
                     if (output.normalize().toAbsolute().equals(sourceRoot)
                             || sourceRoot.startsWith(output.normalize().toAbsolute())) {
                         throw new NIllegalArgumentException(NMsg.ofC(
-                                "normalize output '%s' must not be the project folder or one of its parents", output));
+                                "%s output '%s' must not be the project folder or one of its parents",
+                                modeName(na.mode), output));
                     }
                     if (output.exists() && !output.list().isEmpty()) {
                         if (!na.force) {
                             throw new NIllegalArgumentException(NMsg.ofC(
-                                    "normalize output '%s' is not empty (use --force to overwrite)", output));
+                                    "%s output '%s' is not empty (use --force to overwrite)",
+                                    modeName(na.mode), output));
                         }
-                        output.deleteTree();
+                        if (!dry) {
+                            output.deleteTree();
+                        }
                     }
                 }
-                NTxPortabilityTool.NormalizeResult r = tool.normalize(engine, path, output);
-                printNormalizeResult(r, output == null ? path : output);
+                NTxPortabilityTool.NormalizeResult r = tool.normalize(engine, path, output, na.mode, dry);
+                printNormalizeResult(r, output == null ? path : output, na.mode, dry);
             }
         }
     }
 
-    private void printNormalizeResult(NTxPortabilityTool.NormalizeResult r, NPath target) {
-        NOut.println(NMsg.ofC("normalized %s : %s copied, %s rewritten, %s warning(s)",
+    private static boolean isSourceArchive(String name) {
+        return name != null && (name.endsWith(".zip") || name.endsWith(".ntxb") || name.endsWith(".ntxn"));
+    }
+
+    private static String modeName(NTxPortabilityTool.Mode mode) {
+        return mode == NTxPortabilityTool.Mode.BUNDLE ? "ntxb" : "ntxn";
+    }
+
+    private void printNormalizeResult(NTxPortabilityTool.NormalizeResult r, NPath target,
+                                      NTxPortabilityTool.Mode mode, boolean dry) {
+        NOut.println(NMsg.ofC("%s%s %s : %s copied, %s rewritten, %s warning(s)",
+                dry ? "would " : "",
+                mode == NTxPortabilityTool.Mode.BUNDLE ? "bundle" : "normalize",
                 target, r.copied().size(), r.rewritten().size(), r.warnings().size()));
         for (String s : r.copied()) {
-            NOut.println(NMsg.ofC("  copied    %s", s));
+            NOut.println(NMsg.ofC("  %s %s", dry ? "would copy    " : "copied    ", s));
         }
         for (String s : r.rewritten()) {
-            NOut.println(NMsg.ofC("  rewritten %s", s));
+            NOut.println(NMsg.ofC("  %s %s", dry ? "would rewrite " : "rewritten ", s));
         }
         for (NTxPortabilityTool.Issue w : r.warnings()) {
             NOut.println(NMsg.ofC("  warning   %s", w));
         }
         if (r.hasErrors()) {
             throw new NExecutionException(
-                    NMsg.ofC("ntexup: normalize could not complete; see the errors above"), null, 1);
+                    NMsg.ofC("ntexup: %s could not complete; see the errors above", modeName(mode)), null, 1);
         }
     }
 
@@ -295,18 +310,35 @@ public class NTexupOptionsProcessor {
                 outputs.add(resolveOutput(t, source));
             }
             checkOutputConflicts(targets, outputs);
-            NTxCompiledDocument doc = info.engine.loadDocument(source);
-            if (doc.pages().isEmpty()) {
-                info.engine.log().log(NMsg.ofC("no pages to render : %s", source.normalize().toAbsolute()).asError());
-            } else {
-                for (int i = 0; i < targets.size(); i++) {
+            boolean hasRender = targets.stream().anyMatch(t -> !isSourceArchiveFormat(t.outputFormat));
+            NTxCompiledDocument doc = null;
+            if (hasRender) {
+                doc = info.engine.loadDocument(source);
+                if (doc.pages().isEmpty()) {
+                    info.engine.log().log(NMsg.ofC("no pages to render : %s", source.normalize().toAbsolute()).asError());
+                    doc = null;
+                }
+            }
+            boolean dry = NSession.of().isDry();
+            for (int i = 0; i < targets.size(); i++) {
+                GenerateActionOptions t = targets.get(i);
+                if (isSourceArchiveFormat(t.outputFormat)) {
                     try {
-                        renderTarget(targets.get(i), outputs.get(i), source, doc, info, diagnostics);
+                        renderSourceTarget(t, outputs.get(i), source, info, dry, diagnostics);
                     } catch (RuntimeException ex) {
                         if (failure == null) {
                             failure = ex;
                         }
-                        diagnostics.log(NMsg.ofC("%s : %s", formatName(targets.get(i)), ex).asError());
+                        diagnostics.log(NMsg.ofC("%s : %s", formatName(t), ex).asError());
+                    }
+                } else if (doc != null) {
+                    try {
+                        renderTarget(t, outputs.get(i), source, doc, info, diagnostics);
+                    } catch (RuntimeException ex) {
+                        if (failure == null) {
+                            failure = ex;
+                        }
+                        diagnostics.log(NMsg.ofC("%s : %s", formatName(t), ex).asError());
                     }
                 }
             }
@@ -317,6 +349,71 @@ public class NTexupOptionsProcessor {
             info.engine.removeLog(diagnostics);
         }
         reportDiagnostics(diagnostics, info.options, failure, viewerOpen);
+    }
+
+    private static boolean isSourceArchiveFormat(OutputFormat f) {
+        return f == OutputFormat.ZIP || f == OutputFormat.BUNDLE || f == OutputFormat.NORMALIZED;
+    }
+
+    /**
+     * A source-archive target. {@code zip} packs the project as-is; {@code ntxb}
+     * and {@code ntxn} normalize it first. Like {@code pdf}, these verbs always
+     * write an output and never modify the source; the in-place transforms are the
+     * explicit {@code bundle}/{@code normalize} verbs.
+     */
+    private void renderSourceTarget(GenerateActionOptions t, NPath resolved, NPath source, Info info,
+                                    boolean dry, NTxDiagnosticsCollector diagnostics) {
+        NChronometer ch = NChronometer.of();
+        NPath projectRoot = localProjectRoot(source);
+        if (t.outputFormat == OutputFormat.ZIP) {
+            int n = NTxSourceArchive.write(projectRoot, resolved, dry);
+            ch.stop();
+            if (!dry) {
+                diagnostics.addOutput(resolved);
+            }
+            info.engine.log().log(NMsg.ofC("%s : %s : %s file(s) in %s",
+                    dry ? "would write" : "zipped", resolved.normalize().toAbsolute(), n, ch).asInfo()
+                    .withDurationMillis(ch.durationMs()));
+            return;
+        }
+        NTxPortabilityTool.Mode mode = t.outputFormat == OutputFormat.BUNDLE
+                ? NTxPortabilityTool.Mode.BUNDLE
+                : NTxPortabilityTool.Mode.NORMALIZED;
+        NPath temp = NPath.ofTempFolder();
+        try {
+            NTxPortabilityTool.NormalizeResult r = new NTxPortabilityTool()
+                    .normalize(info.engine, source, temp, mode, dry);
+            NTxSourceArchive.write(temp, resolved, dry);
+            logNormalizeWarnings(info.engine, r);
+            ch.stop();
+            if (!dry) {
+                diagnostics.addOutput(resolved);
+            }
+            info.engine.log().log(NMsg.ofC("%s %s : %s copied, %s rewritten in %s",
+                    dry ? "would write" : "wrote",
+                    resolved.normalize().toAbsolute(), r.copied().size(), r.rewritten().size(), ch).asInfo()
+                    .withDurationMillis(ch.durationMs()));
+        } finally {
+            temp.deleteTree();
+        }
+    }
+
+    private static NPath localProjectRoot(NPath source) {
+        NPath abs = source.normalize().toAbsolute();
+        if (abs.isDirectory()) {
+            return abs;
+        }
+        if (abs.isRegularFile()) {
+            return abs.parent();
+        }
+        throw new NIllegalArgumentException(NMsg.ofC(
+                "source archives need a local project folder, got '%s'", source));
+    }
+
+    private static void logNormalizeWarnings(NTxEngine engine, NTxPortabilityTool.NormalizeResult r) {
+        for (NTxPortabilityTool.Issue w : r.warnings()) {
+            engine.log().log(NMsg.ofC("%s", w).asWarning());
+        }
     }
 
     private void reportDiagnostics(NTxDiagnosticsCollector diagnostics, Options options, RuntimeException failure, boolean viewerOpen) {
@@ -350,19 +447,22 @@ public class NTexupOptionsProcessor {
     private NPath resolveOutput(GenerateActionOptions t, NPath source) {
         String baseName = documentBaseName(source);
         NPath out = t.output;
-        NPath target = out == null ? NPath.of(".") : out;
+        // a standard output folder keeps generated files out of the sources ; -o
+        // is the only way to write somewhere else (including the current folder)
+        NPath defaultRoot = NPath.of("target");
+        NPath target = out == null ? defaultRoot : out;
         boolean intoFolder = out == null || t.outputDirectory;
         switch (t.outputFormat) {
             case CHECK:
                 return null;
             case IMAGE:
                 //a folder (pages are named after their number) or a file pattern
-                return target;
+                return out == null ? target.resolve(baseName) : target;
             case DUMP:
                 return intoFolder || target.isDirectory() ? target.resolve(baseName + ".tson") : target;
             case HTML:
                 if (out == null) {
-                    return NPath.of(".").resolve("dist/html").toAbsolute();
+                    return defaultRoot.resolve("html").toAbsolute();
                 }
                 return intoFolder ? target.resolve(baseName) : target;
             case HTML_STATIC:
@@ -385,6 +485,12 @@ public class NTexupOptionsProcessor {
                 }
                 return into ? target.resolve(baseName) : target;
             }
+            case ZIP:
+                return namedTarget(target, intoFolder || target.isDirectory(), baseName, ".zip");
+            case BUNDLE:
+                return namedTarget(target, intoFolder || target.isDirectory(), baseName, ".ntxb", ".ntxb", ".zip");
+            case NORMALIZED:
+                return namedTarget(target, intoFolder || target.isDirectory(), baseName, ".ntxn", ".ntxn", ".zip");
             case PDF:
             default:
                 return namedTarget(target, intoFolder || target.isDirectory(), baseName, ".pdf");
@@ -416,6 +522,10 @@ public class NTexupOptionsProcessor {
         switch (t.outputFormat) {
             case HTML_STATIC:
                 return t.htmlStandalone ? "html-standalone" : "html-folder";
+            case BUNDLE:
+                return "ntxb";
+            case NORMALIZED:
+                return "ntxn";
             default:
                 return t.outputFormat.name().toLowerCase();
         }

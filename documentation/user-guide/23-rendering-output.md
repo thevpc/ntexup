@@ -4,6 +4,11 @@ ntexup can render documents to multiple output formats.
 
 ## Output Formats
 
+Generated files go under **`target/`** by default (`target/<name>.pdf`,
+`target/<name>.ntxb`, `target/html/`, ...). Pass `-o` to write elsewhere; `-o ./`
+writes beside the sources. In-place transforms (`bundle`/`normalize`) are the
+only commands that edit the project, and they do so explicitly.
+
 | Format | Renderer | Command |
 |--------|----------|---------|
 | On-screen (Swing) | `screen` | `nuts ntexup show <file>` |
@@ -61,13 +66,13 @@ Raster mode embeds page images instead, producing larger files with non-selectab
 ## HTML Generation
 
 ```bash
-nuts ntexup html .           # writes pages into ./dist/html (default)
+nuts ntexup html .           # writes pages into ./target/html (default)
 nuts ntexup html path/to/slides.ntx
 ```
 
 The HTML renderer:
 
-- Emits `.html` files into the target directory (default `./dist/html`)
+- Emits `.html` files into the target directory (default `./target/html`)
 - Embeds rendered page images
 - Suitable for static hosting
 
@@ -84,6 +89,29 @@ nuts ntexup image . --grid=4x2 --page-labels -o target/review/   # 8 captioned p
 ```java
 BufferedImage img = engine.renderImage(compiledPage, config);
 ```
+
+## Source Archives
+
+Besides rendered output, ntexup can package the sources themselves:
+
+| Command | Contents | Extension |
+|---------|----------|-----------|
+| `zip` | the project as-is, nothing rewritten | `.zip` |
+| `ntxb` | external assets/images/includes vendored; versioned remote themes kept | `.ntxb` |
+| `ntxn` | every external resource vendored, themes included | `.ntxn` |
+
+```bash
+nuts ntexup zip . -o dist/src.zip       # raw
+nuts ntexup ntxb . -o dist/src.ntxb     # bundle (themes stay versioned)
+nuts ntexup ntxn . -o dist/src.ntxn     # fully normalized
+nuts ntexup -i . -o dist/ zip ntxb ntxn # all three in one pass
+```
+
+Archives are deterministic (sorted entries, fixed timestamps) and exclude
+`.git`, the top-level `target/` folder and the archive itself. Like `pdf`,
+`zip`/`ntxb`/`ntxn` never edit the source and default to `target/<name>.<ext>`.
+To transform the project itself use the explicit `bundle` / `normalize` verbs;
+`--dry` (after `ntexup`) previews them.
 
 ## Web Viewer (Experimental)
 

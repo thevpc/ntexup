@@ -36,12 +36,20 @@ Each rendering command adds a target. Several can be chained on one line (see ##
 - ```sh show | open``` : open the live viewer (refreshes when files change) ; also the default when no command is given
 - ```sh pdf``` : a PDF file (```sh <name>.pdf```), vector by default
 - ```sh image``` : one image per page, or N-up sheets with ```sh --grid```
-- ```sh html``` : an html folder (default ```sh dist/html```)
+- ```sh html``` : an html folder (default ```sh target/html```)
 - ```sh html-folder``` : a static html bundle (```sh <name>/``` folder, or a ```sh .zip```)
 - ```sh html-standalone``` : one self-contained html file (```sh <name>.html```)
-- ```sh ntxp``` : an ntxp container (```sh <name>.ntxp```)
+- ```sh ntxp``` : an ntxp playback container (```sh <name>.ntxp```)
 - ```sh check``` : render every page in memory to find errors ; writes nothing
 - ```sh dump``` : write the rendered primitives (```sh <name>.tson```) ; alone, prints the engine (extensions, services)
+
+##:bold Source archives##
+A source archive is a deterministic zip of the project sources (```sh .git```, the top-level ```sh target/``` and the archive itself are skipped). The three modes differ only by what they rewrite:
+- ```sh zip``` : raw source archive (```sh <name>.zip```) ; nothing is rewritten
+- ```sh ntxb``` : bundle (```sh <name>.ntxb```) ; external assets, images and includes are vendored, versioned remote themes are kept
+- ```sh ntxn``` : normalized (```sh <name>.ntxn```) ; every external resource is vendored, themes included
+
+Like ```sh pdf```, these verbs always write an output and never change the source : without ```sh -o``` the archive is ```sh target/<name>.<ext>```. To change the project itself, use the explicit transform verbs ```sh bundle``` (keep versioned themes) and ```sh normalize```/```sh vendor``` (vendor everything) ; a folder ```sh -o``` then writes a copy instead.
 
 ##) OTHER COMMANDS
 
@@ -61,9 +69,12 @@ Except for ```sh new```, these commands are not chained with rendering commands.
 
 ##:bold Portability##
 - ```sh portable [path]``` : report resources outside the project (remote references, absolute paths, external themes) ; exit code 1 when not portable
-- ```sh normalize [path]``` : copy external themes, includes and assets into the project and rewrite the references
-  - ```sh -o <dir/|file.zip>``` : write a normalized copy or bundle instead of changing the project
+- ```sh bundle [path]```, ```sh normalize|vendor [path]``` : vendor external resources and rewrite references **in place**
+  - ```sh bundle``` keeps versioned remote themes ; ```sh normalize``` vendors everything
+  - ```sh -o <dir/>``` : write a copy instead ; ```sh -o <file.zip|file.ntxb|file.ntxn>``` : write an archive
   - ```sh --force``` : overwrite a non-empty output
+  - ```sh --dry``` : list what would be copied/rewritten, write nothing (place it after ```sh ntexup```)
+- ```sh ntxb```/```sh ntxn``` do the same transforms but always write an archive (see ##:bold SOURCE ARCHIVES##)
 
 ##:bold Template repositories##
 - ```sh build-repo [path]``` : build a template repository index and render theme thumbnails
@@ -78,6 +89,7 @@ Except for ```sh new```, these commands are not chained with rendering commands.
 
 ##:bold Output##
 - ```sh -o | --output <path>``` : output file ; a value ending with ```sh /``` is a folder where each target writes under its own name
+- Without ```sh -o```, every output verb writes under ```sh target/``` (```sh target/<name>.pdf```, ```sh target/<name>.ntxb```, ```sh target/html/```, ...) ; add ```sh -o ./``` to write beside the sources
 - ```sh -p | --pages <range>``` : pages to render : ```sh 2-5```, ```sh 3,5,8-10```, ```sh all``` (default)
 - ```sh --var-<name>=<value>``` : override a document variable
 
@@ -109,6 +121,7 @@ Except for ```sh new```, these commands are not chained with rendering commands.
 - ```sh --dump-level <n>```, ```sh --dump-image```, ```sh --dump-no-infos``` : dump details
 - ```sh --strict``` : warnings also give exit code 1
 - ```sh --diagnostics <file>``` : write the error/warning report as json
+- ```sh --dry``` : for source archives/in-place transforms, print what would change and write nothing. Write it after ```sh ntexup``` (```sh nuts ntexup --dry ...```) ; before ```sh ntexup```, Nuts only prints the command line without running it
 
 ##) CHAINING
 
@@ -169,6 +182,17 @@ nuts ntexup image --grid=4x2 --page-labels -o target/review/
 
 # Every html export side by side
 nuts ntexup -o dist/ html-standalone html-folder ntxp
+
+# PDF, playback container and the three source archives in one pass
+nuts ntexup -i . -o dist/ pdf ntxp zip ntxb ntxn
+
+# Make a project portable without touching versioned remote themes
+nuts ntexup bundle .               # in place
+nuts ntexup bundle . -o dist/      # copy
+nuts ntexup ntxb .                 # target/<name>.ntxb archive (source untouched)
+
+# Preview an in-place normalization
+nuts ntexup --dry normalize .
 
 # Validate a deck in CI
 nuts ntexup -i deck check --strict --diagnostics=target/diag.json
