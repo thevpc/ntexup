@@ -106,7 +106,7 @@ nuts ntexup list-templates
 
 ```bash
 nuts ntexup new -t=classic:medium
-nuts ntexup new --template=classic --show
+nuts ntexup new --template=classic show
 ```
 
 ### Open documentation
