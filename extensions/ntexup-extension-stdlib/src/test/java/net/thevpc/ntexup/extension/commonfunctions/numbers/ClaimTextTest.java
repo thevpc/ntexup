@@ -4,6 +4,7 @@ import net.thevpc.ntexup.api.eval.NTxFunctionArg;
 import net.thevpc.ntexup.api.eval.NTxFunctionCallContext;
 import net.thevpc.nuts.Nuts;
 import net.thevpc.nuts.elem.NElement;
+import net.thevpc.nuts.elem.NElementReader;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
@@ -44,6 +45,33 @@ class ClaimTextTest {
             assertEquals("UNAVAILABLE", render(e, "!=0", 4));
         }
     }
+    @Test void nestedMetricIsDeferredDuringEarlyCompilation() {
+        NElement nested = NElementReader.ofTson().read("spread-pct(a, b)");
+        if (nested.isFragment()) nested = nested.asFragment().get().children().get(0);
+        assertEquals(net.thevpc.nuts.elem.NElementType.NAMED_TUPLE, nested.type());
+        NElement call = NElementReader.ofTson().read("claim-text(spread-pct(a, b), '<1', 'pass', 'fail', 'unavailable')");
+        if (call.isFragment()) call = call.asFragment().get().children().get(0);
+        final NElement metric = nested;
+        final NElement deferred = call;
+        NElement[] values = {metric, NElement.ofString("<1"), NElement.ofString("pass"),
+                NElement.ofString("fail"), NElement.ofString("unavailable")};
+        NTxFunctionCallContext ctx = (NTxFunctionCallContext) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class[]{NTxFunctionCallContext.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("size")) return values.length;
+                    if (method.getName().equals("callExpression")) return deferred;
+                    if (method.getName().equals("arg")) {
+                        int index = (Integer) args[0];
+                        return Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{NTxFunctionArg.class},
+                                (p2, m2, a2) -> {
+                                    if (m2.getName().equals("eval")) return values[index];
+                                    throw new UnsupportedOperationException(m2.getName());
+                                });
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
+        assertEquals(deferred, new NTxFunctionClaimText().invoke(ctx));
+    }
+
     @Test void casesRejectsNonFiniteComparisons() {
         for (double v : new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
             for (String op : new String[]{"!=0", "<1", ">0", "<=1", ">=0", "==0", "0..1"}) {
