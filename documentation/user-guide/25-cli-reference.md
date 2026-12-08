@@ -292,7 +292,7 @@ Common options:
 | `--margin[-top|bottom|left|right] <n>` | Page margins |
 | `--landscape` / `--portrait` | Page orientation |
 | `--show-page-number` | Draw page numbers |
-| `--var-<name>=<value>` | Pin a document variable: wins over the document's own `name = ...` and `name := ...`, and defines it if the document never assigns it. The value is read as TSON (`1.0mm`, `3`, `"a b"`, `red`); anything else is taken as a plain string |
+| `--var-<name>=<value>` | Define a document variable as if the document began with `name = value`: the document's own `name = ...` replaces it, `name := ...` keeps it. The value is read as TSON (`1.0mm`, `3`, `"a b"`, `red`); anything else is taken as a plain string |
 | `--dump` | Write the rendered primitives (`.tson`) instead of this target |
 
 Global options (any command): `--git-provider=<jgit|system>` and `--prefer-system-git`

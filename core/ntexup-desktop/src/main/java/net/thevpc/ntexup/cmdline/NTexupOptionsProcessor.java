@@ -55,7 +55,7 @@ public class NTexupOptionsProcessor {
         if (options.gitProvider != null) {
             engine.setEnv(NTxGitHelper.CONFIG_GIT_PROVIDER, options.gitProvider);
         }
-        applyVarOverrides(options, engine);
+        applyInitialVars(options, engine);
         if (options.contains(Action.DUMP)) {
             engine.dump();
         }
@@ -120,19 +120,20 @@ public class NTexupOptionsProcessor {
         if (options.gitProvider != null) {
             e.setEnv(NTxGitHelper.CONFIG_GIT_PROVIDER, options.gitProvider);
         }
-        applyVarOverrides(options, e);
+        applyInitialVars(options, e);
         return e;
     }
 
     /**
-     * {@code --var-NAME=VALUE} pins document variable NAME: it wins over the
-     * document's own {@code NAME = ...} / {@code NAME := ...}. VALUE is read as a
+     * {@code --var-NAME=VALUE} acts as if the document began with
+     * {@code NAME = VALUE}: a later {@code NAME = ...} replaces it, {@code NAME := ...}
+     * keeps it. VALUE is read as a
      * TSON expression ({@code 1.0mm}, {@code 3}, {@code "a b"}, {@code red}) ; text
      * that is not a single TSON value is taken as a plain string.
      */
-    static void applyVarOverrides(Options options, NTxEngine engine) {
+    static void applyInitialVars(Options options, NTxEngine engine) {
         for (java.util.Map.Entry<String, String> v : options.vars.entrySet()) {
-            engine.setVarOverride(v.getKey(), parseVarValue(v.getValue()));
+            engine.setInitialVar(v.getKey(), parseVarValue(v.getValue()));
         }
     }
 

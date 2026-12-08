@@ -24,16 +24,15 @@ public class NTxAssignDefaultRenderer extends NTxDoNothingRenderer {
             if (varName != null) {
                 NTxResolutionContext p = ctx.parentContext();
                 NTxVar v = (p != null ? p : ctx).getVar(varName).orNull();
-                boolean pinned = net.thevpc.ntexup.api.document.node.NTxAssign.isPinned(child, varName, ctx.engine());
-                if (v == null || pinned) {
-                    NElement varExpr = net.thevpc.ntexup.api.document.node.NTxAssign.overriddenValue(child, varName, ctx.engine());
+                if (v == null) {
+                    NElement varExpr = valProp.getValue();
                     NElement evaluatedExpr = ctx.evalExpression(varExpr).orNull();
                     NTxVar var = NTxVar.ofEvaluatedExpression(evaluatedExpr);
                     ctx.setVar(varName, var);
                     if (p != null) {
                         p.setVar(varName, var);
                     }
-                    if (v == null && ctx.compiledDocument() != null) {
+                    if (ctx.compiledDocument() != null) {
                         ctx.compiledDocument().dependencyGraph().notifyBindingUpdated(varName);
                     }
                 }

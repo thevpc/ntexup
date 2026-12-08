@@ -173,23 +173,21 @@ public interface NTxEngine {
     NTxEngine setEnv(String env, Object value);
 
     /**
-     * Pins a document variable to a value given from outside the document (the
-     * command line's {@code --var-NAME=VALUE}). A pinned variable wins over every
-     * {@code NAME = ...} and {@code NAME := ...} written in the document, and is
-     * defined even when the document never assigns it. Compiler-generated
-     * assignments (component parameters, slots) are not affected.
+     * Defines a document variable before the document starts, as if the document
+     * began with {@code NAME = VALUE} (the command line's {@code --var-NAME=VALUE}).
+     * The document's own {@code NAME = ...} therefore replaces it, a
+     * {@code NAME := ...} keeps it, and a document that never assigns NAME sees it.
      *
      * @param name  variable name
-     * @param value the value expression, evaluated where the document assigns the
-     *              variable ; {@code null} removes the override
+     * @param value the value ; {@code null} removes it
      */
-    NTxEngine setVarOverride(String name, NElement value);
+    NTxEngine setInitialVar(String name, NElement value);
 
-    /** the value pinned by {@link #setVarOverride(String, NElement)}, if any */
-    NOptional<NElement> getVarOverride(String name);
+    /** the value given by {@link #setInitialVar(String, NElement)}, if any */
+    NOptional<NElement> getInitialVar(String name);
 
-    /** all pinned variables, in insertion order (read only) */
-    java.util.Map<String, NElement> getVarOverrides();
+    /** all initial variables, in insertion order (read only) */
+    java.util.Map<String, NElement> getInitialVars();
 
 
     void compileNode(NTxNode node, NTxDocument document, NTxCompiledDocument compiledDocument, NTxCompiledPage compiledPage, NTxResolutionContext context, CompileNodeVisitor visitor);

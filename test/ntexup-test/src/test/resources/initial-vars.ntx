@@ -1,5 +1,6 @@
 import("layout" "shapes2d")
 w = 14mm
+w = 15mm
 h := 6mm
 page{
     rectangle(size:(w, h), background-color:red)

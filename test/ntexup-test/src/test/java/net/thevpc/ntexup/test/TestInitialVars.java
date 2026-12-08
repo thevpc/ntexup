@@ -20,11 +20,11 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * {@code --var-NAME=VALUE} pins a document variable (engine {@code setVarOverride}):
- * it must win over the document's own {@code NAME = ...} and {@code NAME := ...},
- * and define NAME when the document never assigns it. See {@code var-override.ntx}.
+ * {@code --var-NAME=VALUE} (engine {@code setInitialVar}) acts as if the document
+ * began with {@code NAME = VALUE}: the document's own {@code NAME = ...} replaces it,
+ * {@code NAME := ...} keeps it, and an unassigned NAME sees it. See {@code initial-vars.ntx}.
  */
-public class TestVarOverrides {
+public class TestInitialVars {
 
     @BeforeAll
     static void init() {
@@ -33,29 +33,29 @@ public class TestVarOverrides {
     }
 
     @Test
-    public void withoutOverridesTheDocumentValuesApply() {
+    public void withoutInitialVarsTheDocumentValuesApply() {
         NTxEngine e = new DefaultNTxEngine();
         NTxCompiledPage p = load(e).page(0).get();
-        assertSizeIsMm(exactlyOne(p.compiledPage(), "rectangle"), 14, 6);
+        assertSizeIsMm(exactlyOne(p.compiledPage(), "rectangle"), 15, 6);
         assertEquals(0, allOfType(p.compiledPage(), "circle").size(), "z is undefined: no circle");
     }
 
     @Test
-    public void overridesWinOverAssignAndAssignDefault() {
+    public void assignReplacesTheInitialValueAndAssignDefaultKeepsIt() {
         NTxEngine e = new DefaultNTxEngine();
-        e.setVarOverride("w", tson("20mm"));   // document: w = 14mm
-        e.setVarOverride("h", tson("9mm"));    // document: h := 6mm
+        e.setInitialVar("w", tson("20mm"));   // document: w = 14mm, then w = 15mm
+        e.setInitialVar("h", tson("9mm"));    // document: h := 6mm
         NTxCompiledPage p = load(e).page(0).get();
-        assertSizeIsMm(exactlyOne(p.compiledPage(), "rectangle"), 20, 9);
+        assertSizeIsMm(exactlyOne(p.compiledPage(), "rectangle"), 15, 9);
     }
 
     @Test
-    public void overrideDefinesAVariableTheDocumentNeverAssigns() {
+    public void initialVarDefinesAVariableTheDocumentNeverAssigns() {
         NTxEngine e = new DefaultNTxEngine();
-        e.setVarOverride("z", tson("5mm"));
+        e.setInitialVar("z", tson("5mm"));
         NTxCompiledPage p = load(e).page(0).get();
         assertSizeIsMm(exactlyOne(p.compiledPage(), "circle"), 5, 5);
-        assertSizeIsMm(exactlyOne(p.compiledPage(), "rectangle"), 14, 6);
+        assertSizeIsMm(exactlyOne(p.compiledPage(), "rectangle"), 15, 6);
     }
 
     private static NElement tson(String s) {
@@ -67,7 +67,7 @@ public class TestVarOverrides {
     }
 
     private static NTxCompiledDocument load(NTxEngine e) {
-        try (InputStream in = TestVarOverrides.class.getResourceAsStream("/var-override.ntx")) {
+        try (InputStream in = TestInitialVars.class.getResourceAsStream("/initial-vars.ntx")) {
             assertNotNull(in);
             NTxCompiledDocument d = e.loadDocument(in);
             assertEquals(1, d.pages().size());
