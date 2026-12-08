@@ -386,7 +386,7 @@ public class NTxCompiler {
     private void compileNodeTree_assign(NTxResolutionContext context, CompileNodeVisitor visitor) {
         NTxNode node = context.node();
         String varName = node.getProperty(NTxPropName.NAME).get().getValue().asStringValue().get();
-        NElement varExpr = node.getProperty(NTxPropName.VALUE).get().getValue();
+        NElement varExpr = NTxAssign.overriddenValue(node, varName, context.engine());
         NElement evaluatedExpr = context.evalExpression(varExpr).orNull();
         context.setVar(varName, NTxVar.ofEvaluatedExpression(evaluatedExpr));
         // The screen renderer has no resolution context to read this one from
@@ -399,9 +399,10 @@ public class NTxCompiler {
     private void compileNodeTree_assignDefault(NTxResolutionContext context, CompileNodeVisitor visitor) {
         NTxNode node = context.node();
         String varName = node.getProperty(NTxPropName.NAME).get().getValue().asStringValue().get();
-        NElement varExpr = node.getProperty(NTxPropName.VALUE).get().getValue();
+        NElement varExpr = NTxAssign.overriddenValue(node, varName, context.engine());
         NElement evaluatedExpr = context.evalExpression(varExpr).orNull();
-        NTxVar v = context.getVar(varName).orNull();
+        // a pinned (command line) variable is always assigned
+        NTxVar v = NTxAssign.isPinned(node, varName, context.engine()) ? null : context.getVar(varName).orNull();
         if (v == null) {
             context.setVar(varName, NTxVar.ofEvaluatedExpression(evaluatedExpr));
             visitor.visitNode(node, context);

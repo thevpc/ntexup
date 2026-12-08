@@ -55,6 +55,7 @@ public class NTexupOptionsProcessor {
         if (options.gitProvider != null) {
             engine.setEnv(NTxGitHelper.CONFIG_GIT_PROVIDER, options.gitProvider);
         }
+        applyVarOverrides(options, engine);
         if (options.contains(Action.DUMP)) {
             engine.dump();
         }
@@ -119,7 +120,39 @@ public class NTexupOptionsProcessor {
         if (options.gitProvider != null) {
             e.setEnv(NTxGitHelper.CONFIG_GIT_PROVIDER, options.gitProvider);
         }
+        applyVarOverrides(options, e);
         return e;
+    }
+
+    /**
+     * {@code --var-NAME=VALUE} pins document variable NAME: it wins over the
+     * document's own {@code NAME = ...} / {@code NAME := ...}. VALUE is read as a
+     * TSON expression ({@code 1.0mm}, {@code 3}, {@code "a b"}, {@code red}) ; text
+     * that is not a single TSON value is taken as a plain string.
+     */
+    static void applyVarOverrides(Options options, NTxEngine engine) {
+        for (java.util.Map.Entry<String, String> v : options.vars.entrySet()) {
+            engine.setVarOverride(v.getKey(), parseVarValue(v.getValue()));
+        }
+    }
+
+    static net.thevpc.nuts.elem.NElement parseVarValue(String text) {
+        if (text == null) {
+            return net.thevpc.nuts.elem.NElement.ofString("");
+        }
+        try {
+            net.thevpc.nuts.elem.NElement e = net.thevpc.nuts.elem.NElementReader.ofTson().read(text);
+            if (e != null && e.isFragment()) {
+                java.util.List<net.thevpc.nuts.elem.NElement> c = e.asFragment().get().children();
+                e = c.size() == 1 ? c.get(0) : null;
+            }
+            if (e != null) {
+                return e;
+            }
+        } catch (Exception ignored) {
+            // not TSON : plain string
+        }
+        return net.thevpc.nuts.elem.NElement.ofString(text);
     }
 
     private void runActionShowFrame(Info info) {

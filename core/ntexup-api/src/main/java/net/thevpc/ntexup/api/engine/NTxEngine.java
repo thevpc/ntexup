@@ -172,6 +172,25 @@ public interface NTxEngine {
 
     NTxEngine setEnv(String env, Object value);
 
+    /**
+     * Pins a document variable to a value given from outside the document (the
+     * command line's {@code --var-NAME=VALUE}). A pinned variable wins over every
+     * {@code NAME = ...} and {@code NAME := ...} written in the document, and is
+     * defined even when the document never assigns it. Compiler-generated
+     * assignments (component parameters, slots) are not affected.
+     *
+     * @param name  variable name
+     * @param value the value expression, evaluated where the document assigns the
+     *              variable ; {@code null} removes the override
+     */
+    NTxEngine setVarOverride(String name, NElement value);
+
+    /** the value pinned by {@link #setVarOverride(String, NElement)}, if any */
+    NOptional<NElement> getVarOverride(String name);
+
+    /** all pinned variables, in insertion order (read only) */
+    java.util.Map<String, NElement> getVarOverrides();
+
 
     void compileNode(NTxNode node, NTxDocument document, NTxCompiledDocument compiledDocument, NTxCompiledPage compiledPage, NTxResolutionContext context, CompileNodeVisitor visitor);
 

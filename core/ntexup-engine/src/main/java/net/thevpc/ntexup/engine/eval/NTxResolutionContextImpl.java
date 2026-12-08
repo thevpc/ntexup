@@ -444,6 +444,13 @@ public class NTxResolutionContextImpl implements NTxResolutionContext {
                 return pv;
             }
         }
+        if (engine != null && varName != null) {
+            // pinned on the command line but never assigned by the document
+            NElement pinned = engine.getVarOverride(varName).orNull();
+            if (pinned != null) {
+                return NOptional.ofNamed(NTxVar.ofEvaluatedExpression(pinned), varName);
+            }
+        }
         if (compiledDocument != null) {
             NOptional<NTxObj> go = compiledDocument.getGlobalObject(varName);
             if (go.isPresent()) {

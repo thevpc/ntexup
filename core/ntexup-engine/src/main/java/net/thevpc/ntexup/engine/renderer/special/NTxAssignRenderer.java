@@ -27,7 +27,7 @@ public class NTxAssignRenderer extends NTxDoNothingRenderer {
         if (valProp != null && nameProp != null) {
             String varName = nameProp.getValue().asStringValue().orNull();
             if (varName != null) {
-                NElement varExpr = valProp.getValue();
+                NElement varExpr = NTxAssign.overriddenValue(child, varName, ctx.engine());
                 NElement evaluatedExpr = ctx.evalExpression(varExpr).orNull();
                 boolean isStatic = NTxAssign.isStatic(child);
                 NElement previousExpr = null;

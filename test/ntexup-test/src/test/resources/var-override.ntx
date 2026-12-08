@@ -1,0 +1,9 @@
+import("layout" "shapes2d")
+w = 14mm
+h := 6mm
+page{
+    rectangle(size:(w, h), background-color:red)
+    if(z == 5mm){
+        circle(size:(z, z), background-color:blue)
+    }
+}

@@ -97,6 +97,7 @@ public class DefaultNTxEngine implements NTxEngine {
     NTxNodeRendererList renderers;
     private NTxImageTypeRendererFactoryList imageTypeRendererFactoryList;
     private final Map<String, Object> env = new HashMap<>();
+    private final Map<String, NElement> varOverrides = new LinkedHashMap<>();
     private final Map<String, ImportDependencyResult> dependenciesLoadingPerformed = new HashMap<>();
     private volatile List<NTxStyleRule> defaultStyles;
     private final AtomicBoolean componentsInitialized = new AtomicBoolean(false);
@@ -467,6 +468,28 @@ public class DefaultNTxEngine implements NTxEngine {
     }
 
 
+    public DefaultNTxEngine setVarOverride(String name, NElement value) {
+        if (name != null && !name.isEmpty()) {
+            if (value == null) {
+                varOverrides.remove(name);
+            } else {
+                varOverrides.put(name, value);
+            }
+        }
+        return this;
+    }
+
+    @Override
+    public NOptional<NElement> getVarOverride(String name) {
+        return NOptional.ofNamed(name == null ? null : varOverrides.get(name), name);
+    }
+
+    @Override
+    public Map<String, NElement> getVarOverrides() {
+        return Collections.unmodifiableMap(varOverrides);
+    }
+
+    @Override
     public DefaultNTxEngine setEnv(String env, Object value) {
         if (value != null) {
             this.env.put(env, value);
