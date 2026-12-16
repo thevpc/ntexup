@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>ntexup — Folded N</title>
+  <rect x="2" y="2" width="124" height="124" rx="29" fill="#091936"/>
+  <path fill="#78adff" d="M25 33H46V91L25 103Z"/>
+  <path fill="#2875ef" d="M82 41L103 29V95H82Z"/>
+  <path fill="#f8fcff" d="M25 33H46L103 95H82Z"/>
+  <path fill="#39dafe" d="M68 29H103L68 49Z"/>
+</svg>

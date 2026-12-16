@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+<title>ntexup — raised E</title>
+<rect x="2" y="2" width="124" height="124" rx="30" fill="#171534"/>
+<path fill="#fff7e8" d="M13 54H48V69H42L40 60H36V89H42V95H19V89H25V60H21L19 69H13Z"/>
+<path fill="#fff7e8" d="M80 54H97V60H94L100 69L106 60H102V54H116V60H113L103 74L113 89H117V95H96V89H100L94 79L87 89H91V95H76V89H80L91 74L83 60H80Z"/>
+<path transform=" translate(64 -6) scale(.78 1) translate(-64 0)" fill="#ff7959" d="M48 31H80V44H74L72 37H63V48H69V45H74V57H69V54H63V66H72L75 58H81L80 72H48V66H53V37H48Z"/>
+</svg>

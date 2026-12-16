@@ -53,7 +53,7 @@ public class MainFrame extends JFrame implements NTxDocumentViewManager {
         this.setIconImage(
                 NTxUtilsImages.resizeImage(
                         new ImageIcon(PageView.class.getResource("/net/thevpc/ntexup/ntexup-logo.png")).getImage(),
-                        16, 16)
+                        512, 512)
         );
         setContentPane(createCenter());
 

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+<title>NTX — Geometric</title>
+<defs>
+  <linearGradient id="navy" x2=".32" y2="1">
+    <stop stop-color="#24293e"/><stop offset=".63" stop-color="#151828"/><stop offset="1" stop-color="#101322"/>
+  </linearGradient>
+  <linearGradient id="gold" x2=".36" y2="1">
+    <stop stop-color="#ffdf85"/><stop offset=".44" stop-color="#ffca43"/><stop offset=".82" stop-color="#f6b423"/><stop offset="1" stop-color="#ffca4e"/>
+  </linearGradient>
+  <linearGradient id="pearl" x2=".36" y2="1">
+    <stop stop-color="#ffffff"/><stop offset="1" stop-color="#edf1f8"/>
+  </linearGradient>
+</defs>
+<rect x="2" y="2" width="124" height="124" rx="30" fill="url(#navy)"/>
+<rect x="2.4" y="2.4" width="123.2" height="123.2" rx="29.6" fill="none" stroke="#ffffff" stroke-opacity=".09" stroke-width=".8"/>
+<g fill="url(#pearl)">
+  <path d="M16 38H24L38 61V38H46V75H38L24 52V75H16Z"/>
+  <path d="M79 38H89L95.5 50L102.5 38H112.5L101 56L113 75H103L95.5 62.5L88 75H78L90 56Z"/>
+</g>
+<path fill="url(#gold)" d="M49.5 52.5H78.5V60.5H68.5V89.5H59.5V60.5H49.5Z"/>
+</svg>

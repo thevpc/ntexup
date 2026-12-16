@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+<title>ntexup — ntx-level</title>
+<rect x="2" y="2" width="124" height="124" rx="30" fill="#171534"/>
+<g transform="translate(10 43.5) scale(0.88 1)"><path fill="#fff7e8" d="M0 0H15L31 26V6H26V0H42V6H38V41H29L11 12V35H16V41H0V35H4V6H0Z"/></g><g transform="translate(49 43.5) scale(0.87 1)"><g transform="translate(-13 -54) scale(1 1)"><path fill="#ff7959" d="M13 54H48V69H42L40 60H36V89H42V95H19V89H25V60H21L19 69H13Z"/></g></g><g transform="translate(81 43.5) scale(0.9 1)"><g transform="translate(-76 -54) scale(1 1)"><path fill="#fff7e8" d="M80 54H97V60H94L100 69L106 60H102V54H116V60H113L103 74L113 89H117V95H96V89H100L94 79L87 89H91V95H76V89H80L91 74L83 60H80Z"/></g></g>
+</svg>

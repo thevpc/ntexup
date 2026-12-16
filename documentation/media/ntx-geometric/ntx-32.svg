@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<title>NTX — 32px</title>
+<rect width="32" height="32" rx="8.0" fill="#151828"/>
+<g fill="#f8fafc" transform="translate(4.0 9) scale(2.0 2.0)">
+<path d="M0 0H1.1L3 3V0H4V5H3L1 2V5H0Z"/>
+<path d="M8 0H9.3L10 1.5L10.8 0H12L10.65 2.45L12.1 5H10.8L10 3.4L9.15 5H7.9L9.35 2.45Z"/>
+</g>
+<path fill="#ffca39" d="M12.8 13H19.2v2H17.0V23H15.0V15H12.8Z"/>
+</svg>

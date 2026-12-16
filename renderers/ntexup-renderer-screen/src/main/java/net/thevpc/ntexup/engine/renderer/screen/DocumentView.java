@@ -141,7 +141,7 @@ public class DocumentView implements NTxDocumentView {
         frame.setIconImage(
                 NTxUtilsImages.resizeImage(
                         new ImageIcon(getClass().getResource("/net/thevpc/ntexup/ntexup-logo.png")).getImage(),
-                        16, 16)
+                        512, 512)
         );
         contentPane = new DocumentViewContentPanel(this);
 //        contentPane.setFocusTraversalKeysEnabled(false);

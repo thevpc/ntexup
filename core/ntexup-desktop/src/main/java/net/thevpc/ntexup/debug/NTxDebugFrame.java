@@ -70,7 +70,7 @@ public class NTxDebugFrame extends JFrame {
         this.setIconImage(
                 NTxUtilsImages.resizeImage(
                         new ImageIcon(PageView.class.getResource("/net/thevpc/ntexup/ntexup-logo.png")).getImage(),
-                        16, 16)
+                        512, 512)
         );
         addWindowListener(new WindowListener() {
             @Override
