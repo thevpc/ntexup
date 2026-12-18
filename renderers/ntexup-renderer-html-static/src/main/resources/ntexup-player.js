@@ -805,10 +805,14 @@
 
         function decode(index, meta, json) {
             var frames = expandFrames(json, makeResolver(json.defs || []));
+            var loopStartMs = (json && typeof json.loopStartMs === "number")
+                ? json.loopStartMs : meta.loopStartMs;
+            var loopEndMs = (json && typeof json.loopEndMs === "number")
+                ? json.loopEndMs : meta.loopEndMs;
             var loaded = {
                 meta: meta,
                 frames: frames,
-                loop: loopWindow(frames, meta.loopStartMs, meta.loopEndMs)
+                loop: loopWindow(frames, loopStartMs, loopEndMs)
             };
             cache[index] = loaded;
             return loaded;
