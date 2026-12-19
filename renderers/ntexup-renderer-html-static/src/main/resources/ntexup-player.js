@@ -968,8 +968,10 @@
             }
         }
 
+        var useHash = options.hash !== false;
+
         function hashIndex() {
-            var match = /#p=(\d+)/.exec(global.location.hash || "");
+            var match = useHash ? /#p=(\d+)/.exec(global.location.hash || "") : null;
             if (!match || !store) {
                 return 0;
             }
@@ -977,6 +979,9 @@
         }
 
         function writeHash() {
+            if (!useHash) {
+                return;
+            }
             var hash = "#p=" + (index + 1);
             if (global.location.hash !== hash) {
                 try {
@@ -1053,12 +1058,14 @@
             on(canvas, "click", function (event) {
                 show(event.shiftKey ? index - 1 : index + 1);
             });
-            on(global, "hashchange", function () {
-                var i = hashIndex();
-                if (i !== index) {
-                    show(i);
-                }
-            });
+            if (useHash) {
+                on(global, "hashchange", function () {
+                    var i = hashIndex();
+                    if (i !== index) {
+                        show(i);
+                    }
+                });
+            }
             on(global, "resize", function () {
                 sizeCanvas();
                 render(index);
