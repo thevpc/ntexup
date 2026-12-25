@@ -15,7 +15,8 @@ nuts ntexup <command> [options]
 | Command | Description |
 |---------|-------------|
 | `new` | Create a new project from a template |
-| `show` (alias `open`) | Render a document/folder in the Swing viewer |
+| `show` (aliases `open`, `play`) | Open a source deck in the live viewer or play a compiled `.ntxp` archive |
+| `ntxp` | Export a deck as a portable playback archive |
 | `html` | Render a document/folder to HTML in the browser |
 | `documentation` | Render the bundled documentation deck |
 | `documentation-pdf` | Generate the bundled documentation deck to PDF/images |
@@ -33,6 +34,22 @@ nuts ntexup <command> [options]
 | `--help` | Show help |
 
 With no command at all, ntexup opens the viewer on the source (the current directory by default).
+
+## Playback
+
+```bash
+nuts ntexup -i . ntxp -o target/deck.ntxp
+nuts ntexup play target/deck.ntxp
+```
+
+`play`, `show`, and `open` select the viewer from the input. A local `.ntxp`
+file opens directly in the desktop player, with its images and animation timing
+included. A source file or project opens in the live viewer. You can also use
+`nuts ntexup -i target/deck.ntxp show`. Playback requires a graphical display.
+
+Use **Space** or **Right** to advance, **Left** to go back, **Home** and **End**
+to jump to the first and last pages, **F11** to toggle fullscreen, and **Esc**
+to leave fullscreen.
 
 ## Source and chained renders
 
@@ -239,11 +256,17 @@ The same preference can be set without the flag via the `ntexup.git.provider` sy
 ```bash
 nuts ntexup check                      # validate every page, write nothing
 nuts ntexup check --strict --diagnostics=target/diag.json
+nuts ntexup check --check-layout --pages=1-3
 ```
 
 Renders every page in memory at low resolution (so render-time errors are caught too,
 not only syntax errors) and reports. Same `--pages`, `--strict` and `--diagnostics` options
 as `pdf`/`image`.
+
+With `--check-layout`, check warns when a visible component’s transformed
+bounds extend beyond a page edge by more than one rendered pixel. Intentional
+bleed can trigger a warning. This check measures component boxes. Text
+clipping inside a box and overlapping siblings require visual review.
 
 ## Diagnostics and exit code
 
@@ -283,6 +306,23 @@ nuts ntexup pdf --dump -o out/         # write the rendered primitives of the so
 
 Alone, `dump` prints the engine. Within a target (`pdf --dump`, `dump` right after a rendering
 command), it replaces that target's output by its rendered primitives (useful for debugging).
+
+### Inspect the style cascade
+
+The page’s `layout` array includes named and anonymous components when you
+request styles. Give a component a `name` to find it quickly in the dump.
+
+```bash
+nuts ntexup -i slides.ntx pdf --dump-styles --pages=1 -o target/layout.tson
+```
+
+`--dump-styles` includes each placed node's winning properties next to its
+bounds. Each entry contains a `name`, a `value`, the winning `origin` (inline,
+a class definition, a selector, or a computed value), and the source file
+when available. For an inherited class, the origin identifies the base class
+that declared the property. Values are recorded after the cascade, before
+conversion to device pixels. Renderer-specific fallback values may be absent.
+The flag requires layout information and conflicts with `--dump-no-infos`.
 
 ## `install-editor-syntax`
 

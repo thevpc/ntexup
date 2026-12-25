@@ -10,6 +10,7 @@ import java.awt.image.ImageObserver;
 import java.io.InputStream;
 import java.security.KeyPair;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -122,6 +123,15 @@ public interface NTxEngine {
     List<NTxProp> computeInheritedProperties(NTxNode node);
 
     List<NTxProp> computeProperties(NTxNode node);
+
+    /**
+     * Originating rules for cascade winners, keyed by property name.
+     * Inline properties and renderer fallbacks have no rule. Inspection is
+     * opt-in so normal rendering need not retain declaration metadata.
+     */
+    default Map<String, NTxStyleRule> computeStyleOrigins(NTxNode node) {
+        return java.util.Collections.emptyMap();
+    }
 
     <T> NOptional<T> computePropertyValue(NTxNode node, String... propertyNames);
 

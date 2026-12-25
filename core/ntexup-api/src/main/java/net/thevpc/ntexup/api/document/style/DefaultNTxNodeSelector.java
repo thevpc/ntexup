@@ -100,6 +100,15 @@ public class DefaultNTxNodeSelector implements NTxStyleRuleSelector {
         return null;
     }
 
+    public NTxStyleRuleSelectorItem.ContainerClassItem getContainerClassItem() {
+        for (NTxStyleRuleSelectorItem item : items) {
+            if (item instanceof NTxStyleRuleSelectorItem.ContainerClassItem scoped) {
+                return scoped;
+            }
+        }
+        return null;
+    }
+
     public NTxStyleRuleSelectorItem.TableClassItem getTableClassItem() {
         for (NTxStyleRuleSelectorItem item : items) {
             if (item instanceof NTxStyleRuleSelectorItem.TableClassItem) {
@@ -170,8 +179,25 @@ public class DefaultNTxNodeSelector implements NTxStyleRuleSelector {
             return Integer.compare(otherRanks.size(), thisRanks.size());
         }
 
+        // A numbered coordinate overrides a stripe on the same number of axes.
+        int exact = Integer.compare(op.exactCoordinates(), exactCoordinates());
+        if (exact != 0) {
+            return exact;
+        }
         // 3. Fallback: stable lexical order.
         return this.toString().compareTo(o.toString());
+    }
+
+    private int exactCoordinates() {
+        int count = 0;
+        for (NTxStyleRuleSelectorItem item : items) {
+            if (item instanceof NTxStyleRuleSelectorItem.CellItem cell) {
+                count += cell.exactCount();
+            } else if (item instanceof NTxStyleRuleSelectorItem.TableRowItem row && row.getRow() != null) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private int constraintCount() {
@@ -217,7 +243,7 @@ public class DefaultNTxNodeSelector implements NTxStyleRuleSelector {
             return 0;
         }
         if (it instanceof NTxStyleRuleSelectorItem.ClassUseItem
-                || it instanceof NTxStyleRuleSelectorItem.TableClassItem) {
+                || it instanceof NTxStyleRuleSelectorItem.ContainerClassItem) {
             return 8;
         }
         if (it instanceof NTxStyleRuleSelectorItem.ClassDefItem) {
@@ -238,15 +264,8 @@ public class DefaultNTxNodeSelector implements NTxStyleRuleSelector {
         if (it instanceof NTxStyleRuleSelectorItem.TableColumnItem) {
             return 4;
         }
-        if (it instanceof NTxStyleRuleSelectorItem.TableCellItem) {
-            NTxStyleRuleSelectorItem.TableCellItem t = (NTxStyleRuleSelectorItem.TableCellItem) it;
-            if (t.getRow() != null && t.getCol() != null) {
-                return 6;
-            }
-            if (t.getRow() != null || t.getCol() != null) {
-                return 5;
-            }
-            return 4;
+        if (it instanceof NTxStyleRuleSelectorItem.CellItem) {
+            return 4 + ((NTxStyleRuleSelectorItem.CellItem) it).axisCount();
         }
         if (it instanceof NTxStyleRuleSelectorItem.SimpleItem) {
             return 7;

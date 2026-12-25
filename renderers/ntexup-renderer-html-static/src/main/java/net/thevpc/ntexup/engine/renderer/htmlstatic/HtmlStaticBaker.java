@@ -46,7 +46,10 @@ class HtmlStaticBaker {
     /**
      * The frames to ship, plus the animation window the player loops over.
      */
-    record Result(List<Frame> frames, long loopStartMillis, long loopEndMillis) {
+    record Result(List<Frame> frames, long loopStartMillis, long loopEndMillis, List<Integer> stepStarts) {
+    }
+
+    private record Segment(List<Frame> frames, long loopStartMillis, long loopEndMillis) {
     }
 
     /**
@@ -65,24 +68,48 @@ class HtmlStaticBaker {
     }
 
     Result bake(NTxCompiledPage page, int pageIndex, Options options) {
+        VirtualPageLifecycle clock = new VirtualPageLifecycle(pageIndex);
+        List<Integer> starts = new ArrayList<>();
+        List<Frame> frames = new ArrayList<>();
+        while (true) {
+            settleFutures(page.document(), page);
+            long start = frames.size() * options.periodMillis();
+            Segment segment = bakeSegment(page, clock, options, start);
+            frames.addAll(segment.frames());
+            long next = frames.size() * options.periodMillis();
+            if (!options.animate() || !clock.revealSteps().next(next)) {
+                return new Result(frames, segment.loopStartMillis(), segment.loopEndMillis(), starts);
+            }
+            // Only shipped frames count. Cycle confirmation samples have already
+            // been removed, so consecutive builds share one continuous timeline.
+            starts.add(frames.size());
+        }
+    }
+
+    private Segment bakeSegment(NTxCompiledPage page, VirtualPageLifecycle clock, Options options, long start) {
         List<Frame> frames = new ArrayList<>();
         List<String> hashes = new ArrayList<>();
         Map<String, Integer> firstSeen = new HashMap<>();
         NTxCompiledDocument document = page.document();
-        settleFutures(document, page);
-        long millis = 0;
+        long millis = start;
         int sample = 0;
         Cycle candidate = null;
         while (true) {
-            List<NElement> ops = paint(page, pageIndex, options, millis, sample);
+            clock.setElapsedMillis(millis);
+            List<NElement> ops = paint(page, clock, options, sample);
             int index = frames.size();
             frames.add(new Frame(millis, ops));
             String hash = opsHash(ops);
             hashes.add(hash);
             if (!options.animate()) {
-                return new Result(frames, NO_LOOP, NO_LOOP);
+                return new Segment(frames, NO_LOOP, NO_LOOP);
             }
-            if (candidate != null) {
+            // A silent delay or a repeating background can look like a cycle
+            // before a scheduled reveal. Start loop detection after it ends.
+            if (clock.isTransientFrame()) {
+                candidate = null;
+                firstSeen.clear();
+            } else if (candidate != null) {
                 if (hash.equals(hashes.get(index - candidate.period))) {
                     candidate.confirmed++;
                     if (candidate.confirmed == candidate.needed) {
@@ -92,15 +119,15 @@ class HtmlStaticBaker {
                         long loopEnd = shipped.get(kept - 1).millis();
                         if (candidate.period == 1) {
                             //a one-frame cycle is a settled page, not a loop
-                            return new Result(shipped, NO_LOOP, NO_LOOP);
+                            return new Segment(shipped, NO_LOOP, NO_LOOP);
                         }
-                        return new Result(shipped, loopStart, loopEnd);
+                        return new Segment(shipped, loopStart, loopEnd);
                     }
                 } else {
                     candidate = null;
                 }
             }
-            if (candidate == null) {
+            if (!clock.isTransientFrame() && candidate == null) {
                 Integer earlier = firstSeen.get(hash);
                 if (earlier != null) {
                     int period = index - earlier;
@@ -113,8 +140,8 @@ class HtmlStaticBaker {
             }
             sample++;
             millis += options.periodMillis();
-            if (millis > options.maxMillis()) {
-                return new Result(frames, NO_LOOP, NO_LOOP);
+            if (millis - start > options.maxMillis()) {
+                return new Segment(frames, NO_LOOP, NO_LOOP);
             }
             settleFutures(document, page);
         }
@@ -146,14 +173,12 @@ class HtmlStaticBaker {
      * caches closed, exactly as the screen renderer paints a page it has never
      * seen, so async content cannot be hidden behind a stale cached image.
      */
-    private List<NElement> paint(NTxCompiledPage page, int pageIndex, Options options, long millis, int sample) {
+    private List<NElement> paint(NTxCompiledPage page, VirtualPageLifecycle clock, Options options, int sample) {
         NTxNodeRendererConfig config = new NTxNodeRendererConfig(options.pixelWidth(), options.pixelHeight());
         config.withAnimate(options.animate());
         config.setUseCache(sample > 0);
-        VirtualPageLifecycle lifecycle = new VirtualPageLifecycle(pageIndex);
-        lifecycle.setElapsedMillis(millis);
         if (options.animate()) {
-            config.setCapability(NtxPageLifecycle.CAPABILITY_PAGE_LIFECYCLE, lifecycle);
+            config.setCapability(NtxPageLifecycle.CAPABILITY_PAGE_LIFECYCLE, clock);
         }
         BufferedImage surface = new BufferedImage(options.pixelWidth(), options.pixelHeight(),
                 BufferedImage.TYPE_INT_ARGB);

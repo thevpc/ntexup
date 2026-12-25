@@ -54,19 +54,6 @@ public class NTxGridBuilder implements NTxNodeBuilder {
                         return false;
                     }
                 })
-                .afterParsingAllParams(new NTxNodeBuilderContext.ProcessNodeAction() {
-                    @Override
-                    public void processNode(NTxAllArgumentReader info, NTxNodeBuilderContext buildContext) {
-                        if (info.node().getPropertyValue(NTxPropName.COLUMNS).isEmpty() && info.node().getPropertyValue(NTxPropName.ROWS).isEmpty()) {
-                            info.node().setProperty(NTxProp.ofInt(NTxPropName.COLUMNS, 2));
-                            info.node().setProperty(NTxProp.ofInt(NTxPropName.ROWS, 2));
-                        } else if (info.node().getPropertyValue(NTxPropName.COLUMNS).isEmpty()) {
-                            info.node().setProperty(NTxProp.of(NTxPropName.COLUMNS, info.node().getPropertyValue(NTxPropName.ROWS).get()));
-                        } else if (info.node().getPropertyValue(NTxPropName.ROWS).isEmpty()) {
-                            info.node().setProperty(NTxProp.of(NTxPropName.ROWS, info.node().getPropertyValue(NTxPropName.COLUMNS).get()));
-                        }
-                    }
-                })
                 .selfBounds2D(this::selfBounds)
                 .renderComponent(this::renderMain)
         ;

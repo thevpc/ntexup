@@ -1,6 +1,13 @@
 package net.thevpc.ntexup.test;
 
+import net.thevpc.ntexup.cmdline.NTexupOptionsParser;
+import net.thevpc.ntexup.cmdline.NTexupOptionsProcessor;
+import net.thevpc.ntexup.cmdline.options.Action;
+import net.thevpc.ntexup.cmdline.options.Options;
 import net.thevpc.nuts.Nuts;
+import net.thevpc.nuts.cmdline.NCmdLine;
+import net.thevpc.nuts.command.NExecutionException;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import net.thevpc.nuts.elem.NElement;
 import net.thevpc.nuts.elem.NElementReader;
 import net.thevpc.nuts.io.NPath;
@@ -62,6 +69,44 @@ public class TestNtxpContainer {
     }
 
     @Test
+    public void viewerAliasesAcceptArchivesAndSources() {
+        for (String command : List.of("show", "open", "play")) {
+            for (String file : List.of("deck with spaces.ntxp", "deck.ntx")) {
+                Options options = parse(command, file);
+                assertTrue(options.contains(Action.SHOW_DOCUMENT));
+                assertEquals(file, options.source.name());
+                assertTrue(options.targets().isEmpty());
+                if (file.endsWith(".ntxp")) {
+                    assertTrue(options.parseWarnings.isEmpty());
+                }
+            }
+            assertEquals("slides.ntxp", parse("-i", "slides.ntxp", command).source.name());
+        }
+        assertEquals(1, parse("ntxp").targets().size());
+    }
+
+    @Test
+    public void playbackRejectsInvalidArchiveBeforeOpeningAWindow() throws IOException {
+        var file = Files.createTempFile("broken-deck", ".ntxp");
+        try {
+            var processor = new NTexupOptionsProcessor();
+            var error = assertThrows(NExecutionException.class,
+                    () -> processor.process(parse("play", file.toString())));
+            assertTrue(error.getMessage().contains("cannot read"), error.getMessage());
+            assertThrows(NExecutionException.class,
+                    () -> processor.process(parse("-i", file.toString(), "show", "pdf")));
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    private static Options parse(String... args) {
+        Options options = new Options();
+        new NTexupOptionsParser().parse(NCmdLine.ofArgs(args), options);
+        return options;
+    }
+
+    @Test
     public void containerShipsThePaintStreamsFlatAtTheArchiveRoot() throws IOException {
         Map<String, byte[]> entries = entriesOf(container(r -> {
         }));
@@ -108,6 +153,55 @@ public class TestNtxpContainer {
         //the two-page deck exports at 600x450 for a 400x300pt page
         assertEquals(600, longField(d, "width"));
         assertEquals(450, longField(d, "height"));
+    }
+
+    @Test
+    public void clickGroupsAreStopsInsideOnePageAndStaticExportShowsAll() throws IOException {
+        var engine = new DefaultNTxEngine();
+        String deck = """
+                styles {
+                    @answer { reveal-step: 2 }
+                    @reason { reveal-step: 9; wipe-duration: 0.4 }
+                }
+                page {
+                    text("Question")
+                    text("Answer", role: answer)
+                    text("Units", role: answer)
+                    text("Reason", role: reason)
+                }
+                """;
+        var doc = engine.loadDocument(new ByteArrayInputStream(deck.getBytes(StandardCharsets.UTF_8)));
+        var entries = entriesOf(renderer(engine, r -> {}).buildContainer(doc));
+        var pages = listOf(field(json(entries.get("manifest.json")), "pages"));
+        assertEquals(1, pages.size());
+        var page = pages.get(0);
+        var starts = listOf(field(page, "stepStarts"));
+        assertEquals(2, starts.size());
+        assertEquals(1, starts.get(0).asIntValue().get());
+        assertEquals(2, starts.get(1).asIntValue().get());
+        assertTrue(longField(page, "frames") > 3);
+        var still = entriesOf(renderer(engine, r -> r.setProperty(HtmlStaticDocumentRenderer.PROP_ANIMATE, false))
+                .buildContainer(doc));
+        var flat = listOf(field(json(still.get("manifest.json")), "pages")).get(0);
+        assertEquals(1, longField(flat, "frames"));
+        assertTrue(field(flat, "stepStarts") == null);
+    }
+
+    @Test
+    public void delayedRevealSurvivesIdenticalLeadingFramesInPlayback() throws IOException {
+        var engine = new DefaultNTxEngine();
+        String deck = """
+                styles {
+                    @answer { reveal-after: 1; wipe-duration: 0.4 }
+                }
+                page { text("Answer", class: answer, font-size: 24px) }
+                """;
+        var doc = engine.loadDocument(new ByteArrayInputStream(deck.getBytes(StandardCharsets.UTF_8)));
+        var entries = entriesOf(renderer(engine, r -> {}).buildContainer(doc));
+        var page = listOf(field(json(entries.get("manifest.json")), "pages")).get(0);
+        assertTrue(longField(page, "frames") >= 15, "must retain the delay and the entire wipe");
+        assertTrue(longField(page, "durationMs") >= 1400);
+        assertEquals(-1, longField(page, "loopStartMs"));
     }
 
     @Test

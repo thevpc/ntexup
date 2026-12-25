@@ -17,6 +17,9 @@ import net.thevpc.ntexup.engine.renderer.dump.DumpDocumentRenderer;
 import net.thevpc.ntexup.engine.renderer.htmlstatic.HtmlStaticDocumentRenderer;
 import net.thevpc.ntexup.engine.renderer.image.ImageDocumentRenderer;
 import net.thevpc.ntexup.main.MainFrame;
+import net.thevpc.ntexup.player.swing.PaintStreamContainer;
+import net.thevpc.ntexup.player.swing.SwingNtxpPlayer;
+import net.thevpc.ntexup.util.NTexupUtils;
 import net.thevpc.nuts.artifact.NId;
 import net.thevpc.nuts.command.NExecutionException;
 import net.thevpc.nuts.platform.NSysEditorFamily;
@@ -40,6 +43,47 @@ public class NTexupOptionsProcessor {
         /** the viewer's own engine when render targets run next to it ; else {@link #engine} */
         NTxEngine viewerEngine;
         MainFrame mainFrame;
+    }
+
+    public void process(Options options) {
+        if (isArchiveViewer(options)) {
+            if (!options.targets().isEmpty()) {
+                throw new NExecutionException(NMsg.ofC("an .ntxp archive supports playback only. Use the source deck for exports"), null, 1);
+            }
+            play(options.source);
+            return;
+        }
+        process(options, new DefaultNTxEngine());
+    }
+
+    private static boolean isArchiveViewer(Options options) {
+        return options.source != null && options.source.name().toLowerCase(Locale.ROOT).endsWith(".ntxp") && !options.source.isDirectory()
+                && options.contains(Action.SHOW_DOCUMENT);
+    }
+
+    private static void play(NPath path) {
+        if (!path.isFile()) {
+            throw new NExecutionException(NMsg.ofC("ntexup play: file not found or not a regular file: %s", path), null, 1);
+        }
+        PaintStreamContainer archive;
+        try {
+            archive = PaintStreamContainer.open(path);
+        } catch (RuntimeException ex) {
+            throw new NExecutionException(NMsg.ofC("ntexup play: cannot read %s: %s", path, ex.getMessage()), ex, 1);
+        }
+        try {
+            if (GraphicsEnvironment.isHeadless()) {
+                throw new NExecutionException(NMsg.ofC("ntexup play: playback requires a graphical display"), null, 1);
+            }
+            NSwingUtils.setSharedWorkspaceInstance();
+            NTexupUtils.runUiAndWait(() -> {
+                FlatLightLaf.setup();
+                SwingNtxpPlayer.open(archive).show();
+            });
+        } catch (RuntimeException | Error ex) {
+            archive.close();
+            throw ex;
+        }
     }
 
     public void process(Options options, NTxEngine engine) {
@@ -434,6 +478,10 @@ public class NTexupOptionsProcessor {
             ImageDocumentRenderer checker = (ImageDocumentRenderer) info.engine.newImageRenderer().get();
             checker.setStreamRendererConfig(renderConfig);
             checker.setProperty(ImageDocumentRenderer.PROP_PAGES, pages);
+            if (t.checkLayout) {
+                checker.setLayoutWarningListener((page, warning) ->
+                        diagnostics.log(NMsg.ofC("page %s: %s", page, warning).asWarning()));
+            }
             int n = checker.renderImages(doc).size();
             ch.stop();
             info.engine.log().log(NMsg.ofC("checked %s page(s) of %s in %s", n, source.normalize().toAbsolute(), ch).asInfo());
@@ -447,6 +495,12 @@ public class NTexupOptionsProcessor {
                 renderer.setProperty(DumpDocumentRenderer.PROP_LEVEL, t.dumpLevel);
                 if (t.dumpWithImage) {
                     renderer.setProperty(DumpDocumentRenderer.PROP_WITH_IMAGE, Boolean.TRUE);
+                }
+                if (t.dumpStyles) {
+                    if (t.dumpNoInfos) {
+                        throw new NIllegalArgumentException(NMsg.ofC("--dump-styles requires layout information. Remove --dump-no-infos"));
+                    }
+                    renderer.setProperty(DumpDocumentRenderer.PROP_STYLES, Boolean.TRUE);
                 }
                 if (t.dumpNoInfos) {
                     renderer.setProperty(DumpDocumentRenderer.PROP_INFOS, Boolean.FALSE);

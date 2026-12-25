@@ -3,31 +3,28 @@ package net.thevpc.ntexup.extension.table;
 import net.thevpc.ntexup.api.document.NTxSizeRequirements;
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
 import net.thevpc.ntexup.api.document.elem2d.NTxDouble2;
-import net.thevpc.ntexup.api.document.elem2d.NTxInt2;
 import net.thevpc.ntexup.api.document.elem2d.NTxMargin;
 import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.node.NTxNodeType;
 import net.thevpc.ntexup.api.document.style.NTxProp;
 import net.thevpc.ntexup.api.document.style.NTxPropName;
-import net.thevpc.ntexup.api.document.style.NTxProperties;
 import net.thevpc.ntexup.api.engine.NTxEngine;
 import net.thevpc.ntexup.api.engine.NTxNodeBuilderContext;
 import net.thevpc.ntexup.api.extension.NTxNodeBuilder;
+import net.thevpc.ntexup.api.eval.NTxResolutionContext;
 import net.thevpc.ntexup.api.eval.NTxValue;
+import net.thevpc.ntexup.api.eval.NTxValueByType;
 import net.thevpc.ntexup.api.eval.NTxValueByName;
-import net.thevpc.ntexup.api.parser.NTxAllArgumentReader;
 import net.thevpc.ntexup.api.renderer.NTxGraphics;
+import net.thevpc.ntexup.api.renderer.NTxLayoutProbe;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
-import net.thevpc.ntexup.api.util.NTxUtils;
 import net.thevpc.nuts.elem.NElement;
-import net.thevpc.nuts.elem.NListContainerElement;
-import net.thevpc.nuts.util.NOptional;
 
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.BitSet;
 import java.util.List;
 
 /**
@@ -47,8 +44,6 @@ public class NTxTableBuilder implements NTxNodeBuilder {
     private static final NElement NO_BACKGROUND = NElement.ofCustom(new Color(0, 0, 0, 0));
     private static final NElement NO_PADDING = NElement.ofDouble(0, "px");
 
-    private final NTxProperties defaultStyles = new NTxProperties();
-
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
         builderContext
@@ -57,8 +52,8 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                         "header-data",
                         "footer-data",
                         "data"
-
                 ).end()
+                .compileNode(this::compileTable)
                 .selfBounds2D(this::selfBounds2D)
                 .sizeRequirements(this::sizeRequirements)
                 .renderComponent(this::renderMain)
@@ -78,33 +73,14 @@ public class NTxTableBuilder implements NTxNodeBuilder {
     private void renderMain(NTxRendererContext rendererContext) {
         NTxNode node = rendererContext.node();
 
-        // Build data from arguments: header + body + footer, or plain data
-        TableData td = tableData(node);
-        List<List<String>> data = td.data;
-        List<String> sections = td.sections;
-
-        // Determine number of rows and columns
-        int rows = data.size();
-        int cols = 0;
-        for (List<String> row : data) {
-            if (row.size() > cols) {
-                cols = row.size();
-            }
+        List<NTxNode> rowNodes = node.children();
+        if (rowNodes.isEmpty()) {
+            return;
         }
-        if (cols == 0) {
-            cols = 1;
-        }
-
-        // Measure the table from its content: the table self-sizes instead of
-        // filling the whole parent area (like text/flow nodes do), so the
-        // rendered box stays compact inside grid/column cells.
-        TableMeasure m = measure(rendererContext, node, td, cols);
+        int rows = rowNodes.size();
+        int cols = NTxValue.ofProp(node, NTxPropName.COLUMNS).asInt().get();
+        TableMeasure m = measure(rendererContext);
         NTxMargin padding = m.padding;
-
-        // Materialize rows and cells as real child nodes so that structural
-        // selectors (table-row / table-cell / table-column / table-header /
-        // table-footer) can match them.
-        List<NTxNode> rowNodes = materializeTable(rendererContext, node, data, sections, cols);
 
         // Per-cell row/column weights (max per row/column) resize the natural
         // content-driven proportions, exactly like a grid row/column weight
@@ -146,71 +122,51 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         double x0 = rendererContext.selfBounds2D().minX();
         double y0 = rendererContext.selfBounds2D().minY();
 
-        // Draw row backgrounds, cell backgrounds, then cell content
-        // (real child nodes rendered by the generic pipeline).
-        double cy = y0;
-        for (int r = 0; r < rowNodes.size(); r++) {
-            NTxNode rowNode = rowNodes.get(r);
-            double rowH = rowHeights[Math.min(r, rowHeights.length - 1)];
-            NTxBounds2D rowRect = NTxBounds2D.ofWidth(x0, cy, m.tableWidth, rowH);
-            NTxRendererContext rowCtx = rendererContext.resolveNode(rowNode, rowRect);
-            rowCtx.paintBackground(rowRect);
-            double cx = x0;
-            for (NTxNode cellNode : rowNode.children()) {
-                double colW = cellColWidth(cellNode, colWidths);
-                NTxBounds2D cellRect = NTxBounds2D.ofWidth(cx, cy, colW, rowH);
-                NTxRendererContext cellCtx = rowCtx.resolveNode(cellNode, cellRect);
-                cellCtx.paintBackground(cellRect);
-                List<NTxNode> contentChildren = cellNode.children();
-                NTxMargin cellPadding = NTxValueByName.getPadding(cellCtx);
-                double left = padding.getLeft() + cellPadding.getLeft();
-                double top = padding.getTop() + cellPadding.getTop();
-                double right = padding.getRight() + cellPadding.getRight();
-                double bottom = padding.getBottom() + cellPadding.getBottom();
-                if (!contentChildren.isEmpty()
-                        && colW > left + right && rowH > top + bottom) {
-                    NTxBounds2D innerRect = NTxBounds2D.ofWidth(
-                            cx + left, cy + top,
-                            colW - left - right, rowH - top - bottom);
-                    for (NTxNode contentChild : contentChildren) {
-                        renderContentChild(cellCtx, contentChild, innerRect);
+        double[] xs = boundaries(x0, colWidths);
+        double[] ys = boundaries(y0, rowHeights);
+        // Paint every row first so later rows cannot obscure a spanning cell.
+        for (int r = 0; r < rows; r++) {
+            NTxBounds2D rect = NTxBounds2D.ofWidth(x0, ys[r], m.tableWidth, rowHeights[r]);
+            rendererContext.resolveNode(rowNodes.get(r), rect).paintBackground(rect);
+        }
+        boolean grid = rendererContext.requireDrawGrid();
+        for (int r = 0; r < rows; r++) {
+            NTxBounds2D rowRect = NTxBounds2D.ofWidth(x0, ys[r], m.tableWidth, rowHeights[r]);
+            NTxRendererContext rowCtx = rendererContext.resolveNode(rowNodes.get(r), rowRect);
+            for (NTxNode cell : rowNodes.get(r).children()) {
+                int c = column(cell);
+                int endCol = c + colSpan(cell);
+                int endRow = r + rowSpan(cell);
+                double width = xs[endCol] - xs[c];
+                double height = ys[endRow] - ys[r];
+                NTxBounds2D rect = NTxBounds2D.ofWidth(xs[c], ys[r], width, height);
+                NTxRendererContext cellCtx = rowCtx.resolveNode(cell, rect);
+                cellCtx.paintBackground(rect);
+                NTxMargin inset = NTxValueByName.getPadding(cellCtx);
+                double left = padding.getLeft() + inset.getLeft();
+                double top = padding.getTop() + inset.getTop();
+                double innerW = width - left - padding.getRight() - inset.getRight();
+                double innerH = height - top - padding.getBottom() - inset.getBottom();
+                if (innerW > 0 && innerH > 0) {
+                    NTxBounds2D inner = NTxBounds2D.ofWidth(xs[c] + left, ys[r] + top, innerW, innerH);
+                    for (NTxNode child : cell.children()) {
+                        NTxLayoutProbe probe = cellCtx.layoutProbe();
+                        if (probe != null) {
+                            probe.cell(rendererContext.node(), child, r + 1, c + 1, inner);
+                        }
+                        renderContentChild(cellCtx, child, inner);
                     }
                 }
-                cx += colW;
-            }
-            cy += rowH;
-        }
-
-        // Draw grid if enabled
-        if (rendererContext.requireDrawGrid()) {
-            rendererContext.applyGridColor(true);
-            // lines span the cells actually painted, padding included
-            double gridWidth = 0;
-            for (int i = 0; i < cols; i++) {
-                gridWidth += colWidths[i];
-            }
-            double gridHeight = 0;
-            for (int i = 0; i < rows; i++) {
-                gridHeight += rowHeights[i];
-            }
-            // Vertical lines
-            double x = rendererContext.selfBounds2D().minX();
-            for (int i = 0; i <= cols; i++) {
-                g.drawLine(x, rendererContext.selfBounds2D().minY(),
-                        x, rendererContext.selfBounds2D().minY() + gridHeight);
-                if (i < cols) {
-                    x += colWidths[i];
-                }
-            }
-            // Horizontal lines
-            double y = rendererContext.selfBounds2D().minY();
-            for (int i = 0; i <= rows; i++) {
-                g.drawLine(
-                        rendererContext.selfBounds2D().minX(), y,
-                        rendererContext.selfBounds2D().minX() + gridWidth, y
-                );
-                if (i < rows) {
-                    y += rowHeights[i];
+                if (grid) {
+                    rendererContext.applyGridColor(true);
+                    g.drawLine(xs[c], ys[r], xs[endCol], ys[r]);
+                    g.drawLine(xs[c], ys[r], xs[c], ys[endRow]);
+                    if (endCol == cols) {
+                        g.drawLine(xs[endCol], ys[r], xs[endCol], ys[endRow]);
+                    }
+                    if (endRow == rows) {
+                        g.drawLine(xs[c], ys[endRow], xs[endCol], ys[endRow]);
+                    }
                 }
             }
         }
@@ -220,17 +176,14 @@ public class NTxTableBuilder implements NTxNodeBuilder {
     }
 
     /**
-     * Self-sizing bounds: the table measures its own content (widest cell text
-     * per column, one text line per row) and reports a compact box anchored at
+     * Self-sizing bounds: the table measures its own content (widest cell
+     * per column, tallest cell per row) and reports a compact box anchored at
      * the standard top-left position, exactly like text/flow nodes do. Without
      * this, the table would fill its whole parent area and its rows would grow
      * to hundreds of pixels inside grid cells.
      */
     public NTxBounds2D selfBounds2D(NTxRendererContext ctx) {
-        NTxNode node = ctx.node();
-        TableData td = tableData(node);
-        int cols = columnCount(td);
-        TableMeasure m = measure(ctx, node, td, cols);
+        TableMeasure m = measure(ctx);
         if (m == null || m.tableWidth <= 0 || m.tableHeight <= 0) {
             return ctx.defaultSelfBounds2D();
         }
@@ -242,10 +195,7 @@ public class NTxTableBuilder implements NTxNodeBuilder {
      * containers (grids, columns, pages) can pack rows to the table content.
      */
     public NTxSizeRequirements sizeRequirements(NTxRendererContext ctx) {
-        NTxNode node = ctx.node();
-        TableData td = tableData(node);
-        int cols = columnCount(td);
-        TableMeasure m = measure(ctx, node, td, cols);
+        TableMeasure m = measure(ctx);
         if (m == null || m.tableWidth <= 0 || m.tableHeight <= 0) {
             return new NTxSizeRequirements(0, 0, 0, 0, 0, 0);
         }
@@ -255,96 +205,137 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         );
     }
 
-    private int columnCount(TableData td) {
-        int cols = 0;
-        for (List<String> row : td.data) {
-            if (row.size() > cols) {
-                cols = row.size();
+    private void compileTable(NTxNode table, NTxResolutionContext context) {
+        NTxEngine engine = context.engine();
+        engine.defaultCompileNodeProperties(table, context);
+        engine.defaultCompileNodeChildren(table, context);
+        List<NTxNode> children = new ArrayList<>(table.children());
+        table.clearChildren();
+
+        List<Row> rows = new ArrayList<>();
+        addRows(rows, context, "header", "header-data");
+        addRows(rows, context, "body", "data");
+        int columns = NTxValue.of(engine.computePropertyValue(table, NTxPropName.COLUMNS).orNull()).asInt().orElse(0);
+        if (!children.isEmpty()) {
+            List<NTxNode> cells = new ArrayList<>();
+            for (NTxNode child : children) {
+                NTxNode cell = engine.newDefaultNode(NTxNodeType.TABLE_CELL);
+                cell.setSource(table.source());
+                cell.append(child);
+                applyCellProperties(cell, table, engine);
+                cells.add(cell);
             }
+            rows.add(new Row("body", cells, true));
         }
-        return Math.max(cols, 1);
+        int modelWidth = rows.stream().filter(row -> !row.flow).mapToInt(Row::width).max().orElse(0);
+        columns = Math.max(columns, modelWidth);
+        if (columns <= 0) {
+            // With no header or explicit width, keep flat data on one row.
+            columns = rows.stream().mapToInt(Row::width).max().orElse(1);
+        }
+        addRows(rows, context, "footer", "footer-data");
+        materializeTable(context, table, rows, Math.max(1, columns));
     }
 
-    /**
-     * Extracts the table rows from the node props: either the
-     * header-data / data / footer-data combination, or a plain data list.
-     */
-    private TableData tableData(NTxNode node) {
-        List<List<String>> data = new ArrayList<>();
-        List<String> sections = new ArrayList<>();
-        List<List<String>> header = toRows(NTxValue.ofProp(node, "header-data").asElement().orNull());
-        List<List<String>> body = toRows(NTxValue.ofProp(node, "data").asElement().orNull());
-        List<List<String>> footer = toRows(NTxValue.ofProp(node, "footer-data").asElement().orNull());
-        if (!header.isEmpty() || !body.isEmpty() || !footer.isEmpty()) {
-            data.addAll(header);
-            for (int i = 0; i < header.size(); i++) {
-                sections.add("header");
-            }
-            data.addAll(body);
-            for (int i = 0; i < body.size(); i++) {
-                sections.add("body");
-            }
-            data.addAll(footer);
-            for (int i = 0; i < footer.size(); i++) {
-                sections.add("footer");
-            }
-        } else {
-            data = body;
-            if (data.isEmpty()) {
-                data = List.of(
-                        List.of("Header1", "Header2"),
-                        List.of("Row1Col1", "Row1Col2")
-                );
-            }
-            for (int i = 0; i < data.size(); i++) {
-                sections.add("body");
-            }
+    private record Row(String section, List<NTxNode> cells, boolean flow) {
+        int width() {
+            return cells.stream().mapToInt(NTxTableBuilder::colSpan).sum();
         }
-        TableData td = new TableData();
-        td.data = data;
-        td.sections = sections;
-        return td;
     }
 
-    /** Converts a plain (non-named) list-of-lists element to rows of strings. */
-    private static List<List<String>> toRows(NElement outer) {
-        List<List<String>> result = new ArrayList<>();
-        if (outer == null || outer.isNull()) {
-            return result;
+    private void addRows(List<Row> rows, NTxResolutionContext context, String section, String property) {
+        NElement outer = context.node().getPropertyValue(property).orNull();
+        if (outer == null || !outer.isListContainer() || outer.isNamed()) {
+            return;
         }
-        if (outer.isListContainer() && !outer.isNamed()) {
-            NOptional<NListContainerElement> outerListOpt = outer.asListContainer();
-            if (outerListOpt.isPresent()) {
-                for (NElement rowElem : outerListOpt.get().children()) {
-                    NTxValue rowValue = NTxValue.of(rowElem);
-                    NOptional<NElement> rowElemOpt = rowValue.asElement();
-                    if (rowElemOpt.isPresent()) {
-                        NElement rowElemVal = rowElemOpt.get();
-                        if (rowElemVal.isListContainer() && !rowElemVal.isNamed()) {
-                            NOptional<NListContainerElement> rowListOpt = rowElemVal.asListContainer();
-                            if (rowListOpt.isPresent()) {
-                                List<String> rowData = new ArrayList<>();
-                                for (NElement cellElem : rowListOpt.get().children()) {
-                                    rowData.add(asStr(cellElem));
-                                }
-                                result.add(rowData);
-                            }
-                        }
-                    }
+        List<NElement> values = outer.asListContainer().get().children();
+        if (values.isEmpty()) {
+            return;
+        }
+        if (!"footer".equals(section) && values.stream().noneMatch(NTxTableBuilder::isRow)) {
+            // Flat body data uses the same span-aware placement as direct children.
+            rows.add(modelRow(context, section, values, "body".equals(section)));
+            return;
+        }
+        for (NElement row : values) {
+            if (isRow(row)) {
+                rows.add(modelRow(context, section, row.asListContainer().get().children(), false));
+            }
+        }
+    }
+
+    private static boolean isRow(NElement value) {
+        return value.isListContainer() && !value.isNamed();
+    }
+
+    private Row modelRow(NTxResolutionContext context, String section, List<NElement> values, boolean flow) {
+        NTxNode row = context.engine().newDefaultNode(NTxNodeType.TABLE_ROW);
+        row.setSource(context.node().source());
+        for (NElement value : values) {
+            NTxNode cell = context.engine().newDefaultNode(NTxNodeType.TABLE_CELL);
+            cell.setSource(row.source());
+            populateCell(context, row, cell, value);
+            applyCellProperties(cell, context.node(), context.engine());
+            row.append(cell);
+        }
+        return new Row(section, row.children(), flow);
+    }
+
+    private static int span(NTxNode cell, String name, String alias) {
+        return Math.max(1, NTxValue.of(cell.getPropertyValue(name, alias).orNull()).asInt().orElse(1));
+    }
+
+    private static int rowSpan(NTxNode cell) {
+        return span(cell, NTxPropName.ROWSPAN, NTxPropName.ROW_SPAN);
+    }
+
+    private static int colSpan(NTxNode cell) {
+        return span(cell, NTxPropName.COLSPAN, NTxPropName.COL_SPAN);
+    }
+
+    private static int column(NTxNode cell) {
+        return NTxValue.ofProp(cell, NTxPropName.COL_INDEX).asInt().get() - 1;
+    }
+
+    private static void applyCellProperties(NTxNode cell, NTxNode table, NTxEngine engine) {
+        if (cell.children().isEmpty() || cell.getProperty(NTxPropName.VALUE).isPresent()) {
+            return;
+        }
+        // Measure the authored component in its original scope. Attaching a
+        // synthetic cell first makes table-cell defaults override its class
+        // before we can transfer explicit spans and insets to the cell.
+        NTxNode component = cell.children().get(0);
+        component.setParent(table);
+        try {
+            if (NTxNodeType.TEXT.equals(component.type())) {
+                NElement background = engine.<NElement>computePropertyValue(component, NTxPropName.BACKGROUND_COLOR).orNull();
+                if (background != null) {
+                    cell.setProperty(NTxPropName.BACKGROUND_COLOR, background);
+                    component.setProperty(NTxPropName.BACKGROUND_COLOR, NO_BACKGROUND);
                 }
             }
+            for (String key : CELL_PROPERTIES) {
+                NElement value = engine.<NElement>computePropertyValue(component, key).orNull();
+                if (value != null) {
+                    cell.setProperty(key, value);
+                    component.unsetProperty(key);
+                }
+            }
+        } finally {
+            component.setParent(cell);
         }
-        return result;
+        // Structural styles can also match descendants. Apply the inset once.
+        component.setProperty(NTxPropName.PADDING, NO_PADDING);
     }
 
-    /**
-     * Measures the table content and derives the natural column widths / row
-     * heights / total size. Text is measured at the same clamped font that the
-     * renderer will use, so the painted content always fits the box.
-     */
-    private TableMeasure measure(NTxRendererContext ctx, NTxNode node, TableData td, int cols) {
-        List<List<String>> data = td.data;
-        int rows = data.size();
+    private static final List<String> CELL_PROPERTIES = List.of(
+            NTxPropName.ROWSPAN, NTxPropName.ROW_SPAN, NTxPropName.COLSPAN, NTxPropName.COL_SPAN,
+            NTxPropName.PADDING, NTxPropName.ALIGN, NTxPropName.ROW_WEIGHT, NTxPropName.COL_WEIGHT, "column-weight",
+            NTxPropName.ROWWEIGHT, NTxPropName.COLWEIGHT);
+
+    private TableMeasure measure(NTxRendererContext ctx) {
+        List<NTxNode> rowNodes = ctx.node().children();
+        int rows = rowNodes.size();
         if (rows == 0) {
             return null;
         }
@@ -355,79 +346,56 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         // nodes, so each text gets its own cascaded font (table-cell /
         // table-header / table-column rules, px or %P), and with ${...}
         // interpolated, since a template is usually far longer than its value.
-        List<NTxNode> rowNodes = materializeTable(ctx, node, data, td.sections, cols);
+        int cols = NTxValue.ofProp(ctx.node(), NTxPropName.COLUMNS).asInt().get();
         NTxBounds2D probe = NTxBounds2D.ofWidth(0, 0, 1, 1);
         ctx.applyFont();
         FontMetrics fmBase = ctx.graphics().getFontMetrics();
         double baseLineH = Math.max(fmBase.getAscent() + fmBase.getDescent(), 1);
         double[] colWidths = new double[cols];
         double[] rowHeights = new double[rows];
-        for (int r = 0; r < rows; r++) {
-            double lineH = 0;
-            NTxNode rowNode = r < rowNodes.size() ? rowNodes.get(r) : null;
-            if (rowNode != null) {
-                NTxRendererContext rowCtx = ctx.resolveNode(rowNode, probe);
-                for (NTxNode cellNode : rowNode.children()) {
-                    int c = NTxValue.ofProp(cellNode, NTxPropName.COL_INDEX).asInt().orElse(1) - 1;
-                    if (c < 0 || c >= cols) {
+        Arrays.fill(colWidths, horizontalPadding);
+        Arrays.fill(rowHeights, verticalPadding);
+        // Size ordinary cells first. Merged cells need only the additional
+        // space beyond what the individual rows and columns already provide.
+        for (boolean merged : new boolean[]{false, true}) {
+            if (merged) {
+                for (int r = 0; r < rows; r++) {
+                    if (rowHeights[r] == verticalPadding) {
+                        rowHeights[r] += baseLineH;
+                    }
+                }
+            }
+            for (int r = 0; r < rows; r++) {
+                NTxRendererContext rowCtx = ctx.resolveNode(rowNodes.get(r), probe);
+                for (NTxNode cell : rowNodes.get(r).children()) {
+                    int c = column(cell);
+                    int w = colSpan(cell);
+                    int h = rowSpan(cell);
+                    if (merged != (w > 1 || h > 1)) {
                         continue;
                     }
-                    NTxRendererContext cellCtx = rowCtx.resolveNode(cellNode, probe);
-                    // The content is a text node, so a slide-level `text`
-                    // font rule would match it directly and beat the size it
-                    // inherits from table-cell / table-header / table-column.
-                    // Pin the cell's own resolved size (px or %P of the page).
-                    double cellFont = cellCtx.getFontSize();
-                    for (NTxNode content : cellNode.children()) {
-                        if (cellFont > 0) {
-                            content.setProperty(NTxProp.ofObject(NTxPropName.FONT_SIZE, NElement.ofDouble(cellFont, "px")));
+                    NTxRendererContext cellCtx = rowCtx.resolveNode(cell, probe);
+                    double width = 0;
+                    double height = 0;
+                    for (NTxNode content : cell.children()) {
+                        if (cell.getProperty(NTxPropName.VALUE).isPresent() && cellCtx.getFontSize() > 0) {
+                            content.setProperty(NTxPropName.FONT_SIZE, NElement.ofDouble(cellCtx.getFontSize(), "px"));
                         }
-                        NTxBounds2D size = contentSize(cellCtx, content);
-                        // +1px: the text renderer wraps a line measured to the exact pixel
-                        colWidths[c] = Math.max(colWidths[c], Math.ceil(size.widthX()) + 1);
-                        lineH = Math.max(lineH, size.widthY());
+                        NTxBounds2D size = contentSize(cellCtx, content, ctx.parentBounds2D(), cols, rows);
+                        width = Math.max(width, Math.ceil(size.widthX()) + 1);
+                        height = Math.max(height, size.widthY());
                     }
+                    width += horizontalPadding;
+                    height += verticalPadding;
+                    NTxBounds2D bounds = NTxBounds2D.ofWidth(0, 0, width, Math.max(height, baseLineH));
+                    NTxMargin inset = NTxValueByName.getPadding(rowCtx.resolveNode(cell, bounds));
+                    grow(colWidths, c, w, width + inset.getLeft() + inset.getRight());
+                    grow(rowHeights, r, h, height + inset.getTop() + inset.getBottom());
                 }
             }
-            rowHeights[r] = (lineH > 0 ? lineH : baseLineH) + verticalPadding;
         }
-        for (int c = 0; c < cols; c++) {
-            colWidths[c] += horizontalPadding;
-        }
-
-        // Resolve percentage cell padding against finite preliminary cell bounds.
-        double[] colInsets = new double[cols];
-        double[] rowInsets = new double[rows];
-        for (int r = 0; r < rows; r++) {
-            NTxNode rowNode = r < rowNodes.size() ? rowNodes.get(r) : null;
-            if (rowNode == null) {
-                continue;
-            }
-            NTxRendererContext rowCtx = ctx.resolveNode(rowNode, probe);
-            for (NTxNode cellNode : rowNode.children()) {
-                int c = NTxValue.ofProp(cellNode, NTxPropName.COL_INDEX).asInt().orElse(1) - 1;
-                if (c < 0 || c >= cols) {
-                    continue;
-                }
-                NTxBounds2D cellProbe = NTxBounds2D.ofWidth(0, 0, colWidths[c], rowHeights[r]);
-                NTxMargin cellPadding = NTxValueByName.getPadding(
-                        rowCtx.resolveNode(cellNode, cellProbe));
-                colInsets[c] = Math.max(colInsets[c],
-                        cellPadding.getLeft() + cellPadding.getRight());
-                rowInsets[r] = Math.max(rowInsets[r],
-                        cellPadding.getTop() + cellPadding.getBottom());
-            }
-        }
-        double tableWidth = 0;
-        for (int c = 0; c < cols; c++) {
-            colWidths[c] += colInsets[c];
-            tableWidth += colWidths[c];
-        }
-        double tableHeight = 0;
-        for (int r = 0; r < rows; r++) {
-            rowHeights[r] += rowInsets[r];
-            tableHeight += rowHeights[r];
-        }
+        double tableWidth = Arrays.stream(colWidths).sum();
+        double tableHeight = Arrays.stream(rowHeights).sum();
         TableMeasure m = new TableMeasure();
         m.colWidths = colWidths;
         m.rowHeights = rowHeights;
@@ -435,6 +403,26 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         m.tableWidth = tableWidth;
         m.tableHeight = tableHeight;
         return m;
+    }
+
+    private static double[] boundaries(double start, double[] sizes) {
+        double[] edges = new double[sizes.length + 1];
+        edges[0] = start;
+        for (int i = 0; i < sizes.length; i++) {
+            edges[i + 1] = edges[i] + sizes[i];
+        }
+        return edges;
+    }
+
+    private static void grow(double[] sizes, int start, int count, double required) {
+        for (int i = start; i < start + count; i++) {
+            required -= sizes[i];
+        }
+        if (required > 0) {
+            for (int i = start; i < start + count; i++) {
+                sizes[i] += required / count;
+            }
+        }
     }
 
     private static final NTxBounds2D UNBOUNDED = NTxBounds2D.ofWidth(0, 0, 1e6, 1e6);
@@ -446,50 +434,99 @@ public class NTxTableBuilder implements NTxNodeBuilder {
      * (applyFont) is a different, smaller font, so measuring with it wraps
      * the wider cells. Laid out unbounded, so it is the unwrapped size.
      */
-    private static NTxBounds2D contentSize(NTxRendererContext cellCtx, NTxNode content) {
-        return cellCtx.resolveNode(content, UNBOUNDED).selfBounds2D();
+    private static NTxBounds2D contentSize(NTxRendererContext cellCtx, NTxNode content,
+                                            NTxBounds2D parent, int cols, int rows) {
+        // A shape without an intrinsic size fills its parent. Give it a finite
+        // share of the available area, while keeping text unwrapped.
+        NTxBounds2D bounds = NTxNodeType.TEXT.equals(content.type()) ? UNBOUNDED
+                : NTxBounds2D.ofWidth(0, 0, parent.widthX() / cols, parent.widthY() / rows);
+        return cellCtx.resolveNode(content, bounds).selfBounds2D();
     }
 
-    /**
-     * Renders one cell content node through the generic pipeline, laid out in
-     * a box centered inside the cell. The text keeps its cascaded font (px or
-     * %P): measure() sized the rows and columns with the same contentSize, so
-     * it fits without clamping.
-     */
     private void renderContentChild(NTxRendererContext cellCtx, NTxNode contentChild, NTxBounds2D innerRect) {
-        NTxBounds2D size = contentSize(cellCtx, contentChild);
+        var align = NTxValueByType.getNNumberElement2Or1OrHAlign(cellCtx, NTxPropName.ALIGN);
+        boolean text = NTxNodeType.TEXT.equals(contentChild.type());
+        if (!text && !align.isPresent()) {
+            cellCtx.resolveNode(contentChild, innerRect).render();
+            return;
+        }
+        NTxBounds2D size = cellCtx.resolveNode(contentChild, text ? UNBOUNDED : innerRect).selfBounds2D();
+        double ax = align.map(a -> a.getX().asDoubleValue().get() / 100.0).orElse(0.5);
+        double ay = align.map(a -> a.getY().asDoubleValue().get() / 100.0).orElse(0.5);
         double tw = size.widthX();
         double th = size.widthY();
         double bw = Math.min(tw, innerRect.widthX());
         double bh = Math.min(th, innerRect.widthY());
-        double bx = innerRect.minX() + Math.max(0, (innerRect.widthX() - tw) / 2.0);
-        double by = innerRect.minY() + Math.max(0, (innerRect.widthY() - th) / 2.0);
-        NTxBounds2D contentBox = NTxBounds2D.ofWidth(bx, by, Math.max(1, bw), Math.max(1, bh));
+        double bx = innerRect.minX() + Math.max(0, (innerRect.widthX() - tw) * ax);
+        double by = innerRect.minY() + Math.max(0, (innerRect.widthY() - th) * ay);
+        NTxBounds2D contentBox = text
+                ? NTxBounds2D.ofWidth(bx, by, Math.max(1, bw), Math.max(1, bh))
+                : NTxBounds2D.ofWidth(bx - (size.minX() - innerRect.minX()),
+                        by - (size.minY() - innerRect.minY()), innerRect.widthX(), innerRect.widthY());
         cellCtx.resolveNode(contentChild, contentBox).render();
     }
 
-    private double cellColWidth(NTxNode cellNode, double[] colWidths) {
-        int col = NTxValue.ofProp(cellNode, NTxPropName.COL_INDEX).asInt().orElse(1);
-        return colWidths[Math.min(Math.max(col - 1, 0), colWidths.length - 1)];
+    private static int nextColumn(List<BitSet> occupied, int row, int start, int width) {
+        if (row >= occupied.size()) {
+            return start;
+        }
+        BitSet slots = occupied.get(row);
+        int column = slots.nextClearBit(start);
+        int next = slots.nextSetBit(column);
+        while (next >= 0 && next - column < width) {
+            column = slots.nextClearBit(next);
+            next = slots.nextSetBit(column);
+        }
+        return column;
     }
 
-    private List<NTxNode> materializeTable(NTxRendererContext rendererContext, NTxNode table,
-                                           List<List<String>> data, List<String> sections, int cols) {
-        if (data.isEmpty()) {
-            return Collections.emptyList();
+    // Each cell occurs only at its top-left corner. Covered slots have no
+    // renderer or background of their own.
+    private void materializeTable(NTxResolutionContext context, NTxNode table, List<Row> data, int cols) {
+        NTxEngine engine = context.engine();
+        List<BitSet> occupied = new ArrayList<>();
+        List<Row> placed = new ArrayList<>();
+        for (Row input : data) {
+            int r = placed.size();
+            int c = 0;
+            List<NTxNode> anchors = new ArrayList<>();
+            placed.add(new Row(input.section, anchors, false));
+            for (NTxNode cell : input.cells) {
+                int width = colSpan(cell);
+                if (input.flow && width > cols) {
+                    width = cols;
+                    cell.setProperty(NTxProp.ofInt(NTxPropName.COLSPAN, width));
+                }
+                c = nextColumn(occupied, r, c, width);
+                while (input.flow && c + width > cols) {
+                    anchors = new ArrayList<>();
+                    placed.add(new Row(input.section, anchors, false));
+                    r++;
+                    c = nextColumn(occupied, r, 0, width);
+                }
+                cell.setProperty(NTxProp.ofInt(NTxPropName.COL_INDEX, c + 1));
+                anchors.add(cell);
+                int end = r + rowSpan(cell);
+                while (occupied.size() < end) {
+                    occupied.add(new BitSet());
+                }
+                for (int y = r; y < end; y++) {
+                    occupied.get(y).set(c, c + width);
+                }
+                c += width;
+                cols = Math.max(cols, c);
+            }
         }
-        List<NTxNode> existing = table.children();
-        if (!existing.isEmpty() && NTxNodeType.TABLE_ROW.equals(existing.get(0).type())) {
-            return existing;
+        while (placed.size() < occupied.size()) {
+            placed.add(new Row(placed.get(placed.size() - 1).section, List.of(), false));
         }
-        NTxEngine engine = rendererContext.engine();
-        List<NTxNode> out = new ArrayList<>();
+        table.setProperty(NTxProp.ofInt(NTxPropName.COLUMNS, cols));
         int headerCounter = 0;
         int bodyCounter = 0;
         int footerCounter = 0;
-        for (int r = 0; r < data.size(); r++) {
-            String section = sections.get(Math.min(r, sections.size() - 1));
-            List<String> rowData = data.get(r);
+        for (int r = 0; r < placed.size(); r++) {
+            String section = placed.get(r).section;
+            List<NTxNode> rowData = placed.get(r).cells;
             NTxNode row = engine.newDefaultNode(NTxNodeType.TABLE_ROW);
             row.setSource(table.source());
             row.setProperty(NTxProp.ofString(NTxPropName.SECTION, section));
@@ -506,9 +543,16 @@ public class NTxTableBuilder implements NTxNodeBuilder {
             if ("body".equals(section)) {
                 row.setProperty(NTxProp.ofInt(NTxPropName.BODY_ROW, bodyCounter));
             }
+            int index = 0;
             for (int c = 0; c < cols; c++) {
-                String text = c < rowData.size() ? rowData.get(c) : "";
-                NTxNode cell = engine.newDefaultNode(NTxNodeType.TABLE_CELL);
+                NTxNode cell;
+                if (index < rowData.size() && column(rowData.get(index)) == c) {
+                    cell = rowData.get(index++);
+                } else if (r < occupied.size() && occupied.get(r).get(c)) {
+                    continue;
+                } else {
+                    cell = engine.newDefaultNode(NTxNodeType.TABLE_CELL);
+                }
                 cell.setSource(table.source());
                 cell.setProperty(NTxProp.ofString(NTxPropName.SECTION, section));
                 cell.setProperty(NTxProp.ofInt(NTxPropName.SECTION_ROW, sectionRow));
@@ -517,24 +561,35 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 }
                 cell.setProperty(NTxProp.ofInt(NTxPropName.ROW_INDEX, r + 1));
                 cell.setProperty(NTxProp.ofInt(NTxPropName.COL_INDEX, c + 1));
-                cell.setProperty(NTxProp.ofString(NTxPropName.VALUE, text));
-                if (!text.isEmpty()) {
-                    // Real child node: cell content renders through the generic
-                    // pipeline and inherits the cell/row structural styles via
-                    // the enclosing table-row / table-cell context.
-                    NTxNode content = engine.newDefaultNode(NTxNodeType.TEXT);
-                    content.setSource(table.source());
-                    content.setProperty(NTxProp.ofString(NTxPropName.VALUE, text));
-                    content.setProperty(NTxProp.ofObject(NTxPropName.BACKGROUND_COLOR, NO_BACKGROUND));
-                    content.setProperty(NTxProp.ofObject(NTxPropName.PADDING, NO_PADDING));
-                    cell.append(content);
-                }
                 row.append(cell);
             }
             table.append(row);
-            out.add(row);
         }
-        return out;
+    }
+
+    private void populateCell(NTxResolutionContext context, NTxNode row, NTxNode cell, NElement value) {
+        NTxEngine engine = context.engine();
+        if (value.isNamedTuple() || (value.isListContainer() && value.isNamed())) {
+            context.doWithChild(row, rc -> rc.doWithChild(cell, cc -> {
+                engine.parseNode(value, cc, item -> {
+                    if (item.orNull() instanceof NTxNode component) {
+                        cell.append(component);
+                    }
+                });
+                engine.defaultCompileNodeChildren(cell, cc);
+            }));
+            return;
+        }
+        String text = asStr(value);
+        cell.setProperty(NTxProp.ofString(NTxPropName.VALUE, text));
+        if (!text.isEmpty()) {
+            NTxNode content = engine.newDefaultNode(NTxNodeType.TEXT);
+            content.setSource(cell.source());
+            content.setProperty(NTxProp.ofString(NTxPropName.VALUE, text));
+            content.setProperty(NTxProp.ofObject(NTxPropName.BACKGROUND_COLOR, NO_BACKGROUND));
+            content.setProperty(NTxProp.ofObject(NTxPropName.PADDING, NO_PADDING));
+            cell.append(content);
+        }
     }
 
     /**
@@ -574,12 +629,12 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 w.haveRowWeights = true;
                 w.rowWeights[r] = Math.max(w.rowWeights[r], rowNodeWeight);
             }
-            int c = 0;
             for (NTxNode cell : rowNode.children()) {
+                int c = column(cell);
                 if (c >= cols) {
                     break;
                 }
-                NTxRendererContext cellCtx = rendererContext.resolveNode(cell, NTxBounds2D.ofWidth(0, 0, 1, 1));
+                NTxRendererContext cellCtx = rowCtx.resolveNode(cell, NTxBounds2D.ofWidth(0, 0, 1, 1));
                 double rw = NTxValueByName.getRowWeight(cellCtx);
                 double cw = NTxValueByName.getColWeight(cellCtx);
                 if (rw > 0) {
@@ -590,7 +645,6 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                     w.haveColWeights = true;
                     w.colWeights[c] = Math.max(w.colWeights[c], cw);
                 }
-                c++;
             }
         }
         // Global weight lists on the table node win when present (grid convention)
@@ -621,12 +675,6 @@ public class NTxTableBuilder implements NTxNodeBuilder {
             }
         }
         return w;
-    }
-
-    /** Rows of a table plus the section label ("header"/"body"/"footer") of each row. */
-    private static class TableData {
-        List<List<String>> data;
-        List<String> sections;
     }
 
     /** Per-cell-derived row/column weights of a table. */

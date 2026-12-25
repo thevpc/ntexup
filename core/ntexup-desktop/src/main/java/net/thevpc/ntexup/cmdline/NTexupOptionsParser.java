@@ -31,7 +31,7 @@ import java.util.*;
 public class NTexupOptionsParser {
     private static final String DOCUMENTATION_URL = "https://github.com/thevpc/ntexup-doc-slides.git";
     private static final List<String> RENDER_COMMANDS = Arrays.asList(
-            "show", "open", "html", "pdf", "image", "html-folder", "html-standalone", "ntxp", "check", "dump");
+            "show", "open", "play", "html", "pdf", "image", "html-folder", "html-standalone", "ntxp", "check", "dump");
     private static final List<String> OTHER_COMMANDS = Arrays.asList(
             "documentation", "documentation-pdf", "reopen", "build-repo", "list-templates", "normalize", "vendor",
             "portable", "check-portable", "new", "install-editor-syntax");
@@ -144,7 +144,7 @@ public class NTexupOptionsParser {
         Chain c = new Chain(options);
         while (!cmdLine.isEmpty()) {
             NCmdLineMatcher m = cmdLine.matcher()
-                    .when("show", "open").asArg(a -> {
+                    .when("show", "open", "play").asArg(a -> {
                         c.startShow();
                         if (a.getStringValue().isPresent()) {
                             options.setSource(NPath.of(a.stringValue()));
@@ -267,6 +267,10 @@ public class NTexupOptionsParser {
                         options.get(NewActionOptions.class).addPath(NPath.of(a.image()));
                     })
                     .whenArg(u -> !u.isOption() && u.isNonOption() && looksLikePath(u.image())).asArg(a -> {
+                        if (options.contains(Action.SHOW_DOCUMENT) && a.image().toLowerCase(Locale.ROOT).endsWith(".ntxp")) {
+                            options.setSource(NPath.of(a.image()));
+                            return;
+                        }
                         options.parseWarnings.add(NMsg.ofC("a positional source ('%s') is deprecated, use -i %s", a.image(), a.image()).asWarning());
                         options.setSource(NPath.of(a.image()));
                     })
@@ -556,6 +560,14 @@ public class NTexupOptionsParser {
                 })
                 .when("--dump-image").asFlag(a -> {
                     s.dumpWithImage = a.booleanValue();
+                    c.dumpTouched = true;
+                })
+                .when("--check-layout").asFlag(a -> {
+                    s.checkLayout = a.booleanValue();
+                    c.formatOption("--check-layout", OutputFormat.CHECK);
+                })
+                .when("--dump-styles").asFlag(a -> {
+                    s.dumpStyles = a.booleanValue();
                     c.dumpTouched = true;
                 })
                 .when("--dump-no-infos").asFlag(a -> {

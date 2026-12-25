@@ -14,6 +14,16 @@ import java.util.Map;
 import java.util.Objects;
 
 public class NTxGeometryIndexImpl implements net.thevpc.ntexup.api.renderer.NTxGeometryIndex {
+    private final boolean includeUnnamed;
+
+    public NTxGeometryIndexImpl() {
+        this(false);
+    }
+
+    public NTxGeometryIndexImpl(boolean includeUnnamed) {
+        this.includeUnnamed = includeUnnamed;
+    }
+
     private static class Frame {
         final NTxNode node;
         final AffineTransform transform;
@@ -60,7 +70,7 @@ public class NTxGeometryIndexImpl implements net.thevpc.ntexup.api.renderer.NTxG
         Frame f = new Frame(node, m, nameOrNull);
         stack.add(f);
 
-        if (nameOrNull != null) {
+        if (includeUnnamed || nameOrNull != null) {
             NTxPlaced existing = byNode.get(node);
             if (existing == null || !samePlacement(existing, selfBounds, m)) {
                 boolean container = isContainer(node);

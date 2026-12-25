@@ -131,6 +131,8 @@ nuts ntexup pdf   . -o my-deck.pdf      # vector PDF
 nuts ntexup image . -o target/img       # one PNG per page
 nuts ntexup html  .                     # browser-ready HTML
 nuts ntexup check .                     # validate every page, write nothing
+nuts ntexup ntxp -o target/deck.ntxp    # export a playback archive
+nuts ntexup play target/deck.ntxp       # play the archive in the desktop viewer
 ```
 
 PDF and image rendering work headless. The interactive viewer needs a display.

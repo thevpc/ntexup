@@ -74,6 +74,7 @@ public class PaintStreamContainer implements AutoCloseable {
     private final long periodMillis;
     private final boolean animated;
     private final List<Page> pages = new ArrayList<>();
+    private final List<List<Integer>> stepStarts = new ArrayList<>();
     private final Set<String> declaredAssets = new LinkedHashSet<>();
     private final Map<String, BufferedImage> imageCache = new LinkedHashMap<>();
     private final LinkedHashMap<Integer, List<List<NElement>>> frameCache =
@@ -103,44 +104,62 @@ public class PaintStreamContainer implements AutoCloseable {
 
     private PaintStreamContainer(File file) throws IOException {
         this.zip = new ZipFile(file);
-        NElement descriptor = json(DESCRIPTOR);
-        int format = (int) longOf(descriptor, "format");
-        if (format != SUPPORTED_FORMAT) {
-            throw new IllegalStateException(NMsg.ofC("ntxp: container format %s, this player reads %s",
-                    format, SUPPORTED_FORMAT).toString());
-        }
-        if (!"playback".equals(stringOf(descriptor, "kind"))) {
-            throw new IllegalStateException(NMsg.ofC("ntxp: %s is not a playback container", file).toString());
-        }
-        int paintStreamFormat = (int) longOf(descriptor, "paintStreamFormat");
-        if (paintStreamFormat > PaintStreamCodec.FORMAT_VERSION) {
-            throw new IllegalStateException(NMsg.ofC("ntxp: paint stream format %s, this player reads %s",
-                    paintStreamFormat, PaintStreamCodec.FORMAT_VERSION).toString());
-        }
-        NElement manifest = json(stringOf(descriptor, "manifest"));
-        this.width = (int) longOf(manifest, "width");
-        this.height = (int) longOf(manifest, "height");
-        this.periodMillis = Math.max(1, longOf(manifest, "periodMs"));
-        this.animated = booleanOf(manifest, "animated");
-        this.title = stringOf(of(descriptor, "document"), "title");
-        NElement entries = of(manifest, "pages");
-        if (entries != null) {
-            int i = 0;
-            for (NElement page : entries.asArray().get()) {
-                pages.add(new Page(i + 1, stringOf(page, "file"), (int) longOf(page, "frames"),
-                        longOf(page, "durationMs"), longOf(page, "loopStartMs"),
-                        longOf(page, "loopEndMs"), booleanOf(page, "animated")));
-                i++;
+        try {
+            NElement descriptor = json(DESCRIPTOR);
+            int format = (int) longOf(descriptor, "format");
+            if (format != SUPPORTED_FORMAT) {
+                throw new IllegalStateException(NMsg.ofC("ntxp: container format %s, this player reads %s",
+                        format, SUPPORTED_FORMAT).toString());
             }
-        }
-        if (pages.isEmpty()) {
-            throw new IllegalStateException(NMsg.ofC("ntxp: %s carries no page", file).toString());
-        }
-        NElement assets = of(manifest, "imageAssets");
-        if (assets != null) {
-            for (NElement sha : assets.asArray().get()) {
-                declaredAssets.add(sha.asStringValue().orElse(""));
+            if (!"playback".equals(stringOf(descriptor, "kind"))) {
+                throw new IllegalStateException(NMsg.ofC("ntxp: %s is not a playback container", file).toString());
             }
+            int paintStreamFormat = (int) longOf(descriptor, "paintStreamFormat");
+            if (paintStreamFormat > PaintStreamCodec.FORMAT_VERSION) {
+                throw new IllegalStateException(NMsg.ofC("ntxp: paint stream format %s, this player reads %s",
+                        paintStreamFormat, PaintStreamCodec.FORMAT_VERSION).toString());
+            }
+            NElement manifest = json(stringOf(descriptor, "manifest"));
+            this.width = (int) longOf(manifest, "width");
+            this.height = (int) longOf(manifest, "height");
+            this.periodMillis = Math.max(1, longOf(manifest, "periodMs"));
+            this.animated = booleanOf(manifest, "animated");
+            this.title = stringOf(of(descriptor, "document"), "title");
+            NElement entries = of(manifest, "pages");
+            if (entries != null) {
+                int i = 0;
+                for (NElement page : entries.asArray().get()) {
+                    pages.add(new Page(i + 1, stringOf(page, "file"), (int) longOf(page, "frames"),
+                            longOf(page, "durationMs"), longOf(page, "loopStartMs"),
+                            longOf(page, "loopEndMs"), booleanOf(page, "animated")));
+                    List<Integer> starts = new ArrayList<>();
+                    starts.add(0);
+                    NElement offsets = of(page, "stepStarts");
+                    if (offsets != null) {
+                        for (NElement value : offsets.asArray().get()) {
+                            int start = value.asIntValue().get();
+                            if (start <= starts.get(starts.size() - 1) || start >= pages.get(i).frames()) {
+                                throw new IllegalArgumentException("Invalid reveal offset for page " + (i + 1));
+                            }
+                            starts.add(start);
+                        }
+                    }
+                    stepStarts.add(List.copyOf(starts));
+                    i++;
+                }
+            }
+            if (pages.isEmpty()) {
+                throw new IllegalStateException(NMsg.ofC("ntxp: %s carries no page", file).toString());
+            }
+            NElement assets = of(manifest, "imageAssets");
+            if (assets != null) {
+                for (NElement sha : assets.asArray().get()) {
+                    declaredAssets.add(sha.asStringValue().orElse(""));
+                }
+            }
+        } catch (RuntimeException | Error ex) {
+            close();
+            throw ex;
         }
     }
 
@@ -224,6 +243,20 @@ public class PaintStreamContainer implements AutoCloseable {
      * schedule.
      */
     public int frameIndex(int index, int sample) {
+        return frameIndex(index, stepStarts(index).size() - 1, sample);
+    }
+
+    /** Sample offsets for the initial page and its successive click groups. */
+    public List<Integer> stepStarts(int index) {
+        return stepStarts.get(index);
+    }
+
+    public int frameIndex(int index, int step, int sample) {
+        List<Integer> starts = stepStarts.get(index);
+        sample = Math.max(starts.get(step), sample);
+        if (step + 1 < starts.size()) {
+            return Math.min(sample, starts.get(step + 1) - 1);
+        }
         Page page = page(index);
         int last = Math.max(0, page.frames() - 1);
         if (last == 0) {

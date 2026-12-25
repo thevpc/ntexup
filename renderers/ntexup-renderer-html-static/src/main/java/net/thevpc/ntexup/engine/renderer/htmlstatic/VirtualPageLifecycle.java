@@ -2,6 +2,7 @@ package net.thevpc.ntexup.engine.renderer.htmlstatic;
 
 import net.thevpc.ntexup.api.renderer.NtxAnimationTimer;
 import net.thevpc.ntexup.api.renderer.NtxPageLifecycle;
+import net.thevpc.ntexup.api.renderer.NtxRevealSteps;
 
 /**
  * Virtual clock offered to node renderers through the page-lifecycle
@@ -16,8 +17,16 @@ import net.thevpc.ntexup.api.renderer.NtxPageLifecycle;
 class VirtualPageLifecycle implements NtxPageLifecycle {
 
     private final int pageIndex;
+    private final NtxRevealSteps steps = new NtxRevealSteps();
+
+    @Override
+    public NtxRevealSteps revealSteps() {
+        return steps;
+    }
+
     private long elapsedMillis;
     private boolean frameRequested;
+    private boolean transientFrame;
 
     VirtualPageLifecycle(int pageIndex) {
         this.pageIndex = pageIndex;
@@ -26,10 +35,21 @@ class VirtualPageLifecycle implements NtxPageLifecycle {
     void setElapsedMillis(long elapsedMillis) {
         this.elapsedMillis = elapsedMillis;
         this.frameRequested = false;
+        this.transientFrame = false;
     }
 
     boolean isFrameRequested() {
         return frameRequested;
+    }
+
+    @Override
+    public void requestTransientFrame() {
+        transientFrame = true;
+        requestFrame();
+    }
+
+    boolean isTransientFrame() {
+        return transientFrame;
     }
 
     @Override

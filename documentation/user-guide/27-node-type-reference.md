@@ -18,12 +18,76 @@ Complete catalog of element (node) types recognized by ntexup, organized by cate
 | `block` | scoped container; dissolves |
 | `flow` | inline flow layout |
 | `grid` | table grid |
+| `table` | cells from data rows or child components (table extension) |
 | `row` | horizontal stack |
 | `col` / `column` | vertical stack |
 | `hcenter` | horizontal centering |
 | `vcenter` | vertical centering |
 | `filler` | expands to fill remaining space |
 | `void` | invisible spacer |
+
+### Tables
+
+After `import("table")`, a flat `header-data` array makes one header row.
+A flat `data` array fills cells from left to right, wrapping at the header
+width. The last row gets empty cells when needed.
+
+```ntx
+table(draw-grid, header-data: ["Item", "Status"],
+    data: ["Build", text("Passed", color: green),
+           "Tests", text("Pending", font-italic)])
+```
+
+For multiple header rows or explicit body rows, use nested arrays. You can
+mix a flat header with nested data or a multi-row header with flat data.
+The widest header row counts spanned columns. A larger explicit `columns`
+value widens the table. With no header, flat data uses `columns` when given
+and otherwise forms one row. You can set `columns` in a style class or inline.
+Use nested rows for `footer-data`.
+
+```ntx
+table(header-data: [[text("Pipeline", colspan: 2)], ["Item", "Status"]],
+      data: [["Build", "Passed"], ["Tests", "Pending"]])
+```
+
+Each cell can contain a scalar or a component. Import any extensions its
+components require.
+
+Alternatively, each direct child fills one cell, left to right. A container
+with nested children occupies one cell. The last row is padded with empty cells.
+
+```ntx
+table(columns: 2, draw-grid) {
+    "Build"
+    text("Passed", color: green)
+    "Tests"
+    text("Pending", font-italic)
+}
+```
+
+When combining both forms, child rows follow the body data and precede the
+footer. The widest data row sets the minimum column count. Without `columns`
+or data rows, all children share one row. An empty table draws nothing.
+
+Set `rowspan`, `colspan`, `padding`, and `align` on the component that
+occupies a cell. The same properties work inside data rows and on direct
+children. Skip the positions covered by a span. For example, the second row
+below starts in column two because “Build” occupies the first column twice.
+
+```ntx
+table(columns: 3, draw-grid) {
+    text("Build", rowspan: 2, padding: 8px, align: center)
+    "Compile"
+    "Passed"
+    "Package"
+    "Passed"
+    text("Ready for release", colspan: 3, align: right, padding: 6px)
+}
+```
+
+Use `align: center` to center the component on both axes, or choose a position
+such as `top-left` or `right`. A text component's `background-color` fills its
+cell, including the padding. A shape keeps its own fill.
 
 ## Shapes (2D)
 

@@ -14,6 +14,9 @@ import net.thevpc.nuts.io.NPath;
 import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.util.NLiteral;
 import net.thevpc.ntexup.api.document.node.NTxNode;
+import net.thevpc.ntexup.api.document.style.NTxProp;
+import net.thevpc.ntexup.api.document.style.NTxStyleRule;
+import net.thevpc.ntexup.api.source.NTxSource;
 import net.thevpc.ntexup.api.engine.NTxCompiledDocument;
 import net.thevpc.ntexup.api.engine.NTxCompiledPage;
 import net.thevpc.ntexup.api.engine.NTxEngine;
@@ -42,6 +45,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 
@@ -76,6 +80,7 @@ public class DumpDocumentRenderer extends NTxDocumentStreamRendererBase implemen
      * payloads (model data, etc.). Enabled by default.
      */
     public static final String PROP_INFOS = "dump.infos";
+    public static final String PROP_STYLES = "dump.styles";
 
     public static final String LEVEL_NTXGRAPHICS = "ntxgraphics";
     public static final String LEVEL_GRAPHICS2D = "graphics2d";
@@ -131,6 +136,9 @@ public class DumpDocumentRenderer extends NTxDocumentStreamRendererBase implemen
             renderConfig.setCapability(NTxRenderDump.CAPABILITY, sink);
             //and let it observe the final per-page geometry registry
             renderConfig.setCapability(NTxRenderSessionListener.CAPABILITY, sink);
+            if (Boolean.TRUE.equals(getProperty(PROP_STYLES, Boolean.class).orNull())) {
+                renderConfig.setCapability(NTxRenderSessionListener.INCLUDE_UNNAMED, true);
+            }
         }
         Set<Integer> wanted = new HashSet<>();
         int maxIndex = 0;
@@ -209,6 +217,7 @@ public class DumpDocumentRenderer extends NTxDocumentStreamRendererBase implemen
      * was placed, with its bounds in the page frame and its anchor transform.
      */
     private NElement layoutElement(NTxRenderSession session) {
+        boolean styles = Boolean.TRUE.equals(getProperty(PROP_STYLES, Boolean.class).orNull());
         NArrayElementBuilder nodes = NElement.ofArrayBuilder();
         for (NTxPlaced placed : session.geometry().placed()) {
             NObjectElementBuilder ob = PaintStreamFormat.op("placed");
@@ -231,9 +240,32 @@ public class DumpDocumentRenderer extends NTxDocumentStreamRendererBase implemen
             if (placed.obstacle) {
                 ob.add("obstacle", NElement.of(true));
             }
+            if (styles) {
+                ob.add("styles", styleElement(placed.node));
+            }
             nodes.add(ob.build());
         }
         return nodes.build();
+    }
+
+    private NElement styleElement(NTxNode node) {
+        Map<String, NTxStyleRule> origins = engine.computeStyleOrigins(node);
+        NArrayElementBuilder styles = NElement.ofArrayBuilder();
+        for (NTxProp property : engine.computeProperties(node)) {
+            NObjectElementBuilder entry = PaintStreamFormat.op("property");
+            entry.add("name", NElement.of(property.getName()));
+            entry.add("value", property.getValue());
+            NTxStyleRule rule = origins.get(property.getName());
+            String origin = rule != null ? rule.selector().toString()
+                    : node.getProperty(property.getName()).isPresent() ? "inline" : "computed";
+            entry.add("origin", NElement.of(origin));
+            NTxSource source = rule == null ? node.source() : rule.source();
+            if (source != null && source.shortName() != null) {
+                entry.add("source", NElement.of(source.shortName()));
+            }
+            styles.add(entry.build());
+        }
+        return styles.build();
     }
 
     private void paintOnce(NTxCompiledPage page, NTxNodeRendererConfig renderConfig, Graphics2D base,

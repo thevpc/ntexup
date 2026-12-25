@@ -275,10 +275,10 @@ public class NTxPropCalculator {
     private NTxStyleMagnitude ruleMagnitude(NTxNode node, int distance, int index, NTxStyleRule rule) {
         NTxStyleRuleSelector selector = rule.selector();
         if (selector instanceof DefaultNTxNodeSelector) {
-            NTxStyleRuleSelectorItem.TableClassItem tableClass =
-                    ((DefaultNTxNodeSelector) selector).getTableClassItem();
-            if (tableClass != null) {
-                int[] precedence = tableClass.precedence(node);
+            NTxStyleRuleSelectorItem.ContainerClassItem scope =
+                    ((DefaultNTxNodeSelector) selector).getContainerClassItem();
+            if (scope != null) {
+                int[] precedence = scope.precedence(node);
                 if (precedence != null) {
                     return new NTxStyleMagnitude(distance, index, selector,
                             precedence[0], precedence[1]);
@@ -288,7 +288,8 @@ public class NTxPropCalculator {
         return new NTxStyleMagnitude(distance, index, selector);
     }
 
-    private NTxProperties flattenClassDef(NTxStyleRule def, NTxNode container, Set<NTxStyleRule> visiting) {
+    private NTxProperties flattenClassDef(NTxStyleRule def, NTxNode container, Set<NTxStyleRule> visiting,
+                                          Map<String, NTxStyleRule> origins) {
         NTxProperties acc = new NTxProperties(container);
         if (visiting.contains(def)) {
             return acc;
@@ -301,18 +302,27 @@ public class NTxPropCalculator {
                 for (String base : bases) {
                     ClassDefRef bd = findClassDef(container, base);
                     if (bd != null) {
-                        acc.set(flattenClassDef(bd.rule, bd.container, visiting).values());
+                        acc.set(flattenClassDef(bd.rule, bd.container, visiting, origins).values());
                     }
                 }
             }
         }
         acc.set(def.styles().values());
+        if (origins != null) {
+            for (NTxProp declaration : def.styles().values()) {
+                origins.put(declaration.getName(), def);
+            }
+        }
         visiting.remove(def);
         return acc;
     }
 
     public ClassFoldResult computeClassFoldAll(NTxNode node) {
-        String[] cls = node.getStyleClasses();
+        return computeClassFoldAll(node, null);
+    }
+
+    private ClassFoldResult computeClassFoldAll(NTxNode node, Map<String, NTxStyleRule> origins) {
+        String[] cls = node.getEffectiveStyleClasses();
         if (cls == null || cls.length == 0) {
             return null;
         }
@@ -333,7 +343,7 @@ public class NTxPropCalculator {
                 bestIndex = idx;
                 bestDef = def;
             }
-            acc.set(flattenClassDef(def, ref.container, new HashSet<>()).values());
+            acc.set(flattenClassDef(def, ref.container, new HashSet<>(), origins).values());
         }
         if (bestDef == null) {
             return null;
@@ -595,6 +605,38 @@ public class NTxPropCalculator {
             p = NTxUtils.firstNodeUp(p.parent());
         }
         return new ArrayList<>(found.values());
+    }
+
+    /** Inspect the actual winners. Flattening classes copies their properties,
+     * so retain the declaring base class per property only for this request. */
+    public Map<String, NTxStyleRule> computeStyleOrigins(NTxNode node) {
+        Map<String, NTxStyleRule> classOrigins = new HashMap<>();
+        computeClassFoldAll(node, classOrigins);
+        // The parser can attach a rule to a new scope without changing
+        // the parent of its original properties. Match by declaration identity.
+        Map<NTxProp, NTxStyleRule> declarations = new IdentityHashMap<>();
+        for (NTxStyleRule rule : computeStyles(node)) {
+            for (NTxProp property : rule.styles().values()) {
+                declarations.put(property, rule);
+            }
+        }
+        for (NTxStyleRule rule : engine.getDefaultStyles()) {
+            for (NTxProp property : rule.styles().values()) {
+                declarations.put(property, rule);
+            }
+        }
+        Map<String, NTxStyleRule> result = new LinkedHashMap<>();
+        for (NTxProp winner : computeProperties(node)) {
+            String name = winner.getName();
+            NTxStyleRule rule = declarations.get(winner);
+            if (rule == null && !node.getProperty(name).isPresent()) {
+                rule = classOrigins.get(name);
+            }
+            if (rule != null) {
+                result.put(name, rule);
+            }
+        }
+        return result;
     }
 
     public List<NTxProp> computeProperties(NTxNode node) {

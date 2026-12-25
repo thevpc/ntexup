@@ -1072,6 +1072,11 @@ public class DefaultNTxEngine implements NTxEngine {
     }
 
     @Override
+    public Map<String, NTxStyleRule> computeStyleOrigins(NTxNode node) {
+        return propCalculator.computeStyleOrigins(node);
+    }
+
+    @Override
     public List<NTxProp> computeProperties(NTxNode node) {
         return propCalculator.computeProperties(node);
     }
@@ -1404,7 +1409,8 @@ public class DefaultNTxEngine implements NTxEngine {
         double sizeHeight = config.getHeight();
         Map<String, Object> capabilities = config.getCapabilities();
 
-        NTxRenderSession session = new NTxRenderSessionImpl(hg);
+        NTxRenderSession session = new NTxRenderSessionImpl(hg,
+                capabilities != null && Boolean.TRUE.equals(capabilities.get(NTxRenderSessionListener.INCLUDE_UNNAMED)));
         NTxNodeRenderer renderer = getRenderer(node.type()).get();
         NTxBounds2D bounds2D = NTxBounds2D.ofWidth(0, 0, sizeWidth, sizeHeight);
         NTxBounds3D bounds3D = NTxBounds3D.ofFull();

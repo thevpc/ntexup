@@ -3,7 +3,10 @@ package net.thevpc.ntexup.api.document.node;
 import net.thevpc.ntexup.api.document.elem2d.NTxDouble2;
 import net.thevpc.ntexup.api.document.elem2d.NTxAlign;
 import net.thevpc.ntexup.api.document.style.NTxProp;
+import net.thevpc.ntexup.api.document.style.NTxPropName;
 import net.thevpc.ntexup.api.document.style.NTxStyleRule;
+import net.thevpc.ntexup.api.eval.NTxValue;
+import net.thevpc.ntexup.api.util.NTxUtils;
 import net.thevpc.ntexup.api.source.NTxSource;
 import net.thevpc.nuts.elem.NElement;
 import net.thevpc.nuts.elem.NToElement;
@@ -23,6 +26,32 @@ public interface NTxNode extends NTxItem {
     NTxNode setRaw(NElement raw);
 
     String[] getStyleClasses();
+
+    /**
+     * A content role supplies the first class in the cascade. Keep the authored
+     * class list separate so editing or serializing a node preserves its role.
+     */
+    default String[] getEffectiveStyleClasses() {
+        String[] classes = getStyleClasses();
+        NElement role = getPropertyValue(NTxPropName.ROLE).orNull();
+        if (role == null) {
+            return classes;
+        }
+        String name = NTxValue.of(role).asStringOrName().orElse("").trim();
+        if (name.isEmpty()) {
+            return classes;
+        }
+        String key = NTxUtils.uid(name);
+        for (String c : classes) {
+            if (key.equals(c)) {
+                return classes;
+            }
+        }
+        String[] result = new String[classes.length + 1];
+        result[0] = key;
+        System.arraycopy(classes, 0, result, 1, classes.length);
+        return result;
+    }
 
     NTxItem setStyleClasses(String[] classNames);
 

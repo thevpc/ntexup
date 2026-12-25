@@ -915,6 +915,16 @@ public class TestStyleSystem {
         assertTrue("table-cell(row: 1) matches first data cell", cellR1.acceptNode(cellNode(1, 1)));
         assertTrue("table-cell(row: 1) rejects header cell", !cellR1.acceptNode(cellNode(1, 1, "header")));
 
+        var bands = NTxStyleRuleSelectorItem.of("table-cell(row: odd, col: even)", null).get();
+        assertTrue("odd body row, even column", bands.acceptNode(cellNode(3, 2)));
+        assertTrue("excludes even row", !bands.acceptNode(cellNode(2, 2)));
+        assertTrue("excludes odd column", !bands.acceptNode(cellNode(1, 1)));
+        assertTrue("excludes header", !bands.acceptNode(cellNode(1, 2, "header")));
+        assertTrue("excludes footer", !bands.acceptNode(cellNode(1, 2, "footer")));
+        assertTrue("cell selector round trip", bands.equals(NTxStyleRuleSelectorItem.of(bands.toString(), null).get()));
+        assertTrue("reject zero", !NTxStyleRuleSelectorItem.of("grid-cell(row: 0)", null).isPresent());
+        assertTrue("reject invalid parity", !NTxStyleRuleSelectorItem.of("grid-cell(col: arbitrary)", null).isPresent());
+
         // numeric table-row: nth data row
         NTxStyleRuleSelectorItem bodyRow1 = NTxStyleRuleSelectorItem.of("table-row(row: 1)", null).get();
         assertTrue("table-row(row: 1) matches first data row", bodyRow1.acceptNode(body1));

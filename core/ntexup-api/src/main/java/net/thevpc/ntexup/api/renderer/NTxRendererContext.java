@@ -304,6 +304,12 @@ public interface NTxRendererContext extends NTxResolutionContext {
 
     Object getCapability(String name);
 
+    /** Present only when a host is collecting layout diagnostics. */
+    default NTxLayoutProbe layoutProbe() {
+        return !isDry() && getCapability(NTxLayoutProbe.CAPABILITY) instanceof NTxLayoutProbe probe
+                ? probe : null;
+    }
+
     boolean hasCapability(String name);
 
     boolean isCapability(String name);

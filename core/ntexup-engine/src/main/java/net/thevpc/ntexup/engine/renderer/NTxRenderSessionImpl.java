@@ -22,8 +22,12 @@ public class NTxRenderSessionImpl implements NTxRenderSession {
     private final List<DeferredEntry> deferred = new ArrayList<>();
 
     public NTxRenderSessionImpl(NTxGraphics pageGraphics) {
+        this(pageGraphics, false);
+    }
+
+    public NTxRenderSessionImpl(NTxGraphics pageGraphics, boolean includeUnnamed) {
         this.pageGraphics = pageGraphics;
-        this.geometry = new NTxGeometryIndexImpl();
+        this.geometry = new NTxGeometryIndexImpl(includeUnnamed);
     }
 
     @Override

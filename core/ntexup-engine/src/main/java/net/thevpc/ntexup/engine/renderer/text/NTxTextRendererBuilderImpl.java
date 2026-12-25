@@ -4,8 +4,8 @@ import net.thevpc.ntexup.api.document.elem2d.*;
 import net.thevpc.ntexup.api.document.node.NTxHighlights;
 import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.node.NTxNodeHighlight;
-import net.thevpc.ntexup.api.document.style.NTxPropName;
 import net.thevpc.ntexup.api.engine.NTxEngine;
+import net.thevpc.ntexup.api.document.style.NTxPropName;
 import net.thevpc.ntexup.api.eval.NTxValue;
 import net.thevpc.ntexup.api.renderer.text.NTxTextRendererFlavor;
 import net.thevpc.ntexup.api.renderer.text.*;
@@ -16,6 +16,7 @@ import net.thevpc.ntexup.engine.util.NTx2DUtils0;
 import net.thevpc.ntexup.engine.util.NTxNodeRendererUtils;
 import net.thevpc.ntexup.api.eval.NTxValueByName;
 import net.thevpc.ntexup.api.renderer.NTxGraphics;
+import net.thevpc.ntexup.api.renderer.NTxLayoutProbe;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
 import net.thevpc.ntexup.engine.renderer.elem2d.text.util.NTxTextUtils;
 import net.thevpc.nuts.elem.NElement;
@@ -189,19 +190,10 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
         NTxMargin margin = NTxValueByName.getMargin(ctx);
         double marW = margin == null ? 0 : (margin.getLeft() + margin.getRight());
 
-        double availableWidth = -1;
-        NElement widthElem = ctx.node().getPropertyValue(NTxPropName.WIDTH).orNull();
-        NElement sizeElem = ctx.node().getPropertyValue(NTxPropName.SIZE).orNull();
-        if (widthElem != null) {
-            availableWidth = ctx.sizeRef().x(widthElem).orElse(-1.0) - padW;
-        } else if (sizeElem != null) {
-            NOptional<NTxElemNumber2> s2 = NTxValue.of(sizeElem).asNNumberElement2Or1OrHAlign();
-            if (s2.isPresent()) {
-                availableWidth = ctx.sizeRef().x(s2.get().getX()).orElse(-1.0) - padW;
-            }
-        }
+        TextDimensions dimensions = TextDimensions.resolve(ctx);
+        double availableWidth = dimensions.width().orElse(-1.0) - padW;
         NTxTextPath tp0 = parseNTxTextPath(ctx.computePropertyValue("text-path").orNull());
-        if (tp0 != null && widthElem == null && sizeElem == null && tp0.curves.length > 0) {
+        if (tp0 != null && dimensions.width().isEmpty() && tp0.curves.length > 0) {
             NTxSizeRef sr = ctx.sizeRef();
             List<Point2D> pts = Arrays.stream(tp0.curves[0].points)
                     .map(pp -> (Point2D) new Point2D.Double(sr.x(pp.x).get(), sr.y(pp.y).get()))
@@ -289,7 +281,7 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
                     maxRowWidth = rw;
                 }
             }
-            double targetW = (widthElem != null || sizeElem != null) ? availableWidth : maxRowWidth;
+            double targetW = dimensions.width().isPresent() ? availableWidth : maxRowWidth;
             for (int i = 0; i < rawRows.size(); i++) {
                 NTxRichTextRow r = new NTxRichTextRow();
                 r.tokens.addAll(rawRows.get(i).tokens);
@@ -419,6 +411,31 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
         return rows.isEmpty();
     }
 
+    private void reportTextLayout(NTxLayoutProbe probe, NTxNode node, NTxBounds2D box, NTxMargin padding) {
+        double left = padding == null ? 0 : padding.getLeft();
+        double top = padding == null ? 0 : padding.getTop();
+        double right = padding == null ? 0 : padding.getRight();
+        double bottom = padding == null ? 0 : padding.getBottom();
+        double minX = Double.POSITIVE_INFINITY;
+        double maxX = 0;
+        double height = 0;
+        for (NTxRichTextRow row : rows) {
+            for (NTxRichTextToken token : row.tokens) {
+                if (!token.isWhitespace()) {
+                    minX = Math.min(minX, token.xOffset);
+                    maxX = Math.max(maxX, token.xOffset + token.bounds.getWidth());
+                    height = Math.max(height, row.yOffset + row.textBounds.getHeight());
+                }
+            }
+        }
+        if (Double.isFinite(minX)) {
+            NTxBounds2D inner = NTxBounds2D.ofWidth(box.minX() + left, box.minY() + top,
+                    Math.max(0, box.widthX() - left - right), Math.max(0, box.widthY() - top - bottom));
+            probe.text(node, NTxBounds2D.ofWidth(inner.minX() + minX, inner.minY(),
+                    maxX - minX, height), inner);
+        }
+    }
+
     public void render(NTxNode p, NTxRendererContext rendererContext, NTxBounds2D bgBounds, NTxBounds2D selfBounds) {
         boolean debug = rendererContext.isDebug();
         double x = selfBounds.minX();
@@ -454,6 +471,10 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
         double padLeft = padding == null ? 0 : padding.getLeft();
         double padTop = padding == null ? 0 : padding.getTop();
         if (tp == null) {
+            NTxLayoutProbe probe = rendererContext.layoutProbe();
+            if (probe != null) {
+                reportTextLayout(probe, p, selfBounds, padding);
+            }
             paintSearchHighlights(p, rendererContext, selfBounds, padLeft, padTop, textOptions, fontInfo);
             for (NTxRichTextRow row : this.rows) {
                 double baselineY = (y + padTop + row.yOffset) + (row.maxAscent > 0 ? row.maxAscent : 0);

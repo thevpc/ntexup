@@ -178,8 +178,13 @@ public class NTxPropName {
     public static final String COUNT="count";
     public static final String ROWS="rows";
     public static final String ROWS_WEIGHT="rows-weight";
+    public static final String GRID_FIT="grid-fit";
+    public static final String CELL_FIT="cell-fit";
+    public static final String COL_FIT="col-fit";
+    public static final String ROW_FIT="row-fit";
     public static final String COLUMNS_WEIGHT="columns-weight";
     public static final String CLASS ="class";
+    public static final String ROLE = "role";
     public static final String SECTION="section";
     public static final String SECTION_ROW="section-row";
     public static final String BODY_ROW="body-row";
@@ -246,6 +251,13 @@ public class NTxPropName {
     public static final String TRANSPARENT_COLOR = "transparent-color";
     public static final String ARGS = "args";
     public static final String LAYOUT = "layout";
+    /** Positive group number advanced by the presentation's Next action. */
+    public static final String REVEAL_STEP = "reveal-step";
+    /** Seconds after page entry or the activation of a reveal group. */
+    public static final String REVEAL_AFTER = "reveal-after";
+    /** Seconds over which the component is uncovered from left to right. */
+    public static final String WIPE_DURATION = "wipe-duration";
+
     public static final String PENDING = "pending";
     public static final String PENDING_TEXT = "pending-text";
     public static final String PENDING_COLOR = "pending-color";

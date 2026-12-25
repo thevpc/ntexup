@@ -59,12 +59,17 @@ public class NTxStyleParser {
                 NTxPropName.FILL_BACKGROUND,
                 NTxPropName.HIDE,
                 NTxPropName.DRAW_GRID,
+                NTxPropName.GRID_FIT,
+                NTxPropName.CELL_FIT,
+                NTxPropName.COL_FIT,
+                NTxPropName.ROW_FIT,
                 NTxPropName.COLUMNS_WEIGHT,
                 NTxPropName.ROWS_WEIGHT,
                 NTxPropName.PRESERVE_ASPECT_RATIO,
                 NTxPropName.THREED,
                 NTxPropName.DRAW_CONTOUR,
                 NTxPropName.CLASS,
+                NTxPropName.ROLE,
                 NTxPropName.AT,
                 NTxPropName.COMPONENT_NAME,
                 NTxPropName.CONTENT_ORIGIN,
@@ -80,6 +85,9 @@ public class NTxStyleParser {
                 NTxPropName.OVERFLOW,
                 NTxPropName.OVERFLOW_MARGIN,
                 NTxPropName.OVERFLOW_FADE,
+                NTxPropName.REVEAL_STEP,
+                NTxPropName.REVEAL_AFTER,
+                NTxPropName.WIPE_DURATION,
                 NTxPropName.PENDING,
                 NTxPropName.PENDING_TEXT,
                 NTxPropName.PENDING_COLOR,
@@ -396,9 +404,9 @@ public class NTxStyleParser {
             }
             return;
         }
-        if (uid.equals("table-cell")) {
-            Integer row = null;
-            Integer col = null;
+        if (uid.equals("table-cell") || uid.equals("grid-cell")) {
+            NTxStyleRuleSelectorItem.CellIndex row = null;
+            NTxStyleRuleSelectorItem.CellIndex col = null;
             boolean dead = false;
             if (params != null) {
                 for (NElement p : params) {
@@ -409,30 +417,32 @@ public class NTxStyleParser {
                         NPairElement pair = p.asNamedPair().get();
                         String k = NTxUtils.uid(NTxValue.of(pair.key()).asStringOrName().orElse(""));
                         if (!(k.equals("row") || k.equals("r") || k.equals("col") || k.equals("c"))) {
-                            NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. table-cell accepts only row : and col : 1-based indices", NTxUtils.shortName(context.source()), name).asSevere();
+                            NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. expected row: or col: with a positive index, odd or even", NTxUtils.shortName(context.source()), name).asSevere();
                             context.log(errMsg, context.source());
                             dead = true;
                             continue;
                         }
-                        NOptional<Integer> v = _asInt(pair.value(), context);
-                        if (!v.isPresent()) {
+                        var v = NTxStyleRuleSelectorItem.CellIndex.parse(NTxValue.of(pair.value()).asStringOrName().orElse(pair.value().toString()));
+                        if (v == null) {
+                            context.log(NMsg.ofC("[%s] invalid %s coordinate %s. Expected a positive index, odd or even",
+                                    NTxUtils.shortName(context.source()), uid, pair).asSevere(), context.source());
                             dead = true;
                             continue;
                         }
                         if (k.equals("row") || k.equals("r")) {
-                            row = v.get();
+                            row = v;
                         } else {
-                            col = v.get();
+                            col = v;
                         }
                     } else {
-                        NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. table-cell accepts only row : and col : 1-based indices", NTxUtils.shortName(context.source()), name).asSevere();
+                        NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. expected row: or col: with a positive index, odd or even", NTxUtils.shortName(context.source()), name).asSevere();
                         context.log(errMsg, context.source());
                         dead = true;
                     }
                 }
             }
             if (!dead) {
-                items.add(NTxStyleRuleSelectorItem.ofTableCell(row, col));
+                items.add(NTxStyleRuleSelectorItem.cellSelector(uid.equals("grid-cell"), row, col));
             }
             return;
         }
@@ -697,7 +707,7 @@ public class NTxStyleParser {
         return bases;
     }
 
-    private static String tableSectionName(NElement selector) {
+    private static String sectionSelectorName(NElement selector) {
         String raw = namedSelectorName(selector);
         if (raw == null) {
             raw = NTxValue.of(selector).asStringOrName().orNull();
@@ -712,6 +722,7 @@ public class NTxStyleParser {
             case "table-footer":
             case "table-column":
             case "table-cell":
+            case "grid-cell":
                 return NTxUtils.uid(raw);
             case "row":
                 return "table-row";
@@ -728,19 +739,19 @@ public class NTxStyleParser {
         }
     }
 
-    private static String nestedTableSelectorName(NElement child) {
+    private static String nestedSectionSelectorName(NElement child) {
         if (child.isNamedPair()) {
             NPairElement pair = child.asPair().get();
             if (pair.value().isAnyObject() || pair.value().isAnyArray()) {
-                return tableSectionName(pair.key());
+                return sectionSelectorName(pair.key());
             }
         } else if (child.isNamed() && (child.isAnyObject() || child.isAnyArray())) {
-            return tableSectionName(child);
+            return sectionSelectorName(child);
         }
         return null;
     }
 
-    private static NOptional<NTxStyleRule> parseNestedTableStyleRule(NElement child, String className, NTxResolutionContext context) {
+    private static NOptional<NTxStyleRule> parseNestedSectionStyleRule(NElement child, String className, NTxResolutionContext context) {
         NElement selectorElement;
         List<NElement> children;
         if (child.isNamedPair()) {
@@ -751,7 +762,7 @@ public class NTxStyleParser {
             selectorElement = child;
             children = child.asListContainer().get().children();
         }
-        String sectionName = tableSectionName(selectorElement);
+        String sectionName = sectionSelectorName(selectorElement);
         List<NElement> sectionParams = selectorParams(selectorElement);
         NOptional<NTxStyleRuleSelector> selector;
         if (sectionParams.isEmpty()) {
@@ -769,6 +780,9 @@ public class NTxStyleParser {
                 case "table-footer":
                     item = NTxStyleRuleSelectorItem.ofTableFooter(null, null);
                     break;
+                case "grid-cell":
+                    item = new NTxStyleRuleSelectorItem.GridCellItem(null, null);
+                    break;
                 case "table-cell":
                     item = NTxStyleRuleSelectorItem.ofTableCell(null, null);
                     break;
@@ -784,7 +798,9 @@ public class NTxStyleParser {
             return NOptional.ofEmpty(NMsg.ofC("invalid table style selector %s", child));
         }
         DefaultNTxNodeSelector scoped = ((DefaultNTxNodeSelector) selector.get())
-                .and(NTxStyleRuleSelectorItem.ofTableClassUse(className));
+                .and("grid-cell".equals(sectionName)
+                        ? new NTxStyleRuleSelectorItem.GridClassItem(className)
+                        : NTxStyleRuleSelectorItem.ofTableClassUse(className));
         List<NTxProp> styles = new ArrayList<>();
         for (NElement style : children) {
             NOptional<NTxProp[]> parsed = parseStyle(style, context);
@@ -813,8 +829,8 @@ public class NTxStyleParser {
         List<NTxStyleRule> rules = new ArrayList<>();
         rules.add(DefaultNTxStyleRule.ofClassDef(context.node(), context.source(), className, bases));
         for (NElement child : e.asListContainer().get().children()) {
-            if (nestedTableSelectorName(child) != null) {
-                NOptional<NTxStyleRule> nested = parseNestedTableStyleRule(child, className, context);
+            if (nestedSectionSelectorName(child) != null) {
+                NOptional<NTxStyleRule> nested = parseNestedSectionStyleRule(child, className, context);
                 if (!nested.isPresent()) {
                     return NOptional.ofEmpty(nested.message());
                 }

@@ -177,7 +177,7 @@ public abstract class NTxStyleRuleSelectorItem {
 
         @Override
         public boolean acceptNode(NTxNode n) {
-            for (String c : n.getStyleClasses()) {
+            for (String c : n.getEffectiveStyleClasses()) {
                 if (c != null && c.equals(name)) {
                     return true;
                 }
@@ -203,16 +203,11 @@ public abstract class NTxStyleRuleSelectorItem {
         }
     }
 
-    /**
-     * Scopes a nested table-style rule to the nearest table carrying the class,
-     * including classes inherited through {@code @derived(base)}. Nested tables
-     * therefore keep independent styles and generated rows/cells retain their
-     * structural node types.
-     */
-    public static class TableClassItem extends NTxStyleRuleSelectorItem {
+    /** Resolve class inheritance and precedence on the owner of a structural rule. */
+    public abstract static class ContainerClassItem extends NTxStyleRuleSelectorItem {
         private final String name;
 
-        public TableClassItem(String name) {
+        protected ContainerClassItem(String name) {
             this.name = name == null ? "" : name;
         }
 
@@ -226,11 +221,11 @@ public abstract class NTxStyleRuleSelectorItem {
         }
 
         public int[] precedence(NTxNode n) {
-            NTxNode table = nearestTable(n);
+            NTxNode table = owner(n);
             if (table == null) {
                 return null;
             }
-            String[] actualClasses = table.getStyleClasses();
+            String[] actualClasses = table.getEffectiveStyleClasses();
             int bestOrder = -1;
             int bestDepth = Integer.MAX_VALUE;
             for (int order = 0; order < actualClasses.length; order++) {
@@ -289,7 +284,26 @@ public abstract class NTxStyleRuleSelectorItem {
             return null;
         }
 
-        private static NTxNode nearestTable(NTxNode from) {
+        protected abstract NTxNode owner(NTxNode node);
+
+        @Override
+        public boolean equals(Object o) {
+            return o != null && getClass() == o.getClass() && Objects.equals(name, ((ContainerClassItem) o).name);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(getClass(), name);
+        }
+    }
+
+    public static class TableClassItem extends ContainerClassItem {
+        public TableClassItem(String name) {
+            super(name);
+        }
+
+        @Override
+        protected NTxNode owner(NTxNode from) {
             NTxNode current = from;
             while (current != null) {
                 if (NTxNodeType.TABLE.equals(current.type())) {
@@ -301,20 +315,24 @@ public abstract class NTxStyleRuleSelectorItem {
         }
 
         @Override
-        public boolean equals(Object o) {
-            if (o == null || getClass() != o.getClass()) return false;
-            TableClassItem item = (TableClassItem) o;
-            return Objects.equals(name, item.name);
+        public String toString() {
+            return "table(@" + getName() + ")";
+        }
+    }
+
+    public static final class GridClassItem extends ContainerClassItem {
+        public GridClassItem(String name) {
+            super(name);
         }
 
         @Override
-        public int hashCode() {
-            return Objects.hash("TableClassItem", name);
+        protected NTxNode owner(NTxNode node) {
+            return NTxUtils.firstNodeUp(node.parent());
         }
 
         @Override
         public String toString() {
-            return "table(@" + name + ")";
+            return "grid(@" + getName() + ")";
         }
     }
 
@@ -393,75 +411,94 @@ public abstract class NTxStyleRuleSelectorItem {
         }
     }
 
-    /**
-     * Structural selector on table cells: {@code table-cell(row: r, col: c)}.
-     * Either coordinate may be omitted (matches any row/column index).
-     * {@code row:} is 1-based over the <b>body</b> (data) rows only — so
-     * cell 1,1 is the first data cell and header/footer rows are never
-     * counted. When any coordinate is given the selector restricts to data
-     * (body) cells; header/footer cells are addressed with
-     * {@code table-header(row: n, col: m)} / {@code table-footer(row: n, col: m)}
-     * instead. Matches the nearest enclosing {@code table-cell} (the cell
-     * itself or any node rendered inside it) so cell styles cascade into the
-     * cell content.
-     */
-    public static class TableCellItem extends NTxStyleRuleSelectorItem {
-        private final Integer row;
-        private final Integer col;
+    /** An exact 1-based coordinate or an alternating band. A missing axis matches all positions. */
+    public record CellIndex(Integer number, String parity) {
+        public CellIndex {
+            boolean exact = number != null && number > 0 && parity == null;
+            boolean band = number == null && ("odd".equals(parity) || "even".equals(parity));
+            if (!exact && !band) {
+                throw new IllegalArgumentException("Expected a positive index, odd or even");
+            }
+        }
 
-        public TableCellItem(Integer row, Integer col) {
+        static CellIndex exact(Integer number) {
+            return number == null ? null : new CellIndex(number, null);
+        }
+
+        public static CellIndex parse(String value) {
+            if ("odd".equalsIgnoreCase(value) || "even".equalsIgnoreCase(value)) {
+                return new CellIndex(null, value.toLowerCase(Locale.ROOT));
+            }
+            try {
+                int index = Integer.parseInt(value);
+                return index > 0 ? exact(index) : null;
+            } catch (NumberFormatException ex) {
+                return null;
+            }
+        }
+
+        boolean matches(int index) {
+            if (index < 1) {
+                return false;
+            }
+            if (number != null) {
+                return number == index;
+            }
+            return "odd".equals(parity) ? index % 2 == 1 : index % 2 == 0;
+        }
+
+        @Override
+        public String toString() {
+            return number == null ? parity : number.toString();
+        }
+    }
+
+    public static CellItem cellSelector(boolean grid, CellIndex row, CellIndex col) {
+        return grid ? new GridCellItem(row, col) : new TableCellItem(row, col);
+    }
+
+    public abstract static class CellItem extends NTxStyleRuleSelectorItem {
+        protected final CellIndex row;
+        protected final CellIndex col;
+
+        protected CellItem(CellIndex row, CellIndex col) {
             this.row = row;
             this.col = col;
         }
 
         public Integer getRow() {
-            return row;
+            return row == null ? null : row.number();
         }
 
         public Integer getCol() {
-            return col;
+            return col == null ? null : col.number();
         }
 
-        @Override
-        public boolean acceptNode(NTxNode n) {
-            NTxNode ctx = firstNodeUpOfType(n, NTxNodeType.TABLE_CELL);
-            if (ctx == null) {
-                return false;
-            }
-            if (row != null || col != null) {
-                // coordinate-constrained table-cell targets the body (data) only
-                if (!"body".equals(NTxStringProp.of(ctx, NTxPropName.SECTION).orElse(""))) {
-                    return false;
-                }
-            }
-            if (row != null) {
-                if (row != NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1)) {
-                    return false;
-                }
-            }
-            if (col != null) {
-                if (col != NTxIntProp.of(ctx, NTxPropName.COL_INDEX).orElse(-1)) {
-                    return false;
-                }
-            }
-            return true;
+        public int axisCount() {
+            return (row == null ? 0 : 1) + (col == null ? 0 : 1);
+        }
+
+        public int exactCount() {
+            return (getRow() == null ? 0 : 1) + (getCol() == null ? 0 : 1);
         }
 
         @Override
         public boolean equals(Object o) {
             if (o == null || getClass() != o.getClass()) return false;
-            TableCellItem item = (TableCellItem) o;
+            CellItem item = (CellItem) o;
             return Objects.equals(row, item.row) && Objects.equals(col, item.col);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash("TableCellItem", row, col);
+            return Objects.hash(getClass(), row, col);
         }
+
+        protected abstract String selectorName();
 
         @Override
         public String toString() {
-            StringBuilder sb = new StringBuilder("table-cell(");
+            StringBuilder sb = new StringBuilder(selectorName()).append('(');
             boolean first = true;
             if (row != null) {
                 sb.append("row: ").append(row);
@@ -476,6 +513,87 @@ public abstract class NTxStyleRuleSelectorItem {
             sb.append(')');
             return sb.toString();
         }
+    }
+
+    /** Coordinates refer to the 1-based anchor of the immediate layout child. */
+    public static final class GridCellItem extends CellItem {
+        private record Position(int row, int col) {}
+
+        private static final String POSITION = GridCellItem.class.getName();
+
+        public GridCellItem(Integer row, Integer col) {
+            this(CellIndex.exact(row), CellIndex.exact(col));
+        }
+
+        private GridCellItem(CellIndex row, CellIndex col) {
+            super(row, col);
+        }
+
+        public static void locate(NTxNode child, int row, int col) {
+            Position position = new Position(row, col);
+            if (!position.equals(child.getRenderCache(POSITION).orNull())) {
+                child.setRenderCache(POSITION, position);
+                // Span and layout lookups may already have evaluated the cascade.
+                child.onStyleRuleMutation();
+            }
+        }
+
+        @Override
+        public boolean acceptNode(NTxNode n) {
+            Object current = n.getRenderCache(POSITION).orNull();
+            return current instanceof Position cell
+                    && (row == null || row.matches(cell.row()))
+                    && (col == null || col.matches(cell.col()));
+        }
+
+        @Override
+        protected String selectorName() {
+            return "grid-cell";
+        }
+    }
+
+    /**
+     * Structural selector on table cells: {@code table-cell(row: r, col: c)}.
+     * Either coordinate may be omitted (matches any row/column index).
+     * {@code row:} is 1-based over the <b>body</b> (data) rows only — so
+     * cell 1,1 is the first data cell and header/footer rows are never
+     * counted. When any coordinate is given the selector restricts to data
+     * (body) cells; header/footer cells are addressed with
+     * {@code table-header(row: n, col: m)} / {@code table-footer(row: n, col: m)}
+     * instead. Matches the nearest enclosing {@code table-cell} (the cell
+     * itself or any node rendered inside it) so cell styles cascade into the
+     * cell content.
+     */
+    public static class TableCellItem extends CellItem {
+        public TableCellItem(Integer row, Integer col) {
+            this(CellIndex.exact(row), CellIndex.exact(col));
+        }
+
+        private TableCellItem(CellIndex row, CellIndex col) {
+            super(row, col);
+        }
+
+        @Override
+        protected String selectorName() {
+            return "table-cell";
+        }
+
+        @Override
+        public boolean acceptNode(NTxNode n) {
+            NTxNode ctx = firstNodeUpOfType(n, NTxNodeType.TABLE_CELL);
+            if (ctx == null) {
+                return false;
+            }
+            if (row != null || col != null) {
+                // coordinate-constrained table-cell targets the body (data) only
+                if (!"body".equals(NTxStringProp.of(ctx, NTxPropName.SECTION).orElse(""))) {
+                    return false;
+                }
+            }
+            return (row == null || row.matches(NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1)))
+                    && (col == null || col.matches(NTxIntProp.of(ctx, NTxPropName.COL_INDEX).orElse(-1)));
+        }
+
     }
 
     /**
@@ -855,7 +973,8 @@ public abstract class NTxStyleRuleSelectorItem {
     }
 
     private static boolean isSpecialSelectorPrefix(String item) {
-        return item.startsWith("table(@")
+        return item.startsWith("grid(@") || item.startsWith("grid-cell(") || item.equals("grid-cell")
+                || item.startsWith("table(@")
                 || item.startsWith("table-header")
                 || item.startsWith("table-footer")
                 || item.startsWith("table-row")
@@ -870,6 +989,10 @@ public abstract class NTxStyleRuleSelectorItem {
     }
 
     private static NOptional<NTxStyleRuleSelectorItem> parseSpecialSelector(String item, NTxLogger log) {
+        if (item.startsWith("grid(@") && item.endsWith(")")) {
+            String name = NStringUtils.strip(item.substring("grid(@".length(), item.length() - 1));
+            return name.isEmpty() ? _err(log, "invalid grid class selector '%s'", item) : NOptional.of(new GridClassItem(name));
+        }
         if (item.startsWith("table(@") && item.endsWith(")")) {
             String name = NStringUtils.strip(item.substring("table(@".length(), item.length() - 1));
             return name.isEmpty() ? _err(log, "invalid table class selector '%s'", item) : NOptional.of(ofTableClassUse(name));
@@ -964,19 +1087,20 @@ public abstract class NTxStyleRuleSelectorItem {
             }
             return _err(log, "invalid table-column selector '%s', expected a 1-based column index", item);
         }
-        if (item.startsWith("table-cell")) {
-            String rest = item.substring("table-cell".length());
+        if (item.startsWith("table-cell") || item.startsWith("grid-cell")) {
+            boolean grid = item.startsWith("grid-cell");
+            String rest = item.substring(grid ? "grid-cell".length() : "table-cell".length());
             if (rest.isEmpty()) {
-                return NOptional.of(ofTableCell(null, null));
+                return NOptional.of(cellSelector(grid, null, null));
             }
             if (rest.startsWith("(") && rest.endsWith(")")) {
-                Integer[] rc = parseRowCol(rest, item, log);
+                CellIndex[] rc = parseCoordinates(rest, item, log, true);
                 if (rc == null) {
-                    return NOptional.ofEmpty(NMsg.ofC("invalid table-cell selector '%s'", item));
+                    return NOptional.ofEmpty(NMsg.ofC("invalid cell selector '%s'", item));
                 }
-                return NOptional.of(ofTableCell(rc[0], rc[1]));
+                return NOptional.of(cellSelector(grid, rc[0], rc[1]));
             }
-            return _err(log, "invalid table-cell selector '%s'", item);
+            return _err(log, "invalid cell selector '%s'", item);
         }
         return _err(log, "invalid special selector '%s'", item);
     }
@@ -989,9 +1113,15 @@ public abstract class NTxStyleRuleSelectorItem {
      * whenever the inner text is malformed (never-fail parsing).
      */
     private static Integer[] parseRowCol(String rest, String item, NTxLogger log) {
+        CellIndex[] rc = parseCoordinates(rest, item, log, false);
+        return rc == null ? null : new Integer[]{rc[0] == null ? null : rc[0].number(),
+                rc[1] == null ? null : rc[1].number()};
+    }
+
+    private static CellIndex[] parseCoordinates(String rest, String item, NTxLogger log, boolean allowParity) {
         String inner = rest.substring(1, rest.length() - 1);
-        Integer row = null;
-        Integer col = null;
+        CellIndex row = null;
+        CellIndex col = null;
         for (String kv : inner.split(",")) {
             int ci = kv.indexOf(':');
             if (ci < 0) {
@@ -999,11 +1129,9 @@ public abstract class NTxStyleRuleSelectorItem {
             }
             String k = NStringUtils.strip(kv.substring(0, ci));
             String v = NStringUtils.strip(kv.substring(ci + 1));
-            int iv;
-            try {
-                iv = Integer.parseInt(v);
-            } catch (NumberFormatException e) {
-                return _errNull(log, "invalid selector '%s', expected row: and/or col: 1-based indices", item);
+            CellIndex iv = CellIndex.parse(v);
+            if (iv == null || (!allowParity && iv.parity() != null)) {
+                return _errNull(log, "invalid coordinate in selector '%s'", item);
             }
             if (k.equalsIgnoreCase("row") || k.equalsIgnoreCase("r")) {
                 row = iv;
@@ -1013,10 +1141,10 @@ public abstract class NTxStyleRuleSelectorItem {
                 return _errNull(log, "invalid selector '%s', expected row: and/or col: 1-based indices", item);
             }
         }
-        return new Integer[]{row, col};
+        return new CellIndex[]{row, col};
     }
 
-    private static Integer[] _errNull(NTxLogger log, String msg, String item) {
+    private static CellIndex[] _errNull(NTxLogger log, String msg, String item) {
         if (log != null) {
             log.log(NMsg.ofC(msg, item));
         }

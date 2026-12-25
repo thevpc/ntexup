@@ -41,6 +41,19 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
 
     private static final Pattern IMAGE_EXTENSION = Pattern.compile("\\.(png|jpe?g|gif|bmp)$", Pattern.CASE_INSENSITIVE);
 
+    private java.util.function.BiConsumer<Integer, NTxPlaced> overflowListener;
+    private java.util.function.BiConsumer<Integer, String> layoutWarningListener;
+
+    /** Run opt-in layout diagnostics on selected pages during their normal paint pass. */
+    public void setLayoutWarningListener(java.util.function.BiConsumer<Integer, String> listener) {
+        this.layoutWarningListener = listener;
+    }
+
+    /** Observe visible component boxes extending beyond a selected page. */
+    public void setOverflowListener(java.util.function.BiConsumer<Integer, NTxPlaced> listener) {
+        this.overflowListener = listener;
+    }
+
     private final NTxDocumentRendererContext rendererContext = new NTxDocumentRendererContextImpl();
 
     public ImageDocumentRenderer(NTxEngine engine, NTxDocumentStreamRendererConfig config) {
@@ -119,7 +132,33 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
             document.awaitFutures();
         }
         List<byte[]> all = new ArrayList<>();
+        boolean inspect = overflowListener != null || layoutWarningListener != null;
         for (int pi = 1; pi <= maxIndex; pi++) {
+            if (inspect && wanted.contains(pi)) {
+                int pageNumber = pi;
+                PageLayoutCheck check = layoutWarningListener == null ? null
+                        : new PageLayoutCheck(engine, message -> layoutWarningListener.accept(pageNumber, message));
+                renderConfig.setCapability(NTxLayoutProbe.CAPABILITY, check);
+                renderConfig.setCapability(NTxRenderSessionListener.INCLUDE_UNNAMED, true);
+                renderConfig.setCapability(NTxRenderSessionListener.CAPABILITY, (NTxRenderSessionListener) session -> {
+                    Rectangle page = new Rectangle(-1, -1, pixelWidth + 2, pixelHeight + 2);
+                    List<NTxPlaced> placed = session.geometry().placed();
+                    if (check != null) {
+                        check.check(placed, page);
+                    }
+                    if (overflowListener != null) {
+                        for (NTxPlaced item : placed) {
+                            if (!item.hidden && !page.contains(item.outline().getBounds2D())) {
+                                overflowListener.accept(pageNumber, item);
+                            }
+                        }
+                    }
+                });
+            } else if (inspect) {
+                renderConfig.setCapability(NTxLayoutProbe.CAPABILITY, null);
+                renderConfig.setCapability(NTxRenderSessionListener.CAPABILITY, null);
+                renderConfig.setCapability(NTxRenderSessionListener.INCLUDE_UNNAMED, null);
+            }
             byte[] bytes = engine.renderImageBytes(allPages.get(pi - 1), renderConfig);
             if (wanted.contains(pi)) {
                 all.add(bytes);

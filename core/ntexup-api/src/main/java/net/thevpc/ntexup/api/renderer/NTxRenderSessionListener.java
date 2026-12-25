@@ -19,6 +19,9 @@ public interface NTxRenderSessionListener {
      */
     String CAPABILITY = "render-session";
 
+    /** Record unnamed components as well when inspecting layout. */
+    String INCLUDE_UNNAMED = "render-session.include-unnamed";
+
     /**
      * Called after the page has been fully rendered and all deferred actions
      * have run. The session is final and safe to inspect.

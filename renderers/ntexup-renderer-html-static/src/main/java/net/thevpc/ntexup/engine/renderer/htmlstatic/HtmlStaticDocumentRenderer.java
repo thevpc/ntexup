@@ -269,6 +269,13 @@ public class HtmlStaticDocumentRenderer extends NTxDocumentStreamRendererBase im
             pe.add("index", NElement.of(i + 1));
             pe.add("file", NElement.of(file));
             pe.add("frames", NElement.of(frames.size()));
+            if (!baked.stepStarts().isEmpty()) {
+                NArrayElementBuilder stepStarts = NElement.ofArrayBuilder();
+                for (int offset : baked.stepStarts()) {
+                    stepStarts.add(NElement.of(offset));
+                }
+                pe.add("stepStarts", stepStarts.build());
+            }
             pe.add("durationMs", NElement.of(frames.get(frames.size() - 1).millis()));
             pe.add("loopStartMs", NElement.of(baked.loopStartMillis()));
             pe.add("loopEndMs", NElement.of(baked.loopEndMillis()));

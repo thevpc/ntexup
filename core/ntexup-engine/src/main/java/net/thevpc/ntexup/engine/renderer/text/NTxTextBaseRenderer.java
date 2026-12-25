@@ -12,6 +12,7 @@ import net.thevpc.ntexup.api.renderer.text.NTxTextRendererBuilder;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
 import net.thevpc.ntexup.engine.util.NTxNodeRendererUtils;
 import net.thevpc.ntexup.engine.renderer.NTxNodeRendererBase;
+
 import net.thevpc.nuts.elem.NElement;
 
 import java.util.*;
@@ -51,25 +52,9 @@ public abstract class NTxTextBaseRenderer extends NTxNodeRendererBase {
         double ph = padding == null ? 0 : (padding.getTop() + padding.getBottom());
         double w = renderInfo.computedBound.widthX() + pw;
         double h = renderInfo.computedBound.widthY() + ph;
-        NElement wElem = ctx.node().getPropertyValue(NTxPropName.WIDTH).orNull();
-        NElement hElem = ctx.node().getPropertyValue(NTxPropName.HEIGHT).orNull();
-        NElement sizeElem = ctx.node().getPropertyValue(NTxPropName.SIZE).orNull();
-        if (wElem != null) {
-            w = ctx.sizeRef().x(wElem).orElse(w);
-        } else if (sizeElem != null) {
-            net.thevpc.nuts.util.NOptional<net.thevpc.ntexup.api.document.elem2d.NTxElemNumber2> s2 = net.thevpc.ntexup.api.eval.NTxValue.of(sizeElem).asNNumberElement2Or1OrHAlign();
-            if (s2.isPresent()) {
-                w = ctx.sizeRef().x(s2.get().getX()).orElse(w);
-            }
-        }
-        if (hElem != null) {
-            h = ctx.sizeRef().y(hElem).orElse(h);
-        } else if (sizeElem != null) {
-            net.thevpc.nuts.util.NOptional<net.thevpc.ntexup.api.document.elem2d.NTxElemNumber2> s2 = net.thevpc.ntexup.api.eval.NTxValue.of(sizeElem).asNNumberElement2Or1OrHAlign();
-            if (s2.isPresent()) {
-                h = ctx.sizeRef().y(s2.get().getY()).orElse(h);
-            }
-        }
+        TextDimensions dimensions = TextDimensions.resolve(ctx);
+        w = dimensions.width().orElse(w);
+        h = dimensions.height().orElse(h);
         return NTxValueByName.selfBounds2D(new NTxDouble2(w, h), null, ctx);
     }
 

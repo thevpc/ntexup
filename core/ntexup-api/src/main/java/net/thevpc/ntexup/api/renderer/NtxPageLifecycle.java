@@ -41,6 +41,11 @@ public interface NtxPageLifecycle {
      */
     int pageIndex();
 
+    /** Interactive hosts supply per-page reveal state. Other renderers show all groups. */
+    default NtxRevealSteps revealSteps() {
+        return null;
+    }
+
     /**
      * Whether this page is the one currently shown by the hosting view.
      * {@code false} for a page that is only prefetched or already hidden.
@@ -83,6 +88,15 @@ public interface NtxPageLifecycle {
      * is a no-op when there is no live view driving the page.
      */
     void requestFrame();
+
+    /**
+     * This frame is part of a finite sequence that has yet to finish.
+     * Hosts that bake loops must keep sampling even if the page currently
+     * looks static, for instance during a delayed entrance.
+     */
+    default void requestTransientFrame() {
+        requestFrame();
+    }
 
     /**
      * Registers a periodic animation tick, owned by the page.

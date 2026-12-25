@@ -886,6 +886,7 @@
         var store = null;
         var current = null;
         var index = 0;
+        var revealIndex = 0;
         var startedAt = 0;
         var pausedAt = 0;
         var raf = 0;
@@ -913,9 +914,13 @@
             }
             var frames = current.frames;
             var step = ok(manifest.periodMs) && manifest.periodMs > 0 ? manifest.periodMs : 40;
-            var at = Math.floor((playing ? performance.now() - startedAt : 0) / step);
+            var starts = current.meta.stepStarts || [];
+            var first = revealIndex ? starts[revealIndex - 1] : 0;
+            var at = first + Math.floor(Math.max(0, (playing ? performance.now() : pausedAt) - startedAt) / step);
             if (frames.length === 1) {
                 at = 0;
+            } else if (revealIndex < starts.length) {
+                at = Math.min(at, starts[revealIndex] - 1);
             } else if (current.loop) {
                 at = at < current.loop.first
                     ? Math.max(0, at)
@@ -929,6 +934,9 @@
             for (var k = 0; k < f.ops.length; k++) {
                 paintOp(ctx, f.ops[k], load(), ratio);
             }
+            // A held build needs no animation callbacks until the next user action.
+            return revealIndex < starts.length ? at < starts[revealIndex] - 1
+                : !!current.loop || at < frames.length - 1;
         }
 
         var loader = imageLoader(base, data && data.assets, function () {
@@ -952,8 +960,9 @@
                 if (!playing || !current) {
                     return;
                 }
-                render(index);
-                raf = global.requestAnimationFrame(step);
+                if (render(index)) {
+                    raf = global.requestAnimationFrame(step);
+                }
             };
             raf = global.requestAnimationFrame(step);
         }
@@ -983,13 +992,39 @@
             }
         }
 
-        function show(target) {
+        function showReveal(target, backwards) {
+            var starts = current.meta.stepStarts || [];
+            revealIndex = target;
+            var first = target ? starts[target - 1] : 0;
+            var end = target < starts.length ? starts[target] : current.frames.length;
+            var period = manifest.periodMs || 40;
+            playing = options.animate !== false;
+            var now = performance.now();
+            startedAt = now - (backwards ? end - first - 1 : 0) * period;
+            pausedAt = playing ? 0 : now;
+            if (render(index)) {
+                schedule();
+            }
+        }
+
+        function navigate(direction) {
+            if (!current) {
+                return;
+            }
+            var next = revealIndex + direction;
+            if (next >= 0 && next <= (current.meta.stepStarts || []).length) {
+                showReveal(next, direction < 0);
+            } else if (index + direction >= 0 && index + direction < store.count) {
+                show(index + direction, direction < 0);
+            }
+        }
+
+        function show(target, backwards) {
             if (!store) {
                 return;
             }
             index = Math.max(0, Math.min(store.count - 1, target));
-            startedAt = performance.now();
-            playing = options.animate !== false;
+            current = null;
             writeHash();
             emit();
             store.prefetch(index);
@@ -999,7 +1034,7 @@
                     return;
                 }
                 current = page;
-                schedule();
+                showReveal(backwards ? (page.meta.stepStarts || []).length : 0, backwards);
             }, function (error) {
                 console.error(error);
                 if (typeof options.onError === "function") {
@@ -1025,12 +1060,22 @@
                     case " ":
                     case "Spacebar":
                     case "Enter":
-                        to = step ? store.count - 1 : index + 1;
+                        if (!step) {
+                            event.preventDefault();
+                            navigate(1);
+                            return;
+                        }
+                        to = store.count - 1;
                         break;
                     case "ArrowLeft":
                     case "ArrowUp":
                     case "PageUp":
-                        to = step ? 0 : index - 1;
+                        if (!step) {
+                            event.preventDefault();
+                            navigate(-1);
+                            return;
+                        }
+                        to = 0;
                         break;
                     case "Home":
                         to = 0;
@@ -1047,7 +1092,7 @@
                 }
             });
             on(canvas, "click", function (event) {
-                show(event.shiftKey ? index - 1 : index + 1);
+                navigate(event.shiftKey ? -1 : 1);
             });
             on(global, "hashchange", function () {
                 var i = hashIndex();
@@ -1101,10 +1146,10 @@
                     },
                     goTo: show,
                     next: function () {
-                        show(index + 1);
+                        navigate(1);
                     },
                     prev: function () {
-                        show(index - 1);
+                        navigate(-1);
                     },
                     first: function () {
                         show(0);

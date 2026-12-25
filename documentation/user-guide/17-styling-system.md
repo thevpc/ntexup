@@ -28,9 +28,9 @@ Selectors:
 | `page`, `source`, `text`, ... | by node type |
 | `@my-item` | **declares** a reusable style class |
 | `@my-item(base1, base2)` | declares a class inheriting from the listed base classes |
-| `table-row(header\|even\|odd)` | table rows (`even`/`odd` count over body rows only) |
+| `table-row(row: header\|even\|odd)` | table rows (`even`/`odd` count over body rows only) |
 | `table-header` / `table-footer` | header or footer rows and cells |
-| `table-column(n)` | cells of the 1-based column `n` |
+| `table-column(col: n)` | cells of the 1-based column `n` |
 | `table-cell(row: r, col: c)` | the cell at 1-based row `r` / column `c` |
 | `table(class: my-item)` | tables carrying the class `my-item` |
 
@@ -53,6 +53,195 @@ left to right, later base wins) plus its own properties, and the result behaves
 like one virtual rule at the usage site. Inline node properties always win, and
 an explicit type selector (e.g. `text { ... }`) beats a class at the same
 distance.
+
+## Switch themes with content roles
+
+A role names the job a component does. Write it once in the content file.
+A theme defines a class with that name. Here both themes use the same
+`content.ntx` file.
+
+```tson
+page {
+    grid(role: quiz) {
+        text("Which port does HTTPS use?", role: question)
+        text("443", role: answer)
+    }
+}
+```
+
+In `handout.ntx`, put the answer alongside the question and show both immediately.
+
+```tson
+import("layout")
+styles {
+    @quiz { columns: 2; rows: 1; columns-weight: [3, 1] }
+    @question { at: center; font-size: 3%P }
+    @answer { at: center; font-size: 4%P; font-bold; color: "#075985" }
+}
+include("content.ntx")
+```
+
+In `projection.ntx`, stack the same two elements and reveal the answer after
+one second. Still exports show the answer in full.
+
+```tson
+import("layout")
+styles {
+    @quiz { columns: 1; rows: 2; background-color: "#102942" }
+    @question { at: center; font-size: 5%P; color: white }
+    @answer {
+        at: center
+        font-size: 10%P
+        font-bold
+        color: "#77e4c3"
+        reveal-after: 1
+        wipe-duration: 0.5
+    }
+}
+include("content.ntx")
+```
+
+A node has one `role`. Its name is looked up like a base class in the
+nearest style scope. An undefined role contributes no properties. Explicit
+classes are applied after the role, in their authored order. Inline properties
+override both. A role also scopes structural rules such as
+`@quiz { grid-cell(row: 2) { font-bold } }` and
+`@ledger { cell(row: odd) { background-color: "#e4effc" } }`.
+
+The role belongs to the content. Declare it on the node. Changing a class
+can then adjust presentation while retaining the role. Inspect the result with
+`pdf --dump-styles` and look for the corresponding `@answer` declaration.
+
+## Grid cell styles
+
+Use `grid-cell(row: 1)`, `grid-cell(col: 2)`, or `grid-cell(row: 1, col: 2)`
+to select a direct child by its one-based starting position in a grid, row
+or column. A spanning component matches its upper-left corner. Descendants
+inside a component retain their own styles.
+
+```tson
+styles {
+    @form {
+        columns: 2
+        grid-cell(col: 1) { col-fit: min; font-bold }
+        grid-cell(row: 1, col: 2) { color: green }
+    }
+}
+page {
+    grid(class: form) {
+        "Owner"
+        "Sam"
+        "Task"
+        "Review the release notes"
+    }
+}
+```
+
+The grid class scopes these selectors to its own children. A derived class
+inherits them. Use `grid-cell` in a top-level `styles` block to target every
+grid. Layout participation and spans determine placement first. Declare
+`layout`, `rowspan`, and `colspan` directly or in a component class so the
+renderer can place the child before it applies coordinate rules.
+
+## Alternating rows and columns
+
+Use `odd` for positions 1, 3, 5, … and `even` for 2, 4, 6, … on either
+axis of `grid-cell` or `table-cell`. A spanning cell uses its starting
+position. A rule with both coordinates wins over a single-axis rule in the
+same scope. For the same number of axes, more exact indices win.
+
+```tson
+styles {
+    @report {
+        columns: 2
+        grid-cell(row: odd) { background-color: "#e4effc" }
+        grid-cell(col: even) { font-bold }
+        grid-cell(row: odd, col: 2) { color: green }
+    }
+    @ledger {
+        table-row(row: odd) { background-color: "#e4effc" }
+        table-cell(row: even, col: 2) { font-bold }
+    }
+}
+```
+
+Table stripes start at the first body row and skip headers and footers.
+Use `table-cell(col: odd)` to stripe body columns. Grid stripes include the
+first row even when its content serves as a heading.
+
+## Click-driven reveals
+
+Set `reveal-step` to a positive integer in a style or directly on a component.
+The page starts with ordinary content. Each Next action reveals the next
+distinct number in ascending order. Reuse a number to reveal several elements
+together. Numbers 1 and 5 take two actions. The next action advances the page.
+
+```tson
+styles {
+    @result { reveal-step: 1; font-bold }
+    @reason { reveal-step: 2; wipe-duration: 0.5 }
+}
+page {
+    column {
+        "Which build can ship?"
+        text("Build 42", role: result)
+        text("All checks passed", role: result)
+        text("Build 41 failed the integration test.", role: reason)
+    }
+}
+```
+
+Use Space, Right Arrow or a click to advance. Left Arrow or Shift-click
+restores the preceding group. Moving back across a page boundary shows the
+previous page's completed state. Re-entering it from the start resets its groups.
+Use a later number for a child that should appear after its parent.
+
+`reveal-after` starts at the click for a numbered group and at page entry
+for other components. Until the click, a hidden group keeps its layout space
+and requests no animation frames. The live viewer, HTML static player and
+NTXP player support these steps. PDF, PNG and exports with animation disabled
+show the completed page. A still PDF cannot demonstrate a click.
+
+## Timed reveals
+
+Set `reveal-after` to the delay in seconds from page entry. Set
+`wipe-duration` to the number of seconds a left-to-right wipe takes.
+Each defaults to zero. A delay alone makes the component appear instantly
+when the delay ends. A wipe alone begins on page entry.
+
+```tson
+styles {
+    @answer { reveal-after: 1; wipe-duration: 0.6 }
+}
+page {
+    column {
+        "What is six times seven?"
+        text("42", class: answer)
+    }
+}
+```
+
+The component reserves its final space throughout the reveal. Animated
+views and baked animation frames follow the page clock. PDF, still images
+and renders with animation disabled show the complete component. Keep the
+delay plus wipe within the capture window for baked exports. Static HTML
+uses an eight-second window by default.
+
+## Text dimensions
+
+```tson
+styles {
+    @label { width: 125px; height: 48px; font-size: 18px; padding: 4px }
+}
+page {
+    text("Owner", class: label)
+    text("Due date", class: label, width: 150px, at: bottom-left)
+}
+```
+
+The text renderer uses the resolved width for both wrapping and placement.
+An explicit axis overrides the corresponding dimension of `size`. With no
+dimensions, text measures its content and padding.
 
 ## Reusable Table Styles
 

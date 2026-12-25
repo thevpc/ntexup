@@ -9,6 +9,7 @@ import net.thevpc.ntexup.api.renderer.NTxNodeRendererConfig;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
 import net.thevpc.ntexup.api.renderer.NtxAnimationTimer;
 import net.thevpc.ntexup.api.renderer.NtxPageLifecycle;
+import net.thevpc.ntexup.api.renderer.NtxRevealSteps;
 import net.thevpc.ntexup.api.renderer.NtxPageLifecycleEvent;
 import net.thevpc.ntexup.api.util.NTxUtils;
 import net.thevpc.nuts.text.NMsg;
@@ -38,6 +39,7 @@ public class PageView extends JComponent {
     private static final int MAX_IDLE_FRAME_TICKS = 25;
     private final NTxCompiledPage page;
     private volatile long pageStartTime;
+    private volatile NtxRevealSteps reveals = new NtxRevealSteps();
     private volatile boolean showing;
     private volatile boolean frameRequested;
     private volatile int idleFrameTicks;
@@ -231,11 +233,24 @@ public class PageView extends JComponent {
         }
     }
 
-    synchronized void onShow() {
+    boolean navigateReveal(boolean forward) {
+        boolean moved = forward ? reveals.next(lifecycle.showElapsedMillis()) : reveals.previous();
+        if (moved) {
+            repaintDirty();
+        }
+        return moved;
+    }
+
+    synchronized void onShow(boolean fromNextPage) {
         if (discarded) {
             return;
         }
         page.compiledPage();
+        NtxRevealSteps visit = new NtxRevealSteps();
+        if (fromNextPage) {
+            visit.showLast();
+        }
+        reveals = visit;
         this.pageStartTime = System.currentTimeMillis();
         this.showing = true;
         applyTimerState();
@@ -283,6 +298,11 @@ public class PageView extends JComponent {
     // ------------------------------------------------------------------
 
     private class Lifecycle implements NtxPageLifecycle {
+        @Override
+        public NtxRevealSteps revealSteps() {
+            return reveals;
+        }
+
         @Override
         public int pageIndex() {
             return page.index();

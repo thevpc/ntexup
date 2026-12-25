@@ -716,7 +716,11 @@ public class DocumentView implements NTxDocumentView {
                     if (dialogOpenOrJustDismissed()) {
                         return;
                     }
-                    nextPage();
+                    if (e.isShiftDown()) {
+                        previousPage();
+                    } else {
+                        nextPage();
+                    }
                     if (hud != null) {
                         hud.ping();
                     }
@@ -997,6 +1001,10 @@ public class DocumentView implements NTxDocumentView {
     }
 
     public void showPage(PageView pv) {
+        showPage(pv, false);
+    }
+
+    private void showPage(PageView pv, boolean fromNextPage) {
         synchronized (this) {
             if (currentShowingPage != null) {
                 currentShowingPage.onHide();
@@ -1004,7 +1012,7 @@ public class DocumentView implements NTxDocumentView {
             this.currentShowingPage = pv;
             if (pv != null) {
                 listener.onChangedPage(pv.page());
-                pv.onShow();
+                pv.onShow(fromNextPage);
                 refreshPageCache(pv.index());
                 SwingUtilities.invokeLater(() -> contentPane.doShow(pv.id()));
             } else {
@@ -1072,6 +1080,9 @@ public class DocumentView implements NTxDocumentView {
 
     public synchronized void nextPage() {
         if (currentShowingPage != null) {
+            if (currentShowingPage.navigateReveal(true)) {
+                return;
+            }
             int i = currentShowingPage.index();
             if (i + 1 < pageViews.size()) {
                 showPage(i + 1);
@@ -1079,11 +1090,14 @@ public class DocumentView implements NTxDocumentView {
         }
     }
 
-    public void previousPage() {
+    public synchronized void previousPage() {
         if (currentShowingPage != null) {
+            if (currentShowingPage.navigateReveal(false)) {
+                return;
+            }
             int i = currentShowingPage.index();
-            if (i - 1 >= 0) {
-                showPage(i - 1);
+            if (i > 0) {
+                showPage(pageViews.get(i - 1), true);
             }
         }
     }

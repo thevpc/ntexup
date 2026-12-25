@@ -6,6 +6,7 @@
 
 ```sh
 nuts ntexup [-i <source>] <command> [options] [<command> [options]]...
+nuts ntexup play <file.ntxp>
 nuts ntexup new [path] [options]
 nuts ntexup <list-templates|build-repo|normalize|portable|install-editor-syntax|reopen|documentation> [args]
 ```
@@ -33,7 +34,7 @@ Without ```sh -i```, the source is the current directory. ```sh -i``` may appear
 
 Each rendering command adds a target. Several can be chained on one line (see ##:bold CHAINING##).
 
-- ```sh show | open``` : open the live viewer (refreshes when files change) ; also the default when no command is given
+- ```sh show | open | play``` : play a ```sh .ntxp``` archive or open the live source viewer (default command)
 - ```sh pdf``` : a PDF file (```sh <name>.pdf```), vector by default
 - ```sh image``` : one image per page, or N-up sheets with ```sh --grid```
 - ```sh html``` : an html folder (default ```sh dist/html```)
@@ -42,6 +43,17 @@ Each rendering command adds a target. Several can be chained on one line (see ##
 - ```sh ntxp``` : an ntxp container (```sh <name>.ntxp```)
 - ```sh check``` : render every page in memory to find errors ; writes nothing
 - ```sh dump``` : write the rendered primitives (```sh <name>.tson```) ; alone, prints the engine (extensions, services)
+
+##) PLAYBACK
+
+```sh
+nuts ntexup -i . ntxp -o target/deck.ntxp
+nuts ntexup play target/deck.ntxp
+```
+
+The desktop player opens the archive directly. Use Space or Right for the next page,
+Left for the previous page, Home and End to jump, F11 to toggle fullscreen and Escape
+to leave fullscreen. Playback requires a graphical display.
 
 ##) OTHER COMMANDS
 
@@ -109,6 +121,9 @@ Except for ```sh new```, these commands are not chained with rendering commands.
 - ```sh --dump-level <n>```, ```sh --dump-image```, ```sh --dump-no-infos``` : dump details
 - ```sh --strict``` : warnings also give exit code 1
 - ```sh --diagnostics <file>``` : write the error/warning report as json
+
+- ```sh --check-layout``` : warn when a visible component crosses a page edge during ```sh check```
+- ```sh --dump-styles``` : include winning properties, their selectors and source files in the layout of a render dump, for example ```sh pdf --dump-styles --pages=1 -o layout.tson```
 
 ##) CHAINING
 

@@ -46,6 +46,8 @@ public class GenerateActionOptions extends ActionOptions {
     public boolean dumpWithImage;
     /** dump: do not ask extensions for extra semantic infos, capture paint primitives only */
     public boolean dumpNoInfos;
+    public boolean dumpStyles;
+    public boolean checkLayout;
 
     public GenerateActionOptions() {
         super(Action.GENERATE);
@@ -79,6 +81,8 @@ public class GenerateActionOptions extends ActionOptions {
         c.dumpLevel = dumpLevel;
         c.dumpWithImage = dumpWithImage;
         c.dumpNoInfos = dumpNoInfos;
+        c.dumpStyles = dumpStyles;
+        c.checkLayout = checkLayout;
         return c;
     }
 }

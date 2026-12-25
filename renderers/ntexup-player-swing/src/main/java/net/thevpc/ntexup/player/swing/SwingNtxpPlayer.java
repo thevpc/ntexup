@@ -22,6 +22,8 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
@@ -58,6 +60,7 @@ public class SwingNtxpPlayer {
 
     private int page;
     private int sample;
+    private int step;
     private boolean fullScreen;
     private Rectangle windowedBounds;
 
@@ -67,6 +70,14 @@ public class SwingNtxpPlayer {
         this.frame = new JFrame("ntexup");
         this.stage = new Stage();
         this.frame.setContentPane(stage);
+        stage.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent event) {
+                if (SwingUtilities.isLeftMouseButton(event)) {
+                    navigate(event.isShiftDown() ? -1 : 1);
+                }
+            }
+        });
         this.frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         this.timer = new Timer((int) container.periodMillis(), e -> tick());
     }
@@ -190,17 +201,40 @@ public class SwingNtxpPlayer {
         @Override
         public void actionPerformed(java.awt.event.ActionEvent e) {
             int last = container.pageCount() - 1;
-            int to = absolute ? target : page + target;
-            showPage(Math.min(Math.max(to, 0), last));
+            if (absolute) {
+                showPage(Math.min(Math.max(target, 0), last));
+            } else {
+                navigate(target);
+            }
+        }
+    }
+
+    private void navigate(int direction) {
+        int next = step + direction;
+        if (next >= 0 && next < container.stepStarts(page).size()) {
+            showStep(next, direction < 0);
+        } else if (page + direction >= 0 && page + direction < container.pageCount()) {
+            showPage(page + direction, direction < 0);
         }
     }
 
     private void showPage(int index) {
+        showPage(index, false);
+    }
+
+    private void showPage(int index, boolean backwards) {
         page = index;
-        sample = 0;
         container.frames(index);
         container.prefetch(index);
-        if (container.animated() && container.page(index).frames() > 1) {
+        showStep(backwards ? container.stepStarts(index).size() - 1 : 0, backwards);
+    }
+
+    private void showStep(int target, boolean backwards) {
+        step = target;
+        List<Integer> starts = container.stepStarts(page);
+        int end = step + 1 < starts.size() ? starts.get(step + 1) : container.page(page).frames();
+        sample = backwards ? end - 1 : starts.get(step);
+        if (container.animated() && container.frameIndex(page, step, sample + 1) != sample) {
             timer.restart();
         } else {
             timer.stop();
@@ -214,7 +248,7 @@ public class SwingNtxpPlayer {
      * counts samples; a page that settles simply stops.
      */
     private void tick() {
-        if (container.frameIndex(page, sample + 1) == container.frameIndex(page, sample)) {
+        if (container.frameIndex(page, step, sample + 1) == container.frameIndex(page, step, sample)) {
             //the archive has no later frame for this page: hold this one
             timer.stop();
             return;
@@ -295,7 +329,7 @@ public class SwingNtxpPlayer {
             if (frames.isEmpty()) {
                 return;
             }
-            int index = Math.min(container.frameIndex(page, sample), frames.size() - 1);
+            int index = Math.min(container.frameIndex(page, step, sample), frames.size() - 1);
             double scale = Math.min(getWidth() / (double) container.width(),
                     getHeight() / (double) container.height());
             if (!Double.isFinite(scale) || scale <= 0) {
