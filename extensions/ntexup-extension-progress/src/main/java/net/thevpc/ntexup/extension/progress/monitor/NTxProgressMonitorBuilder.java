@@ -4,6 +4,7 @@ import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
 import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.engine.NTxNodeBuilderContext;
 import net.thevpc.ntexup.api.eval.NTxValue;
+import net.thevpc.ntexup.api.eval.NTxValueByType;
 import net.thevpc.ntexup.api.extension.NTxNodeBuilder;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
 import net.thevpc.ntexup.api.util.NTxUtils;
@@ -62,7 +63,7 @@ public class NTxProgressMonitorBuilder implements NTxNodeBuilder {
         NTxProgressRegistry registry = NTxProgressRegistryHolder.get(doc);
         if (registry == null) {
             // No registry — treat as empty
-            handleEmpty(rendererContext, bounds, node);
+            handleEmpty(rendererContext, bounds);
             return;
         }
 
@@ -72,7 +73,7 @@ public class NTxProgressMonitorBuilder implements NTxNodeBuilder {
 
         // on-empty handling
         if (bindings.isEmpty()) {
-            handleEmpty(rendererContext, bounds, node);
+            handleEmpty(rendererContext, bounds);
             return;
         }
 
@@ -87,7 +88,7 @@ public class NTxProgressMonitorBuilder implements NTxNodeBuilder {
 
         // on-complete handling: hide when done
         if (allDone) {
-            String onComplete = readString(node, "on-complete", "hold");
+            String onComplete = NTxValueByType.getStringOrName(rendererContext, "on-complete").orElse("hold");
             if ("hide".equals(onComplete)) {
                 return;
             }
@@ -98,9 +99,9 @@ public class NTxProgressMonitorBuilder implements NTxNodeBuilder {
         boolean aggregate = readBoolean(node, "aggregate");
 
         if (aggregate) {
-            renderAggregate(rendererContext, bounds, bindings, weights, node);
+            renderAggregate(rendererContext, bounds, bindings, weights);
         } else {
-            renderPerUnit(rendererContext, bounds, bindings, weights, node);
+            renderPerUnit(rendererContext, bounds, bindings, weights);
         }
 
         // Ask the hosting view for another frame while any binding is still pending;
@@ -110,24 +111,22 @@ public class NTxProgressMonitorBuilder implements NTxNodeBuilder {
         }
     }
 
-    private void handleEmpty(NTxRendererContext rendererContext, NTxBounds2D bounds, NTxNode node) {
-        String onEmpty = readString(node, "on-empty", "hide");
+    private void handleEmpty(NTxRendererContext rendererContext, NTxBounds2D bounds) {
+        String onEmpty = NTxValueByType.getStringOrName(rendererContext, "on-empty").orElse("hide");
         if ("idle".equals(onEmpty)) {
             renderIdle(rendererContext, bounds);
         }
     }
 
     private void renderAggregate(NTxRendererContext rendererContext, NTxBounds2D bounds,
-                                 List<NTxPendingBinding> bindings, Map<String, Double> weights,
-                                 NTxNode node) {
+                                 List<NTxPendingBinding> bindings, Map<String, Double> weights) {
         NTxProgress aggregated = NTxProgressAggregator.aggregate(bindings, weights);
         if (aggregated == null) return;
-        renderAsSkin(rendererContext, bounds, aggregated, node);
+        renderAsSkin(rendererContext, bounds, aggregated);
     }
 
     private void renderPerUnit(NTxRendererContext rendererContext, NTxBounds2D bounds,
-                               List<NTxPendingBinding> bindings, Map<String, Double> weights,
-                               NTxNode node) {
+                               List<NTxPendingBinding> bindings, Map<String, Double> weights) {
         int count = bindings.size();
         if (count == 0) return;
 
@@ -151,14 +150,14 @@ public class NTxProgressMonitorBuilder implements NTxNodeBuilder {
                     bounds.minX(), y,
                     bounds.widthX(), unitHeight);
 
-            renderAsSkin(rendererContext, unitBounds, progress, node);
+            renderAsSkin(rendererContext, unitBounds, progress);
             y += unitHeight + spacing;
         }
     }
 
     private void renderAsSkin(NTxRendererContext rendererContext, NTxBounds2D bounds,
-                              NTxProgress progress, NTxNode sourceNode) {
-        String skinId = readString(sourceNode, "skin", "bar");
+                              NTxProgress progress) {
+        String skinId = NTxValueByType.getStringOrName(rendererContext, "skin").orElse("bar");
         NTxProgressSkin skin = NTxProgressSkinRegistry.getInstance().get(skinId);
         if (skin != null) {
             skin.render(rendererContext.graphics(), bounds, progress, true);
@@ -167,7 +166,7 @@ public class NTxProgressMonitorBuilder implements NTxNodeBuilder {
 
     private void renderIdle(NTxRendererContext rendererContext, NTxBounds2D bounds) {
         NTxProgress idle = NTxProgress.INDETERMINATE;
-        renderAsSkin(rendererContext, bounds, idle, rendererContext.node());
+        renderAsSkin(rendererContext, bounds, idle);
     }
 
     // --- Property readers ---
@@ -257,9 +256,4 @@ public class NTxProgressMonitorBuilder implements NTxNodeBuilder {
         return NTxValue.of(raw).asBoolean().orElse(false);
     }
 
-    private String readString(NTxNode node, String name, String defaultValue) {
-        Object raw = node.getPropertyValue(name).orNull();
-        if (raw == null) return defaultValue;
-        return NTxValue.of(raw).asStringOrName().orElse(defaultValue);
-    }
 }

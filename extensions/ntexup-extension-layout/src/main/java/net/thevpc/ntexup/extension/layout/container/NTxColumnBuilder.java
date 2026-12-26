@@ -9,7 +9,6 @@ import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.node.NTxNodeType;
 import net.thevpc.ntexup.api.document.style.NTxProp;
 import net.thevpc.ntexup.api.document.style.NTxPropName;
-import net.thevpc.ntexup.api.document.style.NTxProperties;
 import net.thevpc.ntexup.api.engine.NTxNodeBuilderContext;
 import net.thevpc.ntexup.api.extension.NTxNodeBuilder;
 import net.thevpc.ntexup.api.parser.NTxAllArgumentReader;
@@ -21,7 +20,6 @@ import net.thevpc.nuts.elem.NElement;
  * @author vpc
  */
 public class NTxColumnBuilder implements NTxNodeBuilder {
-    NTxProperties defaultStyles = new NTxProperties();
 
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
@@ -48,7 +46,6 @@ public class NTxColumnBuilder implements NTxNodeBuilder {
 
 
     public NTxBounds2D selfBounds(NTxRendererContext rendererContext) {
-        rendererContext = rendererContext.withDefaultStyles(defaultStyles);
         NTxNode node = rendererContext.node();
         NTxBounds2D expectedBounds = rendererContext.defaultSelfBounds2D();
         NTxGridRendererHelper h = new NTxGridRendererHelper(node.children());
@@ -56,7 +53,6 @@ public class NTxColumnBuilder implements NTxNodeBuilder {
     }
 
     public void renderMain(NTxRendererContext ctx) {
-        ctx = ctx.withDefaultStyles(defaultStyles);
         NTxBounds2D expectedBounds = ctx.selfBounds2D();
         NTxGridRendererHelper h = new NTxGridRendererHelper(ctx.node().children());
         h.render(ctx, expectedBounds);

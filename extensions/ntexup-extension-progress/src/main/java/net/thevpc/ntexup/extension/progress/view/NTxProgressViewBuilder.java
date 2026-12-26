@@ -1,9 +1,8 @@
 package net.thevpc.ntexup.extension.progress.view;
 
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
-import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.engine.NTxNodeBuilderContext;
-import net.thevpc.ntexup.api.eval.NTxValue;
+import net.thevpc.ntexup.api.eval.NTxValueByType;
 import net.thevpc.ntexup.api.extension.NTxNodeBuilder;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
 import net.thevpc.ntexup.extension.progress.model.NTxProgress;
@@ -39,16 +38,13 @@ public class NTxProgressViewBuilder implements NTxNodeBuilder {
     }
 
     public void render(NTxRendererContext rendererContext) {
-        NTxNode node = rendererContext.node();
         NTxBounds2D bounds = rendererContext.selfBounds2D();
 
         // Read properties
-        double value = readValue(node, "value");
-        boolean indeterminate = readBoolean(node, "indeterminate");
-        NDuration eta = readDuration(node, "eta");
-        NDuration elapsed = readDuration(node, "elapsed");
-        String skinId = readString(node, "skin", "progressbar");
-        String onComplete = readString(node, "on-complete", "hold");
+        double value = NTxValueByType.getDouble(rendererContext, "value").orElse(Double.NaN);
+        boolean indeterminate = NTxValueByType.getBoolean(rendererContext, "indeterminate").orElse(false);
+        NDuration eta = readDuration(rendererContext, "eta");
+        NDuration elapsed = readDuration(rendererContext, "elapsed");
 
         // Validate and clamp value
         value = NTxProgress.clampValue(value);
@@ -70,7 +66,7 @@ public class NTxProgressViewBuilder implements NTxNodeBuilder {
 
         // Completion handling
         if (!indeterminate && value >= 1.0) {
-            switch (onComplete) {
+            switch (NTxValueByType.getStringOrName(rendererContext, "on-complete").orElse("hold")) {
                 case "hide":
                     // Don't render at all
                     return;
@@ -88,37 +84,15 @@ public class NTxProgressViewBuilder implements NTxNodeBuilder {
 
     private void renderSkin(NTxRendererContext rendererContext, NTxBounds2D bounds,
                             NTxProgress progress, boolean animating) {
-        NTxNode node = rendererContext.node();
-        String skinId = readString(node, "skin", "progressbar");
+        String skinId = NTxValueByType.getStringOrName(rendererContext, "skin").orElse("progressbar");
         NTxProgressSkin skin = NTxProgressSkinRegistry.getInstance().get(skinId);
         if (skin != null) {
             skin.render(rendererContext.graphics(), bounds, progress, animating);
         }
     }
 
-    // --- Property readers ---
-
-    private double readValue(NTxNode node, String name) {
-        Object raw = node.getPropertyValue(name);
-        if (raw == null) return Double.NaN;
-        return NTxValue.of(raw).asDouble().orElse(Double.NaN);
-    }
-
-    private boolean readBoolean(NTxNode node, String name) {
-        Object raw = node.getPropertyValue(name);
-        if (raw == null) return false;
-        return NTxValue.of(raw).asBoolean().orElse(false);
-    }
-
-    private NDuration readDuration(NTxNode node, String name) {
-        Object raw = node.getPropertyValue(name);
-        if (raw == null) return null;
-        return NTxValue.of(raw).as(NDuration.class).orElse(null);
-    }
-
-    private String readString(NTxNode node, String name, String defaultValue) {
-        Object raw = node.getPropertyValue(name);
-        if (raw == null) return defaultValue;
-        return NTxValue.of(raw).asStringOrName().orElse(defaultValue);
+    private NDuration readDuration(NTxRendererContext ctx, String name) {
+        String value = NTxValueByType.getStringOrName(ctx, name).orNull();
+        return value == null ? null : NDuration.of(value).orNull();
     }
 }

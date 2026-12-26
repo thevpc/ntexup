@@ -11,7 +11,6 @@ import net.thevpc.ntexup.api.document.node.NTxNodeType;
 import net.thevpc.ntexup.api.document.style.DefaultNTxNodeSelector;
 import net.thevpc.ntexup.api.document.style.NTxProp;
 import net.thevpc.ntexup.api.document.style.NTxPropName;
-import net.thevpc.ntexup.api.document.style.NTxProperties;
 import net.thevpc.ntexup.api.document.style.NTxStyleRule;
 import net.thevpc.ntexup.api.document.style.NTxStyleRuleSelectorItem;
 import net.thevpc.ntexup.api.engine.NTxEngine;
@@ -213,20 +212,6 @@ public class NTxListHelper {
     // ------------------------------------------------------------------------
     // tree flattening
     // ------------------------------------------------------------------------
-
-    // Pass only typography to items and generated markers. Dimensions and padding belong to the list box.
-    public static NTxRendererContext withItemDefaults(NTxRendererContext ctx) {
-        NTxProperties defaults = new NTxProperties();
-        for (String name : List.of(NTxPropName.FONT_SIZE, NTxPropName.FONT_FAMILY, NTxPropName.FONT_BOLD,
-                NTxPropName.FONT_ITALIC, NTxPropName.FONT_UNDERLINED, NTxPropName.FONT_STRIKE,
-                NTxPropName.LETTER_SPACING, NTxPropName.COLOR, NTxPropName.TEXT_ALIGN, NTxPropName.TEXT_WRAP)) {
-            NElement value = ctx.computePropertyValue(name).orNull();
-            if (value != null) {
-                defaults.set(name, value);
-            }
-        }
-        return ctx.withDefaultStyles(defaults);
-    }
 
     public static List<NodeWithIndent> build(NTxNode p, boolean ordered, NTxRendererContext ctx) {
         List<NodeWithIndent> all = new ArrayList<>();

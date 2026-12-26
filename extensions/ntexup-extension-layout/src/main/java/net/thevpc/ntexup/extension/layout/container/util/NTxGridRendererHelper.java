@@ -32,6 +32,7 @@ public class NTxGridRendererHelper {
     }
 
     public NTxBounds2D computeBound(NTxNode p, NTxRendererContext ctx, NTxBounds2D expectedBounds) {
+        ctx = NTxValueByName.withTextDefaults(ctx);
         NTxGridRendererHelper.ComputePositionsResult r = computePositions(p, expectedBounds, ctx);
         if (r.fit) {
             return NTxBounds2D.ofWidth(r.xOffset, r.yOffset, r.childrenWidth, r.childrenHeight);
@@ -60,6 +61,7 @@ public class NTxGridRendererHelper {
     }
 
     public void render(NTxRendererContext ctx, NTxBounds2D expectedBounds) {
+        ctx = NTxValueByName.withTextDefaults(ctx);
         if (ctx.isDry()) {
             return;
         }

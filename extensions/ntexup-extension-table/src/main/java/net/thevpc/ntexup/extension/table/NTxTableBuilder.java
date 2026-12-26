@@ -129,11 +129,12 @@ public class NTxTableBuilder implements NTxNodeBuilder {
             NTxBounds2D rect = NTxBounds2D.ofWidth(x0, ys[r], m.tableWidth, rowHeights[r]);
             rendererContext.resolveNode(rowNodes.get(r), rect).paintBackground(rect);
         }
+        NTxRendererContext tableCtx = NTxValueByName.withTextDefaults(rendererContext);
         NTxLayoutProbe probe = rendererContext.layoutProbe();
         boolean grid = rendererContext.requireDrawGrid();
         for (int r = 0; r < rows; r++) {
             NTxBounds2D rowRect = NTxBounds2D.ofWidth(x0, ys[r], m.tableWidth, rowHeights[r]);
-            NTxRendererContext rowCtx = rendererContext.resolveNode(rowNodes.get(r), rowRect);
+            NTxRendererContext rowCtx = NTxValueByName.withTextDefaults(tableCtx.resolveNode(rowNodes.get(r), rowRect));
             for (NTxNode cell : rowNodes.get(r).children()) {
                 int c = column(cell);
                 int endCol = c + colSpan(cell);
@@ -141,7 +142,7 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 double width = xs[endCol] - xs[c];
                 double height = ys[endRow] - ys[r];
                 NTxBounds2D rect = NTxBounds2D.ofWidth(xs[c], ys[r], width, height);
-                NTxRendererContext cellCtx = rowCtx.resolveNode(cell, rect);
+                NTxRendererContext cellCtx = NTxValueByName.withTextDefaults(rowCtx.resolveNode(cell, rect));
                 cellCtx.paintBackground(rect);
                 NTxMargin inset = NTxValueByName.getPadding(cellCtx);
                 double left = padding.getLeft() + inset.getLeft();
@@ -361,6 +362,7 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         double[] rowHeights = new double[rows];
         Arrays.fill(colWidths, horizontalPadding);
         Arrays.fill(rowHeights, verticalPadding);
+        ctx = NTxValueByName.withTextDefaults(ctx);
         // Size ordinary cells first. Merged cells need only the additional
         // space beyond what the individual rows and columns already provide.
         for (boolean merged : new boolean[]{false, true}) {
@@ -372,7 +374,7 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 }
             }
             for (int r = 0; r < rows; r++) {
-                NTxRendererContext rowCtx = ctx.resolveNode(rowNodes.get(r), probe);
+                NTxRendererContext rowCtx = NTxValueByName.withTextDefaults(ctx.resolveNode(rowNodes.get(r), probe));
                 for (NTxNode cell : rowNodes.get(r).children()) {
                     int c = column(cell);
                     int w = colSpan(cell);
@@ -380,13 +382,10 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                     if (merged != (w > 1 || h > 1)) {
                         continue;
                     }
-                    NTxRendererContext cellCtx = rowCtx.resolveNode(cell, probe);
+                    NTxRendererContext cellCtx = NTxValueByName.withTextDefaults(rowCtx.resolveNode(cell, probe));
                     double width = 0;
                     double height = 0;
                     for (NTxNode content : cell.children()) {
-                        if (cell.getProperty(NTxPropName.VALUE).isPresent() && cellCtx.getFontSize() > 0) {
-                            content.setProperty(NTxPropName.FONT_SIZE, NElement.ofDouble(cellCtx.getFontSize(), "px"));
-                        }
                         NTxBounds2D size = contentSize(cellCtx, content, ctx.parentBounds2D(), cols, rows);
                         width = Math.max(width, Math.ceil(size.widthX()) + 1);
                         height = Math.max(height, size.widthY());

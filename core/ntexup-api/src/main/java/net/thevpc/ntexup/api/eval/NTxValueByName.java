@@ -18,10 +18,36 @@ import net.thevpc.nuts.elem.NNumberElement;
 import net.thevpc.nuts.util.NOptional;
 
 import java.awt.*;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 public class NTxValueByName {
+    private static final List<String> TEXT_DEFAULTS = List.of(
+            NTxPropName.FONT_SIZE, NTxPropName.FONT_FAMILY, NTxPropName.FONT_BOLD,
+            NTxPropName.FONT_ITALIC, NTxPropName.FONT_UNDERLINED, NTxPropName.FONT_STRIKE,
+            NTxPropName.LETTER_SPACING, NTxPropName.COLOR, NTxPropName.TEXT_ALIGN, NTxPropName.TEXT_WRAP);
+
+    /** Supply the container typography as a fallback without passing its box geometry to children. */
+    public static NTxRendererContext withTextDefaults(NTxRendererContext ctx) {
+        NTxProperties defaults = new NTxProperties();
+        for (String name : TEXT_DEFAULTS) {
+            NElement value = ctx.computePropertyValue(name).orNull();
+            if (value != null) {
+                // Percentages refer to the container's available space. A child may
+                // be measured in a temporary box before its final size is known.
+                if (NTxPropName.FONT_SIZE.equals(name) && value.isNumber()) {
+                    double px = ctx.getFontSize();
+                    if (px > 0 && Double.isFinite(px)) {
+                        value = NElement.ofDouble(px, "px");
+                    }
+                }
+                defaults.set(name, value);
+            }
+        }
+        return ctx.withDefaultStyles(defaults);
+    }
+
     public static final boolean AUTO_FORCE = false;
 
     public static NOptional<Paint> getColorProperty(String propName, NTxRendererContext ctx) {

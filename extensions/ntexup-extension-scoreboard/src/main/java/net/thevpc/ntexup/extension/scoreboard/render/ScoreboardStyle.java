@@ -1,6 +1,9 @@
 package net.thevpc.ntexup.extension.scoreboard.render;
 
 import net.thevpc.ntexup.api.document.node.NTxNode;
+import net.thevpc.ntexup.api.document.style.NTxProp;
+import net.thevpc.ntexup.api.document.style.NTxStyleRule;
+import net.thevpc.ntexup.api.renderer.NTxRendererContext;
 import net.thevpc.ntexup.api.document.style.NTxPropName;
 import net.thevpc.ntexup.api.eval.NTxValue;
 import net.thevpc.nuts.elem.NElement;
@@ -11,9 +14,10 @@ import java.awt.Color;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
- * All customizable knobs of the scoreboard, resolved from node properties.
+ * Scoreboard presentation settings resolved from the theme, style rules and local properties.
  *
  * <p>Only this class knows about property names: the renderer works with a
  * plain immutable-ish style object, which keeps the drawing code readable.</p>
@@ -86,27 +90,47 @@ public final class ScoreboardStyle {
     public String dataFormat;
 
     public static ScoreboardStyle read(NTxNode node) {
+        return read(name -> node.getPropertyValue(name).orNull());
+    }
+
+    public static ScoreboardStyle read(NTxRendererContext ctx) {
+        return read(name -> {
+            NTxProp property = ctx.engine().computeProperty(ctx.node(), name).orNull();
+            if (property == null) {
+                return null;
+            }
+            // Preserve the theme's contrast and font when only the global engine reset matches.
+            for (NTxStyleRule rule : ctx.engine().getDefaultStyles()) {
+                if (rule.styles().get(property.getName()).orNull() == property) {
+                    return null;
+                }
+            }
+            return ctx.evalExpression(property.getValue()).orNull();
+        });
+    }
+
+    private static ScoreboardStyle read(Function<String, NElement> properties) {
         ScoreboardStyle s = new ScoreboardStyle();
-        s.theme = firstString(node, "theme", "variant").orElse("dark").toLowerCase();
-        s.fontFamily = firstString(node, NTxPropName.FONT_FAMILY, "font", "font-name").orElse(Font.SANS_SERIF);
-        s.iconPath = firstString(node, "icon", "logo", "image").orElse(null);
-        s.unit = firstString(node, "unit", "suffix").orElse("");
-        s.scoreFormat = firstString(node, "score-format", "format-score", "number-format").orElse(null);
-        s.dataFormat = firstString(node, "format", "data-format", "dataformat").orElse(null);
-        s.showTitle = firstBool(node, true, "show-title", "title-visible");
-        s.showSubtitle = firstBool(node, true, "show-subtitle", "subtitle-visible");
-        s.showRank = firstBool(node, true, "show-rank", "rank");
-        s.showScore = firstBool(node, true, "show-score", "show-value", "show-values");
-        s.showUnit = firstBool(node, !s.unit.isEmpty(), "show-unit");
-        s.sort = firstBool(node, true, "sort", "sorted");
-        s.pulse = firstBool(node, false, "pulse", "glow");
-        s.duration = firstDouble(node, "duration", "animation-duration", "reveal-duration").orElse(2.6);
-        s.stagger = firstDouble(node, "stagger", "row-stagger", "delay").orElse(0.07);
-        s.pulseDuration = firstDouble(node, "pulse-duration", "glow-duration").orElse(2.5);
-        s.max = firstDouble(node, "max", "max-score", "maximum").orElse(-1.0);
-        s.gapRatio = firstDouble(node, "gap", "row-gap").orElse(0.16);
-        s.cornerRatio = firstDouble(node, "radius", "corner-radius", "row-radius").orElse(0.34);
-        s.limit = firstInt(node, "limit", "top", "max-rows").orElse(-1);
+        s.theme = firstString(properties, "theme", "variant").orElse("dark").toLowerCase();
+        s.fontFamily = firstString(properties, NTxPropName.FONT_FAMILY, "font", "font-name").orElse(Font.SANS_SERIF);
+        s.iconPath = firstString(properties, "icon", "logo", "image").orElse(null);
+        s.unit = firstString(properties, "unit", "suffix").orElse("");
+        s.scoreFormat = firstString(properties, "score-format", "format-score", "number-format").orElse(null);
+        s.dataFormat = firstString(properties, "format", "data-format", "dataformat").orElse(null);
+        s.showTitle = firstBool(properties, true, "show-title", "title-visible");
+        s.showSubtitle = firstBool(properties, true, "show-subtitle", "subtitle-visible");
+        s.showRank = firstBool(properties, true, "show-rank", "rank");
+        s.showScore = firstBool(properties, true, "show-score", "show-value", "show-values");
+        s.showUnit = firstBool(properties, !s.unit.isEmpty(), "show-unit");
+        s.sort = firstBool(properties, true, "sort", "sorted");
+        s.pulse = firstBool(properties, false, "pulse", "glow");
+        s.duration = firstDouble(properties, "duration", "animation-duration", "reveal-duration").orElse(2.6);
+        s.stagger = firstDouble(properties, "stagger", "row-stagger", "delay").orElse(0.07);
+        s.pulseDuration = firstDouble(properties, "pulse-duration", "glow-duration").orElse(2.5);
+        s.max = firstDouble(properties, "max", "max-score", "maximum").orElse(-1.0);
+        s.gapRatio = firstDouble(properties, "gap", "row-gap").orElse(0.16);
+        s.cornerRatio = firstDouble(properties, "radius", "corner-radius", "row-radius").orElse(0.34);
+        s.limit = firstInt(properties, "limit", "top", "max-rows").orElse(-1);
         if (s.duration < 0.05) {
             s.duration = 0.05;
         }
@@ -127,7 +151,7 @@ public final class ScoreboardStyle {
         }
 
         applyTheme(s);
-        applyOverrides(node, s);
+        applyOverrides(properties, s);
         return s;
     }
 
@@ -190,51 +214,51 @@ public final class ScoreboardStyle {
         }
     }
 
-    private static void applyOverrides(NTxNode node, ScoreboardStyle s) {
-        Color bg = firstColor(node, NTxPropName.BACKGROUND_COLOR, "background", "bg-color");
+    private static void applyOverrides(Function<String, NElement> properties, ScoreboardStyle s) {
+        Color bg = firstColor(properties, NTxPropName.BACKGROUND_COLOR, "background", "bg-color");
         if (bg != null) {
             s.backgroundColor = bg;
             s.background2Color = mix(bg, bg.darker(), 0.35);
         }
-        Color fg = firstColor(node, NTxPropName.COLOR, NTxPropName.FOREGROUND_COLOR, "foreground");
+        Color fg = firstColor(properties, NTxPropName.COLOR, NTxPropName.FOREGROUND_COLOR, "foreground");
         if (fg != null) {
             s.titleColor = fg;
             s.subtitleColor = withAlpha(fg, 180);
         }
-        Color accent = firstColor(node, "accent", "accent-color");
+        Color accent = firstColor(properties, "accent", "accent-color");
         if (accent != null) {
             s.accentColor = accent;
         }
-        Color bar = firstColor(node, "bar-color", "barcolor");
+        Color bar = firstColor(properties, "bar-color", "barcolor");
         if (bar != null) {
             s.barColor = bar;
         }
         s.barColor = s.barColor == null ? s.accentColor : s.barColor;
-        Color track = firstColor(node, "track-color", "trackcolor", "bar-background", "bar-background-color");
+        Color track = firstColor(properties, "track-color", "trackcolor", "bar-background", "bar-background-color");
         if (track != null) {
             s.trackColor = track;
         }
-        Color title = firstColor(node, "title-color", "titlecolor");
+        Color title = firstColor(properties, "title-color", "titlecolor");
         if (title != null) {
             s.titleColor = title;
         }
-        Color subtitle = firstColor(node, "subtitle-color", "subtitlecolor");
+        Color subtitle = firstColor(properties, "subtitle-color", "subtitlecolor");
         if (subtitle != null) {
             s.subtitleColor = subtitle;
         }
-        Color name = firstColor(node, "name-color", "namecolor");
+        Color name = firstColor(properties, "name-color", "namecolor");
         if (name != null) {
             s.nameColor = name;
         }
-        Color score = firstColor(node, "score-color", "scorecolor");
+        Color score = firstColor(properties, "score-color", "scorecolor");
         if (score != null) {
             s.scoreColor = score;
         }
-        Color rank = firstColor(node, "rank-color", "rankcolor");
+        Color rank = firstColor(properties, "rank-color", "rankcolor");
         if (rank != null) {
             s.rankColor = rank;
         }
-        Color[] palette = readPalette(node, "palette", "colors", "row-colors", "bar-colors");
+        Color[] palette = readPalette(properties, "palette", "colors", "row-colors", "bar-colors");
         if (palette != null && palette.length > 0) {
             s.palette = palette;
         }
@@ -321,9 +345,9 @@ public final class ScoreboardStyle {
         return Math.max(0, Math.min(255, v));
     }
 
-    private static Color firstColor(NTxNode node, String... names) {
+    private static Color firstColor(Function<String, NElement> properties, String... names) {
         for (String name : names) {
-            NElement e = NTxValue.ofProp(node, name).asElement().orElse(null);
+            NElement e = properties.apply(name);
             if (e != null && !e.isNull()) {
                 Color c = NTxValue.of(e).asColor().orElse(null);
                 if (c != null) {
@@ -334,9 +358,9 @@ public final class ScoreboardStyle {
         return null;
     }
 
-    private static Color[] readPalette(NTxNode node, String... names) {
+    private static Color[] readPalette(Function<String, NElement> properties, String... names) {
         for (String name : names) {
-            NElement e = NTxValue.ofProp(node, name).asElement().orElse(null);
+            NElement e = properties.apply(name);
             if (e == null || e.isNull()) {
                 continue;
             }
@@ -367,9 +391,9 @@ public final class ScoreboardStyle {
         return null;
     }
 
-    private static java.util.Optional<String> firstString(NTxNode node, String... names) {
+    private static java.util.Optional<String> firstString(Function<String, NElement> properties, String... names) {
         for (String name : names) {
-            NElement e = NTxValue.ofProp(node, name).asElement().orElse(null);
+            NElement e = properties.apply(name);
             if (e != null && !e.isNull()) {
                 if (e.isAnyString()) {
                     String s = e.asStringValue().orElse("");
@@ -387,9 +411,9 @@ public final class ScoreboardStyle {
         return java.util.Optional.empty();
     }
 
-    private static java.util.Optional<Double> firstDouble(NTxNode node, String... names) {
+    private static java.util.Optional<Double> firstDouble(Function<String, NElement> properties, String... names) {
         for (String name : names) {
-            NElement e = NTxValue.ofProp(node, name).asElement().orElse(null);
+            NElement e = properties.apply(name);
             if (e != null && !e.isNull()) {
                 Double d = e.asDoubleValue().orElse(null);
                 if (d == null && e.isAnyString()) {
@@ -403,14 +427,14 @@ public final class ScoreboardStyle {
         return java.util.Optional.empty();
     }
 
-    private static java.util.Optional<Integer> firstInt(NTxNode node, String... names) {
-        java.util.Optional<Double> d = firstDouble(node, names);
+    private static java.util.Optional<Integer> firstInt(Function<String, NElement> properties, String... names) {
+        java.util.Optional<Double> d = firstDouble(properties, names);
         return d.map(Double::intValue);
     }
 
-    private static boolean firstBool(NTxNode node, boolean defaultValue, String... names) {
+    private static boolean firstBool(Function<String, NElement> properties, boolean defaultValue, String... names) {
         for (String name : names) {
-            NElement e = NTxValue.ofProp(node, name).asElement().orElse(null);
+            NElement e = properties.apply(name);
             if (e != null && !e.isNull()) {
                 Boolean b = e.asBooleanValue().orElse(null);
                 if (b != null) {

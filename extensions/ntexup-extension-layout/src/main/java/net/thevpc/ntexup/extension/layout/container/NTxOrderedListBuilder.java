@@ -30,7 +30,7 @@ public class NTxOrderedListBuilder implements NTxNodeBuilder {
     }
 
     public NTxBounds2D selfBounds(NTxRendererContext rendererContext) {
-        rendererContext = NTxListHelper.withItemDefaults(rendererContext);
+        rendererContext = NTxValueByName.withTextDefaults(rendererContext);
         NTxNode node = rendererContext.node();
         List<NTxListHelper.NodeWithIndent> all = NTxListHelper.build(node, true, rendererContext);
         NTxBounds2D expectedBounds = null;
@@ -57,7 +57,7 @@ public class NTxOrderedListBuilder implements NTxNodeBuilder {
     }
 
     public void renderMain(NTxRendererContext rendererContext) {
-        rendererContext = NTxListHelper.withItemDefaults(rendererContext);
+        rendererContext = NTxValueByName.withTextDefaults(rendererContext);
         NTxBounds2D selfBounds = rendererContext.selfBounds2D();
         if (!rendererContext.isDry()) {
             rendererContext.paintBackground(selfBounds);

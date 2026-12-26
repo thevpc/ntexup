@@ -36,7 +36,7 @@ public final class ScoreboardRenderer {
         if (bounds == null || bounds.widthX() <= 1 || bounds.widthY() <= 1) {
             return;
         }
-        ScoreboardStyle style = ScoreboardStyle.read(ctx.node());
+        ScoreboardStyle style = ScoreboardStyle.read(ctx);
 
         List<ScoreEntry> entries = prepareEntries(model, style);
         if (entries.isEmpty()) {
