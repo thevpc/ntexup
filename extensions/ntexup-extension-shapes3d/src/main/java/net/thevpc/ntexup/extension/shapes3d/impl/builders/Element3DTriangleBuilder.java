@@ -32,7 +32,7 @@ public class Element3DTriangleBuilder implements NtxElement3DNodeParser {
     public NtxElement3D createElement3D(NTxRendererContext rendererContext, NTxBounds2D b, RealToRelativeMapper mapper, NtxElement3DNodeParserFactory parserFactory) {
         NTxNode node = rendererContext.node();
         NTxPoint3D position = NtxShapes3dUtils.resolvePosition3D(node, NTxPropName.POSITION, rendererContext, b).orElse(NTxPoint3D.ofZero());
-        Double thickness = NTxValue.of(node.getPropertyValue("thickness")).asDouble().orNull();
+        Double thickness = NTxValue.of(rendererContext.computePropertyValue("thickness")).asDouble().orNull();
         NTxPoint2D[] points2d = NTx2DUtils.asPoint2DArray(node.getPropertyValue(NTxPropName.POINTS).orNull()).orNull();
         if (points2d != null && points2d.length >= 3) {
             return new NtxElement3DPrism(
@@ -51,8 +51,8 @@ public class Element3DTriangleBuilder implements NtxElement3DNodeParser {
                 }
             }
         }
-        boolean fill = NTxValue.ofProp(node, NTxPropName.FILL_BACKGROUND).asBoolean().orElse(true);
-        boolean contour = NTxValue.ofProp(node, NTxPropName.DRAW_CONTOUR).asBoolean().orElse(true);
+        boolean fill = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.FILL_BACKGROUND)).asBoolean().orElse(true);
+        boolean contour = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.DRAW_CONTOUR)).asBoolean().orElse(true);
         NtxElement3DTriangle r = new NtxElement3DTriangle(points[0], points[1], points[2], fill, contour);
         NtxShapes3dUtils.apply3dProps(node, r, rendererContext, b, fill);
         return r;

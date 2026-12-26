@@ -61,7 +61,7 @@ public class NTxCubicCurveBuilder implements NTxNodeBuilder {
 
             NTxRoutedPath path = NTxBezierRoutedPath.cubic(from, ctrl1, ctrl2, to);
             NTxLabelDecorator.draw(rendererContext, g, path);
-            NTxFlow flow = NTxFlow.parse(node.getPropertyValue("flow").orNull(), rendererContext);
+            NTxFlow flow = NTxFlow.resolve(rendererContext);
             if (flow != null) {
                 NTxFlowDecorator.draw(rendererContext, g, path, flow);
                 var dumpSink = rendererContext.renderDump().orNull();

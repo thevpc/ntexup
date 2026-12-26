@@ -374,6 +374,40 @@ public class TestConnectorDeck {
         return result;
     }
 
+    @Test
+    public void flowAnimationFollowsTheCascadeWithFixedEndpoints() {
+        String deck = "%s\npage{\n"
+                + "  rectangle(name:\"a\", at:(10,20), size:(20,20), draw-contour)\n"
+                + "  rectangle(name:\"b\", at:(300,160), size:(20,20), draw-contour)\n"
+                + "  connector(from:\"a\", to:\"b\", %s)\n}";
+        String flow = "flow:dots(count:3, size:4, period:2, speed:30, reverse, color:red)";
+        String theme = "styles { @pulse { " + flow + " } }";
+        NElement direct = flowOf(deck.formatted("", flow));
+        assertNotNull(direct, "inline flow should be dumped");
+        assertEquals(3, intField(direct, "count"));
+        assertEquals(30.0, doubleField(direct, "speed"), 0.001);
+        assertEquals(direct.toString(), flowOf(deck.formatted(theme, "role:pulse")).toString());
+        assertEquals(direct.toString(), flowOf(deck.formatted(theme, "class:pulse")).toString());
+        NElement override = flowOf(deck.formatted(theme, "role:pulse, flow:dots(count:1, period:5)"));
+        assertEquals(1, intField(override, "count"));
+        assertEquals(5.0, doubleField(override, "period"), 0.001);
+        assertNull(flowOf(deck.formatted("", "")), "an unstyled connector has no flow");
+        NElement a = connectorDump(dumpOf(deck.formatted(theme, "role:pulse")));
+        NElement b = connectorDump(dumpOf(deck.formatted("", flow)));
+        assertEquals(field(field(a, "data"), "points").toString(), field(field(b, "data"), "points").toString());
+    }
+
+    private static NElement dumpOf(String deck) {
+        NTxEngine engine = new DefaultNTxEngine();
+        NTxCompiledDocument doc = engine.loadDocument(
+                new ByteArrayInputStream(deck.getBytes(StandardCharsets.UTF_8)));
+        return renderDump(engine, doc, 400, 300);
+    }
+
+    private static NElement flowOf(String deck) {
+        return field(field(connectorDump(dumpOf(deck)), "data"), "flow");
+    }
+
     private static NElement renderDump(NTxEngine engine, NTxCompiledDocument doc, int width, int height) {
         NTxDocumentStreamRendererConfig cfg = new NTxDocumentStreamRendererConfig()
                 .setPageWidth(width)

@@ -25,18 +25,24 @@ public class NTxFlow {
     public String shape = "circle";
     public boolean staticHide = false;
 
+    static NTxFlow resolve(NTxRendererContext ctx) {
+        // The expression environment also defines a variable named "static".
+        // Cascade the whole declaration, then evaluate values while keeping option keys literal.
+        return parse(ctx.engine().computeProperty(ctx.node(), "flow").map(p -> p.getValue()).orNull(), ctx);
+    }
+
     public static NTxFlow parse(NElement elem, NTxRendererContext ctx) {
-        if (elem == null) {
-            return null;
-        }
-        if (ctx != null) {
+        if (elem != null && ctx != null && !elem.isListOrParametrizedContainer()) {
             elem = ctx.evalExpression(elem).orElse(elem);
+        }
+        if (elem == null || elem.isNull() || (elem.isBoolean() && !elem.asBooleanValue().orElse(true))) {
+            return null;
         }
         NTxFlow f = new NTxFlow();
         if (elem.isListOrParametrizedContainer()) {
             for (NParamOrChild c : elem.asListOrParametrizedContainer().get().paramsOrChildren()) {
                 NElement ce = c.element();
-                if (ctx != null) {
+                if (ctx != null && !ce.isNamedPair()) {
                     ce = ctx.evalExpression(ce).orElse(ce);
                 }
                 if (ce.isNamedPair()) {

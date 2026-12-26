@@ -232,6 +232,32 @@ nodes, choose alternate corridors, or move waypoints around obstacles. Orthogona
 rounded modes only transform the supplied waypoints. Unsupported route names (for example,
 `dijkstra`) log a warning and fall back to sharp waypoint routing.
 
+### Set routing and animation in a theme
+
+Keep the endpoint names on the connector. A role can supply the waypoints,
+routing, corner radius, label and flow. Reuse the role for links that share
+the same path through a diagram.
+
+```tson
+styles {
+    @traffic {
+        via: ((42, 30), (55, 30), (55, 62))
+        route: "rounded", bend-radius: 8
+        flow: dots(count: 3, period: 3, color: red, static: hide)
+    }
+}
+page {
+    rectangle(name: "api", at: (15,30), size: (15,12), draw-contour)
+    rectangle(name: "db", at: (85,62), size: (15,12), draw-contour)
+    connector("api@right", "db@left", role: traffic, label: "request")
+}
+```
+
+An inline `route: "sharp"` replaces the rounded corners and keeps the flow.
+An inline `flow` replaces the whole particle configuration. The same flow rule
+works on lines, polylines and both curve types. With `static: hide`, the PDF
+shows the connection and label while the moving dots appear during playback.
+
 ## Arc
 
 ```tson

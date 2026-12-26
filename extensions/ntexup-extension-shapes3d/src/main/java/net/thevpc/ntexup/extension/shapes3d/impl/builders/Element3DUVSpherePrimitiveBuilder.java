@@ -136,8 +136,8 @@ public class Element3DUVSpherePrimitiveBuilder implements NTxElement3DRenderer, 
         NTxNode node=rendererContext.node();
         NTxPoint3D position = NtxShapes3dUtils.resolvePosition3D(node, NTxPropName.POSITION, rendererContext, b).orElse(NTxPoint3D.ofZero());
         NTxPoint3D radius = NtxShapes3dUtils.resolveDistance(node, "radius", rendererContext, b).orElse(NTxPoint3D.ofOne());
-        int meridians = NTxValue.ofProp(node, "meridians").asInt().orElse(60);
-        int parallels = NTxValue.ofProp(node, "parallels").asInt().orElse(60);
+        int meridians = NTxValue.of(rendererContext.computePropertyValue("meridians")).asInt().orElse(60);
+        int parallels = NTxValue.of(rendererContext.computePropertyValue("parallels")).asInt().orElse(60);
         NtxElement3D r = NTxElement3DFactory.sphereUV(position, radius.x, radius.y, radius.z, meridians, parallels);
         NtxShapes3dUtils.apply3dProps(node, r, rendererContext, b,true);
         return r;

@@ -100,8 +100,8 @@ public class NTxJFreeChartHelper {
             // an explicit color/stroke wins, otherwise the next palette paint is used
             java.awt.Paint nextPaint = supplier.getNextPaint();
             XYItemRenderer seriesRenderer = plot.getRenderer(i);
-            seriesRenderer.setSeriesPaint(0, pd.pld.color != null && pd.color != null ? pd.color : nextPaint);
-            if (pd.pld.stroke != null && pd.stroke != null) {
+            seriesRenderer.setSeriesPaint(0, pd.color != null ? pd.color : nextPaint);
+            if (pd.stroke != null) {
                 seriesRenderer.setSeriesStroke(0, pd.stroke);
             }
         }

@@ -88,8 +88,8 @@ public class NTxScene3dBuilder implements NTxNodeBuilder {
     public void render(NTxRendererContext rendererContext) {
         NTxNode node = rendererContext.node();
         NTxBounds2D bounds2D = rendererContext.selfBounds2D();
-        NTxNumberElement3 realSize = NTx3DUtils.asNumberElement3(NTxValue.ofProp(node, "real-size"),rendererContext).orNull();
-        NTxNumberElement3 realPosition = NTx3DUtils.asNumberElement3(NTxValue.ofProp(node, "real-position"),rendererContext).orNull();
+        NTxNumberElement3 realSize = NTx3DUtils.asNumberElement3(NTxValue.of(rendererContext.computePropertyValue("real-size")),rendererContext).orNull();
+        NTxNumberElement3 realPosition = NTx3DUtils.asNumberElement3(NTxValue.of(rendererContext.computePropertyValue("real-position")),rendererContext).orNull();
         if (realPosition == null) {
             realPosition = NTxNumberElement3.ofZero();
         }
@@ -109,7 +109,7 @@ public class NTxScene3dBuilder implements NTxNodeBuilder {
                 .withRealGlobalBounds3D(realBounds)
                 .withRealBounds3D(realBounds)
         ;
-        NElement c = NTxValue.ofProp(node, "camera").asElement().orNull();
+        NElement c = rendererContext.computePropertyValue("camera").orNull();
         NTxCamera3DImpl camera = null;
         NtxElement3DNodeParserFactory nodeParsersMap = new NtxElement3DNodeParserFactory(rendererContext.engine());
         if (c != null) {
@@ -214,7 +214,7 @@ public class NTxScene3dBuilder implements NTxNodeBuilder {
                 }
             });
         }
-        g.setTransform(NtxShapes3dUtils.resolveTransform(node, bounds2D));
+        g.setTransform(NtxShapes3dUtils.resolveStyledTransform(rendererContext, bounds2D));
         NtxGraphics3DImpl g3 = new NtxGraphics3DImpl(rendererContext.graphics(), rendererContext);
         g3.setMesh(new DefaultNTx3DMesh().configureScene(node, rendererContext));
         g3.setCamera(camera);

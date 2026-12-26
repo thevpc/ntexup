@@ -168,7 +168,7 @@ public class Element3DPrismPrimitiveBuilder implements NTxElement3DRenderer, NTx
     public NtxElement3D createElement3D(NTxRendererContext rendererContext, NTxBounds2D b, RealToRelativeMapper mapper, NtxElement3DNodeParserFactory parserFactory) {
         NTxNode node=rendererContext.node();
         NTxPoint3D position = NtxShapes3dUtils.resolvePosition3D(node, NTxPropName.POSITION, rendererContext, b).orElse(NTxPoint3D.ofZero());
-        double thickness = NTxValue.ofProp(node, "thickness").asDouble().orElse(100.0);
+        double thickness = NTxValue.of(rendererContext.computePropertyValue("thickness")).asDouble().orElse(100.0);
         NTxRegion2D region = NTxElement2DFactory.region(NTxValue.ofProp(node, "region").asElement().orNull()).orNull();
         if(region == null) {
             return null;

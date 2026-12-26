@@ -27,8 +27,8 @@ public class Element3DArcBuilder implements  NtxElement3DNodeParser {
         NTxNode node=rendererContext.node();
         NTxPoint3D from = NtxShapes3dUtils.resolvePosition3D(node, NTxPropName.FROM, rendererContext, b).orElse(NTxPoint3D.ofZero());
         NTxPoint3D to = NtxShapes3dUtils.resolvePosition3D(node, NTxPropName.TO, rendererContext, b).orElse(NTxPoint3D.ofZero());
-        double startAngle = NTxValue.ofProp(node, NTxPropName.START_ANGLE).asDouble().orElse(0.0);
-        double endAngle = NTxValue.ofProp(node, NTxPropName.END_ANGLE).asDouble().orElse(0.0);
+        double startAngle = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.START_ANGLE)).asDouble().orElse(0.0);
+        double endAngle = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.END_ANGLE)).asDouble().orElse(0.0);
         NtxElement3DArc r = new NtxElement3DArc(from, to, startAngle, endAngle);
         NtxShapes3dUtils.apply3dProps(node, r, rendererContext, b,false);
         return r;

@@ -30,7 +30,7 @@ public class Element3DConcatBuilder implements NtxElement3DNodeParser {
         if (r != null) {
             NTxPoint3D position = NtxShapes3dUtils.resolvePosition3D(node, NTxPropName.POSITION, rendererContext, b).orElse(NTxPoint3D.ofZero());
 
-            double thickness = NTxValue.ofProp(node, "thickness").asDouble().orElse(0.0);
+            double thickness = NTxValue.of(rendererContext.computePropertyValue("thickness")).asDouble().orElse(0.0);
             return new NtxElement3DPrism(
                     position,
                     r,

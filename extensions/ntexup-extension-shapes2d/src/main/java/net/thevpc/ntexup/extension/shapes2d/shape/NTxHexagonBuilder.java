@@ -12,10 +12,7 @@ public class NTxHexagonBuilder implements NTxNodeBuilder {
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
         builderContext.id(NTxNodeType.HEXAGON)
-                .renderComponent(this::render)
-                // a regular shape keeps its proportions (like circle) unless the author
-                // sets preserve-aspect-ratio explicitly
-                .initializeNodeAction(NTxPolygonHelper::defaultPreserveAspectRatio);
+                .renderComponent(this::render);
     }
 
     public void render(NTxRendererContext rendererContext) {

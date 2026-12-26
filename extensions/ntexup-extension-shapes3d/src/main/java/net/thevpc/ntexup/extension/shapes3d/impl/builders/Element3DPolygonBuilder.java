@@ -44,8 +44,8 @@ public class Element3DPolygonBuilder implements  NtxElement3DNodeParser {
             );
         }
         NTxPoint3D[] points3d = NtxShapes3dUtils.resolvePositions3D(node, NTxPropName.POINTS, rendererContext,b).get();
-        boolean fill = NTxValue.ofProp(node, NTxPropName.FILL_BACKGROUND).asBoolean().orElse(true);
-        boolean contour = NTxValue.ofProp(node, NTxPropName.DRAW_CONTOUR).asBoolean().orElse(true);
+        boolean fill = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.FILL_BACKGROUND)).asBoolean().orElse(true);
+        boolean contour = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.DRAW_CONTOUR)).asBoolean().orElse(true);
 
         NtxElement3DPolygon r = new NtxElement3DPolygon(points3d, fill, contour);
         NtxShapes3dUtils.apply3dProps(node, r, rendererContext, b,fill);

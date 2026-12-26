@@ -52,16 +52,10 @@ public class Element3DLineBuilder implements NtxElement3DNodeParser {
             }
         }
         NtxShapes3dUtils.apply3dProps(node, r, rendererContext, b,false);
-        NElement labelElem = node.getPropertyValue("label").orNull();
-        if (labelElem == null) {
-            labelElem = node.getPropertyValue("text").orNull();
-        }
+        NElement labelElem = rendererContext.computePropertyValue("label", "text").orNull();
         boolean positionSet = false;
         boolean orientationSet = false;
         if (labelElem != null) {
-            if (rendererContext != null) {
-                labelElem = rendererContext.evalExpression(labelElem).orElse(labelElem);
-            }
             NtxElement3DLineLabel label = new NtxElement3DLineLabel();
             if (labelElem.isAnyString()) {
                 label.setText(labelElem.asStringValue().orNull());

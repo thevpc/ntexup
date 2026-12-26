@@ -2,6 +2,7 @@ package net.thevpc.ntexup.extension.plot2d;
 
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
 import net.thevpc.ntexup.api.eval.NTxValue;
+import net.thevpc.ntexup.api.eval.NTxValueByType;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
 import net.thevpc.ntexup.extension.plot2d.expr.NTxPlotNExprResolver;
 import net.thevpc.ntexup.extension.plot2d.model.NTxDrawContext;
@@ -27,7 +28,10 @@ class NTxDrawContextRenderCompiler {
         boolean zoom = true;
         NDoubleRange minMaxY = NDoubleRange.of();
 
-        Paint color = rendererContext.getLineColor(true);
+        // Leave the palette in charge when no plot-wide ink is supplied.
+        Paint color = NTxValueByType.getPaint(rendererContext, "line-color", "stroke-color").orNull();
+        NElement strokeValue = rendererContext.computePropertyValue("stroke").orNull();
+        Stroke defaultStroke = strokeValue == null ? null : rendererContext.graphics().createStroke(strokeValue);
 
         NTxBounds2D bounds = rendererContext.selfBounds2D();
         NTxDrawContext drawContext = new NTxDrawContext(bounds, xValues, minY, maxY, zoom, minMaxY);
@@ -37,9 +41,8 @@ class NTxDrawContextRenderCompiler {
 
         for (NTxFunctionPlotInfo pld : plotDefinitions) {
             NTxPlot2DData pd = new NTxPlot2DData(pld);
-            if (color instanceof java.awt.Color) {
-                pd.color = (Color) color;
-            }
+            pd.color = color instanceof Color c ? c : null;
+            pd.stroke = defaultStroke;
             if (pld.color != null) {
                 NElement ev = rendererContext.evalExpression(pld.color).orNull();
                 pd.color = NTxValue.of(ev).asColor().orElse(pd.color);

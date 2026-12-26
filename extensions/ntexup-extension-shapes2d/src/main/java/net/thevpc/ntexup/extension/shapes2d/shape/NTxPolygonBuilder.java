@@ -111,7 +111,7 @@ public class NTxPolygonBuilder implements NTxNodeBuilder {
 
     private void render(NTxRendererContext rendererContext) {
         NTxNode node = rendererContext.node();
-        Integer count = NTxValue.ofProp(node, NTxPropName.COUNT).asInt().orNull();
+        Integer count = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.COUNT)).asInt().orNull();
         if (rendererContext.buildContext().isAncestorScene3D(node)) {
             //really, where is 3D!!
             NTxPoint2D[] points = NTxValue.ofProp(node, NTxPropName.POINTS).asPoint2DArray().orNull();

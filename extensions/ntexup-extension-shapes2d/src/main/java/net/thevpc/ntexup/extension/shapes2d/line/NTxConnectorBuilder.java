@@ -58,11 +58,11 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
 
     public void renderMain(NTxRendererContext ctx) {
         NTxNode node = ctx.node();
-        if (node.getPropertyValue("rotate").isPresent()) {
+        if (ctx.computePropertyValue("rotate").isPresent()) {
             warnOnce(ctx, node, "connector rotate is meaningless and ignored");
         }
-        warnUnsupportedRoute(ctx, node);
-        String route = resolveRoute(ctx, node);
+        String route = resolveRoute(ctx);
+        warnUnsupportedRoute(ctx, node, route);
         NTxRenderSession session = ctx.session();
         AffineTransform ancestorsToRoot = session.geometry().currentToRoot();
         session.defer(node, ctx, ancestorsToRoot, drawCtx -> draw(drawCtx, node, ancestorsToRoot, route));
@@ -99,7 +99,7 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
         anchors.add(fromAnchor);
         anchors.addAll(vias);
         anchors.add(toAnchor);
-        double bendRadius = NTxValue.of(eval(ctx, node.getPropertyValue("bend-radius").orNull()))
+        double bendRadius = NTxValue.of(ctx.computePropertyValue("bend-radius").orNull())
                 .asDouble().orElse(NTxConnectorRouting.DEFAULT_BEND_RADIUS);
         List<NTxPoint2D> pts = NTxConnectorRouting.route(route, anchors, bendRadius);
 
@@ -121,7 +121,7 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
 
         NTxRoutedPath path = new NTxPolylineRoutedPath(pts);
         NTxLabelDecorator.draw(ctx, g, path);
-        NTxFlow flow = NTxFlow.parse(node.getPropertyValue("flow").orNull(), ctx);
+        NTxFlow flow = NTxFlow.resolve(ctx);
         if (flow != null) {
             NTxFlowDecorator.draw(ctx, g, path, flow);
         }
@@ -231,7 +231,7 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
     }
 
     private void appendVia(NTxRendererContext ctx, NTxNode node, AffineTransform ancestorsToRoot, List<NTxPoint2D> pts) {
-        NElement via = eval(ctx, node.getPropertyValue("via").orNull());
+        NElement via = ctx.computePropertyValue("via").orNull();
         if (via == null) {
             return;
         }
@@ -359,16 +359,15 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
                 .build();
     }
 
-    private void warnUnsupportedRoute(NTxRendererContext ctx, NTxNode node) {
-        String route = resolveRoute(ctx, node);
+    private void warnUnsupportedRoute(NTxRendererContext ctx, NTxNode node, String route) {
         if (route != null && !NTxConnectorRouting.isStraight(route)
                 && !NTxConnectorRouting.isSupported(route)) {
             warnOnce(ctx, node, "connector route '" + route + "' is not supported; using sharp waypoint routing");
         }
     }
 
-    private String resolveRoute(NTxRendererContext ctx, NTxNode node) {
-        NElement route = eval(ctx, node.getPropertyValue("route").orNull());
+    private String resolveRoute(NTxRendererContext ctx) {
+        NElement route = ctx.computePropertyValue("route").orNull();
         if (route == null) {
             return "auto";
         }

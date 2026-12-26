@@ -36,6 +36,85 @@ class TestCascadeAnimation {
     }
 
     @Test
+    void connectorThemeChangesRoutingWithoutReplacingNamedEndpoints() {
+        var engine = new DefaultNTxEngine();
+        String content = """
+                page {
+                    rectangle(name:"a", at:(10,40), size:(20,20), background-color:white, draw-contour)
+                    rectangle(name:"b", at:(70,40), size:(20,20), background-color:white, draw-contour)
+                    connector("a@right", "b@left", stroke:2, %s)
+                }
+                """;
+        String routing = "via: (50, 18), route: \"rounded\", bend-radius: 8, label: \"request\"";
+        String theme = "styles { @link { " + routing + " } }\n";
+        int[] direct = renderPixels(engine, loadPage(engine, content.formatted(routing)), 600, 400, false);
+        int[] plain = renderPixels(engine, loadPage(engine, content.formatted("route: sharp")), 600, 400, false);
+        assertFalse(Arrays.equals(plain, direct));
+        for (String property : new String[]{"role: link", "class: link"}) {
+            var page = loadPage(engine, theme + content.formatted(property));
+            assertArrayEquals(direct, renderPixels(engine, page, 600, 400, false), property);
+        }
+        int[] sharp = renderPixels(engine, loadPage(engine, content.formatted(
+                routing.replace("rounded", "sharp"))), 600, 400, false);
+        assertFalse(Arrays.equals(sharp, direct));
+        assertArrayEquals(sharp, renderPixels(engine, loadPage(engine,
+                theme + content.formatted("role: link, route: sharp")), 600, 400, false));
+    }
+
+    @Test
+    void flowFollowsTheSameCascadeOnEveryRoutedPath() {
+        var engine = new DefaultNTxEngine();
+        String flow = "dots(count: 3, size: 2, period: 5, color: red, static: hide)";
+        String theme = "styles { @signal { flow: " + flow + " } }\n";
+        for (String path : new String[]{
+                "line(from:(10,30), to:(90,70), %s)",
+                "polyline((10,30), (50,20), (90,70), %s)",
+                "quad-curve(from:(10,30), to:(90,70), ctrl:(40,10), %s)",
+                "cubic-curve(from:(10,30), to:(90,70), ctrl1:(30,10), ctrl2:(60,90), %s)",
+                "connector((10,30), (90,70), route:orthogonal, %s)"
+        }) {
+            String deck = "page { " + path + " }";
+            var direct = loadPage(engine, deck.formatted("flow: " + flow));
+            var themed = loadPage(engine, theme + deck.formatted("role: signal"));
+            var clock = new TestLifecycle();
+            var config = new NTxNodeRendererConfig(600, 400).withAnimate(true).withPrint(true)
+                    .setCapability(NtxPageLifecycle.CAPABILITY_PAGE_LIFECYCLE, clock);
+            int[] first = pixels(engine.renderImage(themed, config));
+            assertTrue(countRedPixels(first) > 10, path);
+            assertTrue(clock.requestedFrames > 0, path);
+            assertArrayEquals(pixels(engine.renderImage(direct, config)), first, path);
+            clock.elapsedMillis = 950;
+            int[] later = pixels(engine.renderImage(themed, config));
+            assertFalse(Arrays.equals(first, later), path);
+            assertArrayEquals(pixels(engine.renderImage(direct, config)), later, path);
+            var override = loadPage(engine, theme + deck.formatted("class: signal, flow:dots(color:blue)"));
+            assertEquals(0, countRedPixels(pixels(engine.renderImage(override, config))), path);
+            var still = loadPage(engine, theme + deck.formatted("role: signal, flow:false"));
+            int[] printed = renderPixels(engine, themed, 600, 400, false);
+            assertArrayEquals(printed, pixels(engine.renderImage(still, config)), path);
+            assertEquals(0, countRedPixels(printed), path);
+            assertArrayEquals(renderPixels(engine, direct, 600, 400, false), printed, path);
+        }
+    }
+
+    @Test
+    void arrowGeometryAcceptsPairsAndScalarsFromRoles() {
+        var engine = new DefaultNTxEngine();
+        String deck = "page { arrow(size: (140px,80px), color: red, %s) }";
+        String props = "base: (62, 13), hat: 24";
+        String theme = "styles { @pointed { " + props + " } }\n";
+        int[] direct = renderPixels(engine, loadPage(engine, deck.formatted(props)), 600, 400, false);
+        assertTrue(countRedPixels(direct) > 100);
+        assertArrayEquals(direct, renderPixels(engine, loadPage(engine, theme + deck.formatted("role: pointed")),
+                600, 400, false));
+        int[] override = renderPixels(engine, loadPage(engine, theme + deck.formatted("class: pointed, base: 28")),
+                600, 400, false);
+        assertFalse(Arrays.equals(direct, override));
+        assertArrayEquals(renderPixels(engine, loadPage(engine, deck.formatted("base: 28, hat: 24")),
+                600, 400, false), override);
+    }
+
+    @Test
     void animatedFramesTrackVirtualTimeAndRemainDeterministicAtTheSameTime() {
         NTxEngine engine = new DefaultNTxEngine();
         NTxCompiledPage page = engine.loadDocument(new ByteArrayInputStream(
@@ -66,7 +145,7 @@ class TestCascadeAnimation {
         var engine = new DefaultNTxEngine();
         var doc = engine.loadDocument(new ByteArrayInputStream("""
                 styles {
-                    @answer { reveal-after: 1; wipe-duration: 0.6 }
+                    @answer { reveal-after: 1, wipe-duration: 0.6 }
                 }
                 page(background-color: white) {
                     rectangle(class: answer, size: (100px, 40px), background-color: "#ff0000")
@@ -98,7 +177,7 @@ class TestCascadeAnimation {
         var page = loadPage(engine, """
                 styles {
                     @answer { reveal-step: 2 }
-                    @reason { reveal-step: 9; reveal-after: 0.2; wipe-duration: 0.4 }
+                    @reason { reveal-step: 9, reveal-after: 0.2, wipe-duration: 0.4 }
                 }
                 page(background-color: white) {
                     rectangle(role: answer, size: (100px, 40px), background-color: "#ff0000")

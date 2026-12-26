@@ -141,7 +141,7 @@ public class NTxPolylineBuilder implements NTxNodeBuilder {
 
             NTxRoutedPath _path = new NTxPolylineRoutedPath(java.util.Arrays.asList(points));
             NTxLabelDecorator.draw(rendererContext, g, _path);
-            NTxFlow _flow = NTxFlow.parse(node.getPropertyValue("flow").orNull(), rendererContext);
+            NTxFlow _flow = NTxFlow.resolve(rendererContext);
             if (_flow != null) {
                 NTxFlowDecorator.draw(rendererContext, g, _path, _flow);
                 var dumpSink = rendererContext.renderDump().orNull();

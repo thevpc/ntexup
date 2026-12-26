@@ -116,4 +116,6 @@ grid(2, 2, draw-contour, background: white) {
 
 - Ranges use `dtimes` sampler (start, stop, count).
 - `curve` draws lines; `area` fills beneath the curve.
-- The plot honors theme colors when no explicit colors are provided.
+- Use `line-color` and `stroke` on the plot, class or role to supply defaults for its series.
+  Each series can override these with its own `color` and `stroke`. Without a plot-wide line color,
+  series without an explicit color keep their distinct palette entries.

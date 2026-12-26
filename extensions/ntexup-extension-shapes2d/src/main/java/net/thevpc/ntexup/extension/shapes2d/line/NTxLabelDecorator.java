@@ -3,7 +3,6 @@ package net.thevpc.ntexup.extension.shapes2d.line;
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
 import net.thevpc.ntexup.api.document.elem2d.NTxPoint2D;
 import net.thevpc.ntexup.api.document.elem2d.NTxSize;
-import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.style.NTxProperties;
 import net.thevpc.ntexup.api.eval.NTxValue;
 import net.thevpc.ntexup.api.eval.NTxValueByType;
@@ -24,15 +23,10 @@ import java.util.List;
 
 public class NTxLabelDecorator {
     public static void draw(NTxRendererContext rendererContext, NTxGraphics g, NTxRoutedPath path) {
-        NTxNode node = rendererContext.node();
-        NElement labelElem = node.getPropertyValue("label").orNull();
-        if (labelElem == null) {
-            labelElem = node.getPropertyValue("text").orNull();
-        }
+        NElement labelElem = rendererContext.computePropertyValue("label", "text").orNull();
         if (labelElem == null) {
             return;
         }
-        labelElem = rendererContext.evalExpression(labelElem).orElse(labelElem);
         String text = null;
         double position = 50.0;
         boolean positionSpecified = false;

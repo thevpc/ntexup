@@ -5,9 +5,16 @@ import net.thevpc.ntexup.engine.impl.DefaultNTxEngine;
 import net.thevpc.nuts.Nuts;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -44,6 +51,139 @@ class TestShapeStyles {
         }
     }
 
+    @Test
+    void polygonSidesAndAspectRatioCanBeThemed() {
+        assertCascade("polygon", "count: 7, background-color: red", "count: 4");
+        String props = "size: (180px, 80px), background-color: red";
+        String theme = "styles { @badge { preserve-aspect-ratio: false } }";
+        int[] stretched = render("", "hexagon", props + ", preserve-aspect-ratio: false");
+        assertFalse(Arrays.equals(stretched, render("", "hexagon", props)));
+        assertArrayEquals(stretched, render(theme, "hexagon", props + ", role: badge"));
+    }
+
+    @Test
+    void sceneCameraAndSolidTransformFollowTheCascade() {
+        String scene = """
+                page(background-color: white) {
+                    scene3d(size:(200px,180px), real-position:(-20,-15,-10), real-size:(40,30,20), %s) {
+                        box(position:(-14,-9,-5), size:(28,18,10), background-color: red, %s)
+                    }
+                }
+                """;
+        String camera = "camera: \"isometric-z\"";
+        String appearance = "scale: (0.78,0.65,0.8), rotate: (15,0,25), mesh-visible: true, mesh-precision: 20";
+        String theme = "styles { @view { " + camera + " } @solid { " + appearance + " } }";
+        int[] direct = renderDeck(scene.formatted(camera, appearance));
+        assertTrue(Arrays.stream(direct).anyMatch(p -> (p & 0xffffff) == 0xff0000));
+        assertArrayEquals(direct, renderDeck(theme + scene.formatted("role: view", "class: solid")));
+        assertArrayEquals(direct, renderDeck(theme + scene.formatted("class: view", "role: solid")));
+        int[] reset = renderDeck(scene.formatted(camera, appearance.replace("(15,0,25)", "(0,0,0)")));
+        assertFalse(Arrays.equals(direct, reset));
+        assertArrayEquals(reset, renderDeck(theme + scene.formatted("role: view", "role: solid, rotate:(0,0,0)")));
+        assertFalse(Arrays.equals(direct, renderDeck(scene.formatted("camera: isometric", appearance))));
+    }
+
+    @Test
+    void plotInkAndDiagramBoxFollowThemeAndOverride() {
+        String plot = "plot2d(x:dtimes(0,10,50), %s) { curve { f(x): x*x } }";
+        int[] red = assertStyledBox(plot, "size:(185px,145px), line-color:red, stroke:3", "line-color:blue");
+        assertTrue(Arrays.stream(red).anyMatch(pixel -> (pixel & 0xffffff) == 0xff0000));
+        String series = plot.replace("curve {", "curve { color: red, stroke: 3,");
+        String theme = "styles { @blue { line-color: blue, stroke: 1 } }";
+        assertArrayEquals(red, renderDeck(theme + "\npage(background-color: white) { "
+                + series.formatted("size:(185px,145px), role:blue") + " }"));
+        assertStyledBox("uml(\"Client -> Server : hello\", %s)",
+                "size:(210px,125px), background-color: \"#ecfeff\"", "size:(115px,100px)");
+    }
+
+    @Test
+    void imageSizeAndAspectFollowThemeWithTheSameAsset(@TempDir Path dir)
+            throws IOException {
+        var raster = new BufferedImage(60, 20, BufferedImage.TYPE_INT_RGB);
+        var g = raster.createGraphics();
+        g.setColor(Color.RED);
+        g.fillRect(0, 0, 60, 20);
+        g.dispose();
+        for (String format : new String[]{"png", "gif", "svg"}) {
+            var asset = dir.resolve("sample." + format);
+            if ("svg".equals(format)) {
+                Files.writeString(asset, """
+                        <svg xmlns="http://www.w3.org/2000/svg" width="60" height="20" viewBox="0 0 60 20">
+                          <rect width="60" height="20" fill="#ff0000"/>
+                        </svg>
+                        """);
+            } else {
+                assertTrue(ImageIO.write(raster, format, asset.toFile()));
+            }
+            String image = "image(\"" + asset.toUri() + "\", %s)";
+            int[] result = assertStyledBox(image, "size:(180px,120px), preserve-aspect-ratio: true",
+                    "size:(90px,60px)");
+            assertTrue(Arrays.stream(result).filter(c -> (c & 0xffffff) == 0xff0000).count() > 200, format);
+        }
+    }
+
+    @Test
+    void lineFamilyAppearanceFollowsTheCascade() {
+        String[] lines = {
+                "line(from:(10,10), to:(90,80), %s)",
+                "polyline(points:[(10,10),(50,90),(90,20)], %s)",
+                "quad-curve(from:(10,10), to:(90,80), ctrl:(80,10), %s)",
+                "cubic-curve(from:(10,10), to:(90,80), ctrl1:(80,10), ctrl2:(10,80), %s)"
+        };
+        for (String line : lines) {
+            int[] red = assertStyledBox(line, "line-color: red, stroke: 4", "line-color: blue");
+            assertTrue(Arrays.stream(red).anyMatch(p -> (p & 0xffffff) == 0xff0000), line);
+        }
+    }
+
+    @Test
+    void connectorRouteAndArrowFollowTheCascadeWithFixedEndpoints() {
+        String deck = """
+                page(background-color: white) {
+                    rectangle(name:"a", at:(10,10), size:(15,15), background-color:white, draw-contour)
+                    rectangle(name:"b", at:(70,60), size:(15,15), background-color:white, draw-contour)
+                    connector("a", "b", %s)
+                }
+                """;
+        String props = "via: [(60,20)], route: \"orthogonal\", bend-radius: 4, end-arrow: simple(), line-color: red, stroke: 3";
+        String theme = "styles { @wire { " + props + " } }";
+        int[] direct = renderDeck(deck.formatted(props));
+        assertTrue(Arrays.stream(direct).anyMatch(p -> (p & 0xffffff) == 0xff0000));
+        assertFalse(Arrays.equals(direct, renderDeck(deck.formatted("route: \"straight\", " + props.replace("route: \"orthogonal\", ", "")))));
+        assertArrayEquals(direct, renderDeck(theme + deck.formatted("role: wire")));
+        assertArrayEquals(direct, renderDeck(theme + deck.formatted("class: wire")));
+        assertFalse(Arrays.equals(direct, renderDeck(theme + deck.formatted("role: wire, route: \"straight\""))));
+    }
+
+    @Test
+    void basicShapesAppearanceFollowsTheCascade() {
+        for (String shape : new String[]{"rectangle", "square", "circle", "ellipse", "triangle", "rhombus",
+                "trapezoid", "parallelogram", "pentagon", "hexagon", "heptagon", "octagon", "nonagon",
+                "decagon"}) {
+            assertCascade(shape, "background-color: red, stroke: 3, draw-contour: true, line-color: blue",
+                    "background-color: green");
+        }
+    }
+
+    @Test
+    void arcAndArrowAppearanceFollowTheCascade() {
+        for (String shape : new String[]{"arc(size:(160px,120px), from:20, to:250", "arrow(from:(10,10), to:(90,80)"}) {
+            int[] red = assertStyledBox(shape + ", %s)", "line-color: red, stroke: 4", "line-color: blue");
+            assertTrue(Arrays.stream(red).anyMatch(p -> (p & 0xffffff) == 0xff0000), shape);
+        }
+    }
+
+    private int[] assertStyledBox(String component, String props, String override) {
+        String theme = "styles { @demo { " + props + " } }";
+        String page = "\npage(background-color: white) { " + component + " }";
+        int[] direct = renderDeck(page.formatted(props));
+        assertArrayEquals(direct, renderDeck(theme + page.formatted("role: demo")), component);
+        assertArrayEquals(direct, renderDeck(theme + page.formatted("class: demo")), component);
+        int[] changed = renderDeck(theme + page.formatted("role: demo, " + override));
+        assertFalse(Arrays.equals(direct, changed), component);
+        return direct;
+    }
+
     private void assertCascade(String shape, String properties, String override) {
         String styles = "styles { @sample { " + properties + " } }";
         int[] direct = render("", shape, properties);
@@ -56,9 +196,13 @@ class TestShapeStyles {
     }
 
     private int[] render(String styles, String shape, String properties) {
-        var engine = new DefaultNTxEngine();
         String source = styles + "\npage(background-color: white) { " + shape
                 + "(size: (160px, 160px)" + (properties.isEmpty() ? "" : ", " + properties) + ") }";
+        return renderDeck(source);
+    }
+
+    private int[] renderDeck(String source) {
+        var engine = new DefaultNTxEngine();
         var page = engine.loadDocument(new ByteArrayInputStream(source.getBytes(StandardCharsets.UTF_8)))
                 .page(0).get();
         var image = engine.renderImage(page, new NTxNodeRendererConfig(240, 240).withPrint(true));

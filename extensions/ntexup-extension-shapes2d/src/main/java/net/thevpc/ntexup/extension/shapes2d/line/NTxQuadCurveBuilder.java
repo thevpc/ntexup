@@ -61,7 +61,7 @@ public class NTxQuadCurveBuilder implements NTxNodeBuilder {
 
             NTxRoutedPath path = NTxBezierRoutedPath.quad(from, ctrl, to);
             NTxLabelDecorator.draw(rendererContext, g, path);
-            NTxFlow flow = NTxFlow.parse(node.getPropertyValue("flow").orNull(), rendererContext);
+            NTxFlow flow = NTxFlow.resolve(rendererContext);
             if (flow != null) {
                 NTxFlowDecorator.draw(rendererContext, g, path, flow);
                 var dumpSink = rendererContext.renderDump().orNull();

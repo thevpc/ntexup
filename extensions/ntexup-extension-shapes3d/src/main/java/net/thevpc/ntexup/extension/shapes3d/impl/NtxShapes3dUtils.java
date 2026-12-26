@@ -22,6 +22,7 @@ import net.thevpc.nuts.util.NUtils;
 import java.awt.*;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -285,7 +286,7 @@ public class NtxShapes3dUtils {
 
 
     public static NOptional<Double> resolveZDistance(NTxNode node, String name, NTxRendererContext rendererContext, NTxBounds2D bounds2D) {
-        NTxValue p = NTxValue.ofProp(node, name);
+        NTxValue p = NTxValue.of(rendererContext.computePropertyValue(name));
         NNumberElement n = NTx3DUtils.asNumberElement(p,rendererContext).orNull();
         if (n == null) {
             return NOptional.ofNamedEmpty("height");
@@ -418,8 +419,8 @@ public class NtxShapes3dUtils {
         g.setContourPaint(NTxValueByType.getPaint(rendererContext, "contour-color", "color").orElse(null));
         g.setLinePaint(NTxValueByType.getPaint(rendererContext, "line-color", "color").orElse(null));
 
-        Double _maxEdge = NTxValue.ofProp(node, "mesh-precision").asDouble().orNull();
-        Boolean _showMesh = NTxValue.ofProp(node, "mesh-visible").asBoolean().orNull();
+        Double _maxEdge = NTxValueByType.getDouble(rendererContext, "mesh-precision").orNull();
+        Boolean _showMesh = NTxValueByType.getBoolean(rendererContext, "mesh-visible").orNull();
 
         g.setMeshVisible(_showMesh);
         g.setMeshPrecision(_maxEdge);
@@ -437,13 +438,21 @@ public class NtxShapes3dUtils {
         if (Boolean.TRUE.equals(_hidden)) {
             g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0f));
         }
-        g.setTransform(resolveTransform(node, b));
+        g.setTransform(resolveStyledTransform(rendererContext, b));
     }
 
     public static NTxMatrix3D resolveTransform(NTxNode node, NTxBounds2D bounds) {
-        NTxPoint3D rotate = NTx3DUtils.asPoint3D(node, "rotate").orElse(NTxPoint3D.ofZero());
-        NObjectElement rotateVector = NTxValue.ofProp(node, "rotate-vector").asElement().flatMap(x -> x.asObject()).orElse(null);
-        NObjectElement rotateLine = NTxValue.ofProp(node, "rotate-line").asElement().flatMap(x -> x.asObject()).orElse(null);
+        return buildTransform(name -> NTxValue.ofProp(node, name), bounds);
+    }
+
+    public static NTxMatrix3D resolveStyledTransform(NTxRendererContext ctx, NTxBounds2D bounds) {
+        return buildTransform(name -> NTxValue.of(ctx.computePropertyValue(name)), bounds);
+    }
+
+    private static NTxMatrix3D buildTransform(Function<String, NTxValue> property, NTxBounds2D bounds) {
+        NTxPoint3D rotate = NTx3DUtils.asPoint3D(property.apply("rotate")).orElse(NTxPoint3D.ofZero());
+        NObjectElement rotateVector = property.apply("rotate-vector").asElement().flatMap(x -> x.asObject()).orElse(null);
+        NObjectElement rotateLine = property.apply("rotate-line").asElement().flatMap(x -> x.asObject()).orElse(null);
         NTxMatrix3D m = NTxMatrix3D.identity();
         m = m.rotate(Math.toRadians(rotate.getX()), Math.toRadians(rotate.getY()), Math.toRadians(rotate.getZ()));
         if (rotateVector != null) {
@@ -470,13 +479,13 @@ public class NtxShapes3dUtils {
             }
         }
         //TODO
-        NObjectElement transform = NTxValue.ofProp(node, "transform").asElement().flatMap(x -> x.toObject()).orElse(null);
+        NObjectElement transform = property.apply("transform").asElement().flatMap(x -> x.toObject()).orElse(null);
         if (transform != null) {
             m = applyTransform(m, transform, bounds);
         }
 
-        NTxPoint3D scale = NTx3DUtils.asPoint3D(NTxValue.ofProp(node, "scale")).orElse(new NTxPoint3D(1, 1, 1));
-        NTxPoint3D translate = NTx3DUtils.asPoint3D(NTxValue.ofProp(node, "translate")).orElse(NTxPoint3D.ofZero());
+        NTxPoint3D scale = NTx3DUtils.asPoint3D(property.apply("scale")).orElse(new NTxPoint3D(1, 1, 1));
+        NTxPoint3D translate = NTx3DUtils.asPoint3D(property.apply("translate")).orElse(NTxPoint3D.ofZero());
 
         m = m.translate(translate.getX(), translate.getY(), translate.getZ());
         m = m.scale(scale.getX(), scale.getY(), scale.getZ());

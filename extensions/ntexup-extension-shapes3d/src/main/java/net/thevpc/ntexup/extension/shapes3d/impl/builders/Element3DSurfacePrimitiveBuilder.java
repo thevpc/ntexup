@@ -91,8 +91,8 @@ public class Element3DSurfacePrimitiveBuilder implements NTxElement3DRenderer , 
     public NtxElement3D createElement3D(NTxRendererContext rendererContext, NTxBounds2D b, RealToRelativeMapper mapper, NtxElement3DNodeParserFactory parserFactory) {
         NTxNode node=rendererContext.node();
         NTxPoint3D[] points = NtxShapes3dUtils.resolvePositions3D(node, NTxPropName.POINTS, rendererContext,b).get();
-        boolean fill = NTxValue.ofProp(node, NTxPropName.FILL_BACKGROUND).asBoolean().orElse(true);
-        boolean contour = NTxValue.ofProp(node, NTxPropName.DRAW_CONTOUR).asBoolean().orElse(true);
+        boolean fill = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.FILL_BACKGROUND)).asBoolean().orElse(true);
+        boolean contour = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.DRAW_CONTOUR)).asBoolean().orElse(true);
         NtxElement3DSurface r = NTxElement3DFactory.surface(points);
         NtxShapes3dUtils.apply3dProps(node, r, rendererContext, b,fill);
         return r;

@@ -1,6 +1,6 @@
 # NTeXup presentation roadmap
 
-**Next up — STYLE-04.** Verify nested typography, scoreboard and progress styles against the reactor and documentation deck.
+**Next up — STYLE-05 (remaining).** Lines, curves and connectors are verified. Continue with other PlantUML diagrams, 3D primitives and media.
 
 This checklist tracks the working tree. Mark an item `[x]` when its acceptance check passes. Add the test name, example or command that proves it on the same line. Keep partial work open and record the specific remaining case. When a decision rules out an optional feature, record the decision and retire its conditional task. Update this file in the same change as the work.
 
@@ -29,8 +29,8 @@ Completion test for each component family — render the same content with direc
 - [x] **STYLE-01** Resolve cylinder, donut and pie appearance through the cascade. `TestShapeStyles` passed three pixel comparisons covering classes, roles, inline overrides and weighted slices. A one-page PDF smoke test rendered with zero engine errors and warnings.
 - [x] **STYLE-02** Inventory direct property reads in the engine and extensions. See the [renderer audit](style-reads.md) for content, early layout inputs, remaining presentation work and the command to repeat the scan.
 - [x] **STYLE-03** Verify typography, wrapping, padding and alignment in text, source code, lists and equations. All five `TestTextStyles` tests passed, including item overrides, blank lines and padded equation alignment. Visually checked the typography PDF.
-- [ ] **STYLE-04** Audit table, grid and scoreboard appearance, including `ScoreboardStyle`. Verify nested cell content can inherit a theme and override individual properties.
-- [ ] **STYLE-05** Complete coverage for diagrams, connectors, remaining shapes, charts, images and media. Verify each family identified by STYLE-02 against the completion test.
+- [x] **STYLE-04** Pass typography from grids, lists, rows and table cells to their contents while keeping local overrides. Resolve scoreboard appearance and progress skins through styles. Five `TestContainerStyles` tests passed for nested grids, flat and component cells, selector precedence, scoreboard themes and progress skins. The percentage-font regression in `TestRenderBackends` passed.
+- [ ] **STYLE-05** Complete coverage for diagrams, connectors, remaining shapes, charts, images and media. Verify each family identified by STYLE-02 against the completion test. Partial: `TestShapeStyles.lineFamilyAppearanceFollowsTheCascade` (line, polyline, quad and cubic curves) and `connectorRouteAndArrowFollowTheCascadeWithFixedEndpoints` (route, via, bend radius, arrow, ink; endpoints fixed) pass. `TestConnectorDeck.flowAnimationFollowsTheCascadeWithFixedEndpoints` covers flow from role, class and override with identical routed points. `TestShapeStyles.basicShapesAppearanceFollowsTheCascade` (14 flat shapes) and `arcAndArrowAppearanceFollowTheCascade` pass. Remaining: rendered flow frames over time, gantt/other PlantUML diagrams, 3D primitives beyond box, scoreboard-style charts and media other than image.
 - [ ] **STYLE-06** Publish the property coverage list and add a regression check for newly introduced direct reads of styleable properties. Document the extension API for resolving computed values.
 - [ ] **DEBUG-02** Extend style inspection with the inherited source, scope, class or role and overridden candidates. Test a nested component whose winning rule comes from the theme.
 - [ ] **SELECT-02** Define and test combined selectors for header, body, first, last and periodic positions. Document how indexing behaves with spans, nested grids and incomplete final rows.
@@ -85,8 +85,8 @@ Use one shared lesson to test every effect through a role, a class and a direct 
 - [ ] **DOC-02** Add a runnable showcase comparison for every completed style family. Show the source rule, its visible effect and one override using the same content.
 - [ ] **DOC-03** Demonstrate independent cell sizing and shared track sizing side by side. Include a spanned cell, a nested grid and a wrapping example if approved.
 - [ ] **DOC-04** Add a motion gallery with cue instructions, a reduced-motion variant and static output examples. Demonstrate live annotations once INK-01 is available.
-- [ ] **VERIFY-01** Run the full reactor tests and record results and skipped tests. Run standalone style assertions separately when the Maven test runner skips them.
-- [ ] **VERIFY-02** The seven showcase slides now use commas in style declarations. The strict rerun passed all 58 pages with zero errors and warnings. Check the PDF and labelled sheets again with the STYLE-04 extensions.
+- [x] **VERIFY-01** The offline Maven reactor passed `verify` with 229 passing tests, zero failures, zero errors and three skipped tests. The skips were two pending cascade suites and the optional comparison with external benchmark decks. The standalone `TestStyleSystem` run passed all 202 assertions.
+- [x] **VERIFY-02** Changed seven showcase slides and their code examples to use comma-separated properties. The strict layout check passed all 58 pages with zero errors and warnings using the rebuilt engine and extensions. Reviewed pages 24–29 and 54 in the PDF and labelled image sheets.
 - [ ] **VERIFY-03** Run the network-design deck's `make-pdf` with the updated engine. Verify page count, tables, diagrams and dense pages against the previous successful output.
 - [ ] **VERIFY-04** Repeat the lesson test on a clean installation with the packaged player offline. Record the tested versions, unresolved defects and any compatibility changes.
 

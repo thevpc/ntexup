@@ -11,5 +11,11 @@ styles {
         background  : White,
     }
 
-
+    // Regular polygons keep their proportions unless the deck requests stretching.
+    pentagon { preserve-aspect-ratio: true }
+    hexagon { preserve-aspect-ratio: true }
+    heptagon { preserve-aspect-ratio: true }
+    octagon { preserve-aspect-ratio: true }
+    nonagon { preserve-aspect-ratio: true }
+    decagon { preserve-aspect-ratio: true }
 }
