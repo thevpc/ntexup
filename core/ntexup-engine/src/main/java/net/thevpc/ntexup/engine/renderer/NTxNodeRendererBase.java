@@ -9,6 +9,7 @@ import net.thevpc.ntexup.api.eval.NTxFutureUtils;
 import net.thevpc.ntexup.api.eval.NTxValueByName;
 import net.thevpc.ntexup.api.eval.NTxValueByType;
 import net.thevpc.ntexup.api.renderer.NtxPageLifecycle;
+import net.thevpc.ntexup.api.renderer.NTxReveal;
 import net.thevpc.ntexup.api.renderer.NtxRevealSteps;
 import net.thevpc.ntexup.api.document.NTxSizeRequirements;
 import net.thevpc.ntexup.api.eval.NTxValue;
@@ -63,51 +64,13 @@ public abstract class NTxNodeRendererBase implements NTxNodeRenderer {
         return types;
     }
 
-    // Reveal changes painting only. The final layout stays stable for every
-    // frame and for static exports, where the full answer is visible.
-    private static double revealFraction(NTxRendererContext ctx) {
-        if (!ctx.isAnimate()) {
-            return 1;
-        }
-        NtxPageLifecycle clock = ctx.pageLifecycle().orNull();
-        if (clock == null || !clock.isShowing()) {
-            return 1;
-        }
-        double elapsed = clock.showElapsedSeconds();
-        NtxRevealSteps steps = clock.revealSteps();
-        if (steps != null) {
-            int group = NTxValueByType.getInt(ctx, NTxPropName.REVEAL_STEP).orElse(0);
-            if (group > 0) {
-                long local = steps.elapsedMillis(group, clock.showElapsedMillis());
-                if (local < 0) {
-                    return 0;
-                }
-                if (local == Long.MAX_VALUE) {
-                    return 1;
-                }
-                elapsed = local / 1000.0;
-            }
-        }
-        double delay = NTxValueByType.getDouble(ctx, NTxPropName.REVEAL_AFTER).orElse(0.0);
-        double duration = NTxValueByType.getDouble(ctx, NTxPropName.WIPE_DURATION).orElse(0.0);
-        if (!(delay > 0 || duration > 0)) {
-            return 1;
-        }
-        double time = elapsed - Math.max(0, delay);
-        if (time >= Math.max(0, duration)) {
-            return 1;
-        }
-        clock.requestTransientFrame();
-        return time <= 0 ? 0 : time / duration;
-    }
-
     public void render(NTxRendererContext rendererContext) {
         NTxNode node = rendererContext.node();
         boolean v = NTxValueByName.isVisible(rendererContext);
         NTxBounds2D selfBounds = rendererContext.selfBounds2D();
         NTxGeometryIndex gi = rendererContext.session().geometry();
         NTxGraphics nv = null;
-        NTxGraphics wipe = null;
+        NTxReveal.Scope revealScope = null;
         double rotationAngle = 0;
         double rotX = 0;
         double rotY = 0;
@@ -143,7 +106,7 @@ public abstract class NTxNodeRendererBase implements NTxNodeRenderer {
 
                 String name = nameOf(rendererContext);
 
-                double reveal = v ? revealFraction(rendererContext) : 0;
+                double reveal = v ? NTxReveal.progress(rendererContext) : 0;
                 if (reveal <= 0) {
                     gi.enter(node, selfBounds, rotationAngle, rotX, rotY, name);
                     entered = true;
@@ -155,9 +118,8 @@ public abstract class NTxNodeRendererBase implements NTxNodeRenderer {
                 entered = true;
 
                 if (reveal < 1) {
-                    wipe = rendererContext.clippedGraphics(NTxBounds2D.ofWidth(selfBounds.minX(), selfBounds.minY(),
-                            reveal * selfBounds.widthX(), selfBounds.widthY()));
-                    rendererContext = rendererContext.withGraphics(wipe);
+                    revealScope = NTxReveal.paint(rendererContext, reveal, selfBounds);
+                    rendererContext = revealScope.context();
                 }
                 NOptional<NTxProp> pendingProp = node.getProperty(NTxPropName.PENDING);
                 if (pendingProp.isPresent() && !pendingProp.get().getValue().isNull()) {
@@ -217,8 +179,8 @@ public abstract class NTxNodeRendererBase implements NTxNodeRenderer {
             if (entered) {
                 gi.exit(node);
             }
-            if (wipe != null) {
-                wipe.dispose();
+            if (revealScope != null) {
+                revealScope.close();
             }
             if (nv != null) {
                 nv.dispose();

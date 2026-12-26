@@ -18,6 +18,7 @@ import net.thevpc.ntexup.api.eval.NTxValueByName;
 import net.thevpc.ntexup.api.renderer.NTxGraphics;
 import net.thevpc.ntexup.api.renderer.NTxLayoutProbe;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
+import net.thevpc.ntexup.api.renderer.NTxReveal;
 import net.thevpc.nuts.elem.NElement;
 
 import java.awt.Color;
@@ -108,7 +109,14 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         // Paint every row first so later rows cannot obscure a spanning cell.
         for (int r = 0; r < rows; r++) {
             NTxBounds2D rect = NTxBounds2D.ofWidth(x0, ys[r], m.tableWidth, rowHeights[r]);
-            rendererContext.resolveNode(rowNodes.get(r), rect).paintBackground(rect);
+            NTxRendererContext rowBg = rendererContext.resolveNode(rowNodes.get(r), rect);
+            double shown = NTxReveal.progress(rowBg);
+            if (shown <= 0) {
+                continue;
+            }
+            try (NTxReveal.Scope scope = NTxReveal.paint(rowBg, shown, rect)) {
+                scope.context().paintBackground(rect);
+            }
         }
         NTxRendererContext tableCtx = NTxValueByName.withTextDefaults(rendererContext);
         NTxLayoutProbe probe = rendererContext.layoutProbe();
@@ -116,7 +124,13 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         for (int r = 0; r < rows; r++) {
             NTxBounds2D rowRect = NTxBounds2D.ofWidth(x0, ys[r], m.tableWidth, rowHeights[r]);
             NTxRendererContext rowCtx = NTxValueByName.withTextDefaults(tableCtx.resolveNode(rowNodes.get(r), rowRect));
-            for (NTxNode cell : rowNodes.get(r).children()) {
+            // a row is one item of the table's reveal sequence: its background and cells enter together
+            double rowShown = NTxReveal.progress(rowCtx);
+            NTxReveal.Scope rowScope = rowShown <= 0 ? null : NTxReveal.paint(rowCtx, rowShown, rowRect);
+            if (rowScope != null) {
+                rowCtx = rowScope.context();
+            }
+            for (NTxNode cell : rowShown <= 0 ? List.<NTxNode>of() : rowNodes.get(r).children()) {
                 int c = column(cell);
                 int endCol = c + colSpan(cell);
                 int endRow = r + rowSpan(cell);
@@ -155,6 +169,9 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                         g.drawLine(lx, by, rx, by);
                     }
                 }
+            }
+            if (rowScope != null) {
+                rowScope.close();
             }
         }
 

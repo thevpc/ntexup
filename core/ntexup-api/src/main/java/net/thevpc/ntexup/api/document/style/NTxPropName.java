@@ -72,6 +72,10 @@ public class NTxPropName {
     public static final String CONTENT_POSITION="content-position";
 
     public static final String TEXT_WRAP="text-wrap";
+    /** {@code none} (default) or {@code shrink}: reduce the font until the text fits its sized box. */
+    public static final String TEXT_FIT="text-fit";
+    /** floor of {@code text-fit: shrink}, same units as {@code font-size}; default 60 percent of the font size. */
+    public static final String MIN_FONT_SIZE="min-font-size";
     public static final String WRAP="wrap";
     public static final String TEXT_ALIGN="text-align";
     public static final String TEXT_HALIGN="text-halign";
@@ -278,6 +282,18 @@ public class NTxPropName {
     public static final String REVEAL_AFTER = "reveal-after";
     /** Seconds over which the component is uncovered from left to right. */
     public static final String WIPE_DURATION = "wipe-duration";
+    /** Easing of the enter wipe: linear (default), ease-in, ease-out, ease-in-out or step. */
+    public static final String REVEAL_EASING = "reveal-easing";
+    /** Enter effect: wipe (default), fade, slide-up, slide-down, slide-left, slide-right. Slides also fade in. */
+    public static final String REVEAL_EFFECT = "reveal-effect";
+    /** Distance of a slide, as a percentage of the component's own width (left, right) or height (up, down); default 25. */
+    public static final String REVEAL_DISTANCE = "reveal-distance";
+    /** On a container: {@code together} (default), {@code delay} or {@code step}; reveals its children in order. */
+    public static final String REVEAL_CHILDREN = "reveal-children";
+    /** Seconds between children of a {@code reveal-children: delay} container; default 0.3. */
+    public static final String REVEAL_STAGGER = "reveal-stagger";
+    /** Number of leading children a {@code reveal-children} sequence leaves out (shown at once). */
+    public static final String REVEAL_SKIP = "reveal-skip";
 
     public static final String PENDING = "pending";
     public static final String PENDING_TEXT = "pending-text";

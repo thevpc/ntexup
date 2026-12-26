@@ -15,6 +15,7 @@ import net.thevpc.ntexup.api.util.NtxFontInfo;
 import net.thevpc.ntexup.engine.util.NTx2DUtils0;
 import net.thevpc.ntexup.engine.util.NTxNodeRendererUtils;
 import net.thevpc.ntexup.api.eval.NTxValueByName;
+import net.thevpc.ntexup.api.eval.NTxValueByType;
 import net.thevpc.ntexup.api.renderer.NTxGraphics;
 import net.thevpc.ntexup.api.renderer.NTxLayoutProbe;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
@@ -136,7 +137,86 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
         return rows.get(rows.size() - 1);
     }
 
+    /** Multiplier chosen by {@code text-fit: shrink}; 1 when the text was not reduced. */
+    private double fitScale = 1;
+    /** Search steps of the shrink; each halves the range between the minimum and the full size. */
+    private static final int FIT_STEPS = 10;
+    private static final double FIT_SLACK = 0.5;
+
+    /** Name of the node user object that tells the layout check how {@code text-fit} ended. */
+    public static final String FIT_RESULT = "textFitResult";
+
+    private NtxFontInfo scaled(NtxFontInfo info) {
+        if (fitScale == 1 || info == null) {
+            return info;
+        }
+        NtxFontInfo c = info.copy();
+        c.scale = fitScale;
+        return c;
+    }
+
+    @Override
     public NTxBounds2D computeBound(NTxRendererContext ctx) {
+        fitScale = 1;
+        NTxBounds2D bounds = computeBoundAt(ctx);
+        String fit = NTxValueByType.getStringOrName(ctx, NTxPropName.TEXT_FIT).orNull();
+        if (!"shrink".equalsIgnoreCase(fit)) {
+            return bounds;
+        }
+        NTxTextDimensions dimensions = NTxTextDimensions.resolve(ctx);
+        if (dimensions.width().isEmpty() && dimensions.height().isEmpty()) {
+            return bounds;
+        }
+        NTxMargin padding = NTxValueByName.getPadding(ctx);
+        double maxW = dimensions.width().isPresent() ? dimensions.width().get() - (padding == null ? 0 : padding.getLeft() + padding.getRight()) : Double.MAX_VALUE;
+        double maxH = dimensions.height().isPresent() ? dimensions.height().get() - (padding == null ? 0 : padding.getTop() + padding.getBottom()) : Double.MAX_VALUE;
+        if (fits(bounds, maxW, maxH)) {
+            return bounds;
+        }
+        double min = minimumScale(ctx);
+        fitScale = min;
+        NTxBounds2D result = computeBoundAt(ctx);
+        boolean fitted = fits(result, maxW, maxH);
+        if (fitted) {
+            // the largest scale that still fits lies between the minimum and the full size
+            double low = min;
+            double high = 1;
+            for (int i = 0; i < FIT_STEPS; i++) {
+                double mid = (low + high) / 2;
+                fitScale = mid;
+                NTxBounds2D b = computeBoundAt(ctx);
+                if (fits(b, maxW, maxH)) {
+                    low = mid;
+                } else {
+                    high = mid;
+                }
+            }
+            fitScale = low;
+            // the rows kept for painting are the ones of the last measure, which must be the chosen scale
+            result = computeBoundAt(ctx);
+        }
+        ctx.node().setUserObject(FIT_RESULT, new double[]{fitScale, fitted ? 1 : 0, min});
+        return result;
+    }
+
+    private static boolean fits(NTxBounds2D b, double maxW, double maxH) {
+        return b.widthX() <= maxW + FIT_SLACK && b.widthY() <= maxH + FIT_SLACK;
+    }
+
+    /** {@code min-font-size} as a share of the resolved font size; 0.6 when it is not declared. */
+    private double minimumScale(NTxRendererContext ctx) {
+        NElement declared = ctx.computePropertyValue(NTxPropName.MIN_FONT_SIZE).orNull();
+        double base = NTxValueByName.getFontSize(ctx);
+        NTxSize size = declared == null ? null : NTxSize.ofElement(declared);
+        if (size == null || base <= 0) {
+            return 0.6;
+        }
+        NTxSizeRef sr = ctx.sizeRef();
+        double px = Math.min(sr.x(size).orElse(base), sr.y(size).orElse(base));
+        return Math.max(0.05, Math.min(1, px / base));
+    }
+
+    private NTxBounds2D computeBoundAt(NTxRendererContext ctx) {
         NTxGraphics g = ctx.graphics();
         Font oldFont = g.getFont();
         NtxFontInfo fontInfo = defaultFont;
@@ -148,6 +228,7 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
                 fontInfo = fi.copy().applyDefaults(defaultFont);
             }
         }
+        fontInfo = scaled(fontInfo);
         NTxTextOptions textOptions = new NTxTextOptions();
         textOptions.sr = ctx.sizeRef();
 
@@ -450,6 +531,7 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
         } else {
             fontInfo = fontInfo.copy().applyDefaults(defaultFont);
         }
+        fontInfo = scaled(fontInfo);
         NTxTextOptions textOptions = new NTxTextOptions()
 //                .setFont(NTxValueByName.getFont(p, rendererContext))
                 .setForegroundColor(NTxValueByName.getForegroundColor(rendererContext, true));

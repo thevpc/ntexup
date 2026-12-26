@@ -2,6 +2,7 @@
 core/ntexup-api/src/main/java/net/thevpc/ntexup/api/document/style/NTxStyleRuleSelectorItem.java=2
 core/ntexup-api/src/main/java/net/thevpc/ntexup/api/eval/NTxValue.java=1
 core/ntexup-api/src/main/java/net/thevpc/ntexup/api/eval/NTxValueByName.java=1
+core/ntexup-api/src/main/java/net/thevpc/ntexup/api/renderer/NTxReveal.java=1
 core/ntexup-desktop/src/main/java/net/thevpc/ntexup/config/UserConfig.java=1
 core/ntexup-desktop/src/main/java/net/thevpc/ntexup/main/components/NewProjectPanel.java=2
 core/ntexup-desktop/src/main/java/net/thevpc/ntexup/main/components/UserConfigPanel.java=2

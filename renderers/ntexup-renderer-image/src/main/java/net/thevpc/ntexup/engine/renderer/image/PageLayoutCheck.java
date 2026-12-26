@@ -31,7 +31,23 @@ final class PageLayoutCheck implements NTxLayoutProbe {
     private record Cell(NTxNode owner, int row, int column, NTxBounds2D allocation) {}
     private record Label(NTxPlaced placed, Shape shape, Rectangle2D rect) {}
 
-    private static final double TOLERANCE = 1;
+    /** Smallest tolerance: one pixel, what a rounded coordinate can be off by. */
+    static final double MIN_TOLERANCE = 1;
+    /** Share of the page's shorter side that a difference may reach and still be rounding, not layout. */
+    static final double PAGE_TOLERANCE = 0.002;
+    /** Share of a text line's height that its ink may exceed the box by before the label is visibly cut. */
+    static final double TEXT_TOLERANCE = 0.05;
+
+    /**
+     * Distance, in pixels, below which two edges count as the same. It follows the rendered size of the page,
+     * so the same deck gives the same findings at 72 dpi, at 300 dpi and on a 4K canvas, where font metrics
+     * and rounded coordinates drift by more than one pixel without the layout having changed.
+     */
+    static double toleranceFor(double pageWidth, double pageHeight) {
+        return Math.max(MIN_TOLERANCE, PAGE_TOLERANCE * Math.min(pageWidth, pageHeight));
+    }
+
+    private double tolerance = MIN_TOLERANCE;
     private final Map<NTxNode, TextBox> texts = new IdentityHashMap<>();
     private final Map<NTxNode, Cell> cells = new IdentityHashMap<>();
     private final NTxEngine engine;
@@ -139,6 +155,10 @@ final class PageLayoutCheck implements NTxLayoutProbe {
     }
 
     void check(List<NTxPlaced> placements, Rectangle2D page) {
+        // the page arrives padded by one pixel on every side; the tolerance is measured from the real edge
+        tolerance = toleranceFor(page.getWidth() - 2, page.getHeight() - 2);
+        Rectangle2D edge = new Rectangle2D.Double(page.getX() - (tolerance - 1), page.getY() - (tolerance - 1),
+                page.getWidth() + 2 * (tolerance - 1), page.getHeight() + 2 * (tolerance - 1));
         List<Label> labels = new ArrayList<>();
         Map<NTxNode, NTxPlaced> byNode = new IdentityHashMap<>();
         for (NTxPlaced p : placements) {
@@ -158,19 +178,20 @@ final class PageLayoutCheck implements NTxLayoutProbe {
             }
             // a declared crop above this component is intentional: only what stays visible can cross the edge
             Rectangle2D shown = outline.isEmpty() ? outline : visible(placed, byNode, overflows);
-            if (shown != null && !shown.isEmpty() && !page.contains(shown)) {
+            if (shown != null && !shown.isEmpty() && !edge.contains(shown)) {
                 report.accept(issue(NTxLayoutIssue.Kind.PAGE_EDGE, placed, page, shown,
-                        excess(shown, page),
+                        excess(shown, page, tolerance - 1),
                         label(placed) + " crosses page edge " + box(shown) + styles(node,
                                 "position", "origin", "at", "size", "width", "height", "rotation"), null));
             }
             if (text != null) {
                 // a crop declared on the text itself (overflow: hidden, clip, fade) is the author's choice
-                String extra = overflows.computeIfAbsent(node, this::overflowOf).isVisible() ? excess(text.ink, text.available) : "";
+                double visibly = Math.max(tolerance, TEXT_TOLERANCE * text.lines.get(0).widthY());
+                String extra = overflows.computeIfAbsent(node, this::overflowOf).isVisible() ? excess(text.ink, text.available, visibly) : "";
                 if (!extra.isEmpty()) {
                     report.accept(issue(NTxLayoutIssue.Kind.TEXT_OVERFLOW, placed, rect(text.available), rect(text.ink), extra,
                             label(placed) + " text exceeds its content box by " + extra
-                                    + " (available " + size(text.available) + ")" + styles(node,
+                                    + " (available " + size(text.available) + ")" + fitNote(node) + styles(node,
                                     "width", "height", "size", "font-size", "padding", "text-wrap", "wrap"), null));
                 }
                 if (placed.obstacle && !isOverlay(node)) {
@@ -181,7 +202,7 @@ final class PageLayoutCheck implements NTxLayoutProbe {
                 }
             }
             if (cell != null) {
-                String extra = excess(placed.bounds, cell.allocation);
+                String extra = excess(placed.bounds, cell.allocation, tolerance);
                 if (!extra.isEmpty()) {
                     report.accept(issue(NTxLayoutIssue.Kind.CELL_OVERFLOW, placed, rect(cell.allocation), rect(placed.bounds), extra,
                             label(placed) + " exceeds " + cell.owner.type() + " cell (row "
@@ -194,6 +215,16 @@ final class PageLayoutCheck implements NTxLayoutProbe {
         }
         checkOverlaps(labels);
         checkShapeOverlaps(placements);
+    }
+
+    /** What {@code text-fit: shrink} did when the text still overflows: it already went down to the minimum. */
+    private static String fitNote(NTxNode node) {
+        Object result = node.getUserObject("textFitResult").orNull();
+        if (result instanceof double[] r && r.length == 3 && r[1] == 0) {
+            return "; text-fit: shrink reduced it to " + Math.round(r[0] * 100)
+                    + " % of its size, the minimum (min-font-size), and it still does not fit";
+        }
+        return "";
     }
 
     private final Map<NTxNode, Boolean> allowCache = new IdentityHashMap<>();
@@ -241,7 +272,7 @@ final class PageLayoutCheck implements NTxLayoutProbe {
                     Rectangle2D ra = a.outline().getBounds2D();
                     Rectangle2D rb = b.outline().getBounds2D();
                     Rectangle2D common = ra.createIntersection(rb);
-                    if (common.getWidth() <= TOLERANCE || common.getHeight() <= TOLERANCE
+                    if (common.getWidth() <= tolerance || common.getHeight() <= tolerance
                             || contains(ra, rb) || contains(rb, ra) || overlapAllowed(a) || overlapAllowed(b)) {
                         continue;
                     }
@@ -255,9 +286,9 @@ final class PageLayoutCheck implements NTxLayoutProbe {
         }
     }
 
-    private static boolean contains(Rectangle2D outer, Rectangle2D inner) {
-        return outer.getMinX() - TOLERANCE <= inner.getMinX() && outer.getMinY() - TOLERANCE <= inner.getMinY()
-                && outer.getMaxX() + TOLERANCE >= inner.getMaxX() && outer.getMaxY() + TOLERANCE >= inner.getMaxY();
+    private boolean contains(Rectangle2D outer, Rectangle2D inner) {
+        return outer.getMinX() - tolerance <= inner.getMinX() && outer.getMinY() - tolerance <= inner.getMinY()
+                && outer.getMaxX() + tolerance >= inner.getMaxX() && outer.getMaxY() + tolerance >= inner.getMaxY();
     }
 
     private boolean isOverlay(NTxNode node) {
@@ -273,7 +304,7 @@ final class PageLayoutCheck implements NTxLayoutProbe {
             Label a = labels.get(i);
             for (int j = i + 1; j < labels.size(); j++) {
                 Label b = labels.get(j);
-                if (b.rect.getMinX() >= a.rect.getMaxX() - TOLERANCE) {
+                if (b.rect.getMinX() >= a.rect.getMaxX() - tolerance) {
                     break;
                 }
                 if (a.placed.node == b.placed.node || parent(a.placed) != parent(b.placed)
@@ -285,7 +316,7 @@ final class PageLayoutCheck implements NTxLayoutProbe {
                 Area overlap = new Area(a.shape);
                 overlap.intersect(new Area(b.shape));
                 Rectangle2D common = overlap.getBounds2D();
-                if (common.getWidth() > TOLERANCE && common.getHeight() > TOLERANCE) {
+                if (common.getWidth() > tolerance && common.getHeight() > tolerance) {
                     reported.computeIfAbsent(a.placed.node, k -> Collections.newSetFromMap(new IdentityHashMap<>()))
                             .add(b.placed.node);
                     reported.computeIfAbsent(b.placed.node, k -> Collections.newSetFromMap(new IdentityHashMap<>()))
@@ -308,26 +339,26 @@ final class PageLayoutCheck implements NTxLayoutProbe {
         return new Rectangle2D.Double(b.minX(), b.minY(), b.widthX(), b.widthY());
     }
 
-    private static String excess(Rectangle2D actual, Rectangle2D available) {
+    private static String excess(Rectangle2D actual, Rectangle2D available, double allowed) {
         StringJoiner edges = new StringJoiner(", ");
-        edge(edges, "left", available.getMinX() - actual.getMinX());
-        edge(edges, "right", actual.getMaxX() - available.getMaxX());
-        edge(edges, "top", available.getMinY() - actual.getMinY());
-        edge(edges, "bottom", actual.getMaxY() - available.getMaxY());
+        edge(edges, "left", available.getMinX() - actual.getMinX(), allowed);
+        edge(edges, "right", actual.getMaxX() - available.getMaxX(), allowed);
+        edge(edges, "top", available.getMinY() - actual.getMinY(), allowed);
+        edge(edges, "bottom", actual.getMaxY() - available.getMaxY(), allowed);
         return edges.toString();
     }
 
-    private static String excess(NTxBounds2D actual, NTxBounds2D available) {
+    private static String excess(NTxBounds2D actual, NTxBounds2D available, double allowed) {
         StringJoiner edges = new StringJoiner(", ");
-        edge(edges, "left", available.minX() - actual.minX());
-        edge(edges, "right", actual.maxX() - available.maxX());
-        edge(edges, "top", available.minY() - actual.minY());
-        edge(edges, "bottom", actual.maxY() - available.maxY());
+        edge(edges, "left", available.minX() - actual.minX(), allowed);
+        edge(edges, "right", actual.maxX() - available.maxX(), allowed);
+        edge(edges, "top", available.minY() - actual.minY(), allowed);
+        edge(edges, "bottom", actual.maxY() - available.maxY(), allowed);
         return edges.toString();
     }
 
-    private static void edge(StringJoiner edges, String name, double delta) {
-        if (delta > TOLERANCE) {
+    private static void edge(StringJoiner edges, String name, double delta, double allowed) {
+        if (delta > allowed) {
             edges.add(Math.round(delta) + " px " + name);
         }
     }

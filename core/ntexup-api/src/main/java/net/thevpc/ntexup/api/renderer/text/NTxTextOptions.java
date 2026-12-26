@@ -262,6 +262,10 @@ public class NTxTextOptions implements Cloneable, NBlankable {
         }
         double w = sr.x(size).orElse(16.0);
         double h = sr.y(size).orElse(16.0);
+        if (defaultFont.scale != null && defaultFont.scale > 0) {
+            w *= defaultFont.scale;
+            h *= defaultFont.scale;
+        }
         int newStyle = Font.PLAIN | (italic ? Font.ITALIC : 0) | (bold ? Font.BOLD : 0);
         Font newFont = NTxFontBySizeResolver.INSTANCE.getFont(fontFamily, baseFont, newStyle, w, h, g);
         if (defaultFont.letterSpacing != null && defaultFont.letterSpacing != 0) {

@@ -332,6 +332,56 @@ The check measures what the page shows, so geometry that changes the picture cha
 So to keep a deliberate bleed out of the report, declare the crop; to find an accidental cut-off, leave it
 out. A `fade` crop extends past the box by its feather, so a faded box that touches the page edge still crosses it.
 
+### Text overflow policies
+
+The default is to draw text as written and report it when it leaves its box (`text overflow`). Two opt-in policies change what happens before the report; both can be set inline, on a class or on a role:
+
+| Policy | Effect |
+|---|---|
+| `text-wrap: wrap` | breaks lines to the box width; growing height may then overflow |
+| `text-fit: shrink` | reduces the font (all sizes in the text, including rich-text runs) until width and height fit the sized box, never below `min-font-size` (default 60 % of the font size) |
+
+They combine: wrap first, then shrink until the wrapped lines fit the height. If the text cannot fit even at the minimum it is drawn at the minimum and the finding says so: `text-fit: shrink reduced it to 60 % of its size, the minimum (min-font-size), and it still does not fit`. Texts without `text-fit` are unchanged.
+
+### Tolerances
+
+The check ignores differences that are rounding, not layout. The tolerance is measured in rendered pixels and follows the page, so the same deck gives the same findings at 72 dpi, at 300 dpi and on a 4K canvas:
+
+| Finding | Passes while the difference is at most |
+|---|---|
+| page edge, cell, overlap | the larger of 1 px and 0.2 % of the page's shorter side (1 px up to 500 px, 2.2 px at 1920 x 1080, 4.3 px at 3840 x 2160) |
+| text outside its content box | the larger of that tolerance and 5 % of the height of its first line, so a label cut by a visible part of a line is always reported |
+
+Authored sizes are percentages of the page, so a deck keeps its proportions whatever the resolution; only the pixel tolerance changes. A shape 0.1 % wider than the page passes at every size, 1 % wider is reported at every size.
+
+### Overlaps and `allow-overlap`
+
+Two kinds of overlap are reported, between components that sit in the same container:
+
+- **Text against text:** the printed lines of two labels cover each other (as before).
+- **Shape against shape:** two components (rectangles, images, diagrams...) whose boxes partly cover each other.
+  A component that lies completely inside another is layering (a badge on a card), edges that only touch are fine,
+  and connectors, which have no layout of their own, never count. Boxes are bounding boxes in the page frame, so
+  two circles whose corners overlap diagonally are reported although the circles do not touch.
+
+A deliberate overlay is declared with `allow-overlap`, on the component, on a class or role, or on a container:
+
+```tson
+styles { @highlight { allow-overlap } }
+page {
+    group(allow-overlap) {           // everything inside this group may overlap
+        rectangle(name: "photo", size: (40, 30))
+        rectangle(name: "caption-bar", position: (0, 25), size: (40, 10))
+    }
+    rectangle(name: "marker", role: highlight, ...)   // this one may overlap anything
+}
+```
+
+The allowance covers the component and everything inside it; the nearest declaration wins, so
+`allow-overlap: false` inside an allowed group turns the check back on for that subtree. It only silences overlaps:
+page-edge, text and cell findings on the same components, and overlaps elsewhere on the page, are still reported.
+Components in different containers are not compared with each other.
+
 Intentional bleed or layered labels can trigger warnings. This is a geometry
 check. It cannot decide whether a visual effect was intentional or measure
 every glyph on a curved text path.

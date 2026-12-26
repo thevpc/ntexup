@@ -29,6 +29,14 @@ The complete list of node properties observed in ntexup.
 | `font-underlined` | bare flag | underline |
 | `color` | color | text color |
 | `text-wrap` | `wrap`/... | wrapping |
+| `reveal-easing` | `linear` (default), `ease-in`, `ease-out`, `ease-in-out`, `step` | easing of the enter wipe (`wipe-duration`, after `reveal-after`); see the motion timeline specification in the roadmap folder |
+| `reveal-effect` | `wipe` (default), `fade`, `slide-up`, `slide-down`, `slide-left`, `slide-right` | how the component enters; a slide moves from the named side's opposite into place (`slide-right` arrives from the left) and fades in. Layout is the final one in every frame |
+| `reveal-distance` | number (percent, default 25) | how far a slide starts from its place, as a share of the component's own width (left, right) or height (up, down) |
+| `reveal-children` | `together` (default), `delay`, `step` | on a container: reveals its children in order without numbering them. `delay`: child *i* starts `i x reveal-stagger` seconds after the first. `step`: each child has its own click, in document order, nested sequences continuing the numbering. A table's children are its body rows (the header stays). A child that sets `reveal-step` or `reveal-after` itself is left out |
+| `reveal-stagger` | seconds (default 0.3) | gap between children of a `reveal-children: delay` container |
+| `reveal-skip` | number (default 0) | leading children a `reveal-children` sequence leaves out; they show from the start |
+| `text-fit` | `none` (default), `shrink` | `shrink` reduces the font until the text fits its sized box (`size`, `width`/`height`, minus padding); a text with no box is left alone. Never below `min-font-size`. |
+| `min-font-size` | size, as `font-size` | floor of `text-fit: shrink`; default 60 % of the font size. When even the floor does not fit, the text is drawn at the floor and the layout check reports it. |
 | `text-align` | `left`/`center`/`right`/`justify` | alignment |
 | `letter-spacing` | number | letter spacing |
 
@@ -71,6 +79,7 @@ The complete list of node properties observed in ntexup.
 | `rows-weight` | `[h1, h2, ...]` row expansion weights; positive entries override child weights |
 | `col-weight` / `row-weight` | positive per-cell weight for one axis |
 | `gap` / `col-gap` / `row-gap` | space between the tracks of a `grid`, `row` or `col`: pixels or units, a plain number is a percentage of the grid; `col-gap` and `row-gap` override `gap` per axis; default `0` |
+| `allow-overlap` | `true` (or the bare flag) lets the component and everything inside it overlap other components without a `--check-layout` warning; nearest declaration wins, default `false` |
 | `at` (on a `cell-fit` child) | places the compact child inside its slot: `center`, `top-left`, `bottom-right`, ... |
 | `grid-weight` | positive per-cell weight for both axes; used when the matching axis weight is absent |
 | `colspan` | columns a cell spans |

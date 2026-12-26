@@ -12,6 +12,8 @@ public class NtxFontInfo {
     public String family;
     /** extra space between letters, as a fraction of the font size (0.1 = 10% of an em) */
     public Double letterSpacing;
+    /** multiplier applied to every resolved size (text-fit: shrink); null means 1 */
+    public Double scale;
 
     public NtxFontInfo() {
     }
@@ -27,6 +29,7 @@ public class NtxFontInfo {
     public NtxFontInfo copy() {
         NtxFontInfo c = new NtxFontInfo(size, baseFont, italic, bold, family);
         c.letterSpacing = letterSpacing;
+        c.scale = scale;
         return c;
     }
 
