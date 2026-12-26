@@ -53,6 +53,7 @@ import net.thevpc.ntexup.engine.log.NTxMessageList;
 import net.thevpc.ntexup.engine.log.SilentNTxLogger;
 import net.thevpc.ntexup.engine.parser.*;
 import net.thevpc.ntexup.engine.parser.resources.NTxSourceFactory;
+import net.thevpc.ntexup.engine.parser.resources.NTxSourceFromString;
 import net.thevpc.ntexup.engine.renderer.NTxDocumentRendererFactoryContextImpl;
 import net.thevpc.ntexup.engine.renderer.NTxGraphicsImpl;
 import net.thevpc.nuts.app.NApplication;
@@ -120,14 +121,23 @@ public class DefaultNTxEngine implements NTxEngine {
     private KeyPair authorPublicKey;
 
     public DefaultNTxEngine() {
-        init();
+        init(null);
+    }
+
+    /**
+     * Creates an engine whose default logger is replaced by the supplied logger.
+     * Pass a silent logger in editors/LSP servers so engine diagnostics never
+     * leak into stdout.
+     */
+    public DefaultNTxEngine(NTxLogger initialLogger) {
+        init(initialLogger);
     }
 
     public DefaultNTxEngine(NMutableClassLoader classLoader) {
         if (classLoader != null) {
             this.classLoader = classLoader;
         }
-        init();
+        init(null);
     }
 
     @Override
@@ -201,12 +211,23 @@ public class DefaultNTxEngine implements NTxEngine {
         if (classLoader != null) {
             this.classLoader = NMutableClassLoader.of("ntx",classLoader);
         }
-        init();
+        init(null);
+    }
+
+    public DefaultNTxEngine(ClassLoader classLoader, NTxLogger initialLogger) {
+        if (classLoader != null) {
+            this.classLoader = NMutableClassLoader.of("ntx",classLoader);
+        }
+        init(initialLogger);
     }
 
     protected void init() {
+        init(null);
+    }
+
+    private void init(NTxLogger initialLogger) {
         propCalculator = new NTxPropCalculator(this);
-        addLog(new DefaultNTxLogger());
+        addLog(initialLogger != null ? initialLogger : new DefaultNTxLogger());
         if (classLoader == null) {
             classLoader = NMutableClassLoader.of("ntx",Thread.currentThread().getContextClassLoader());
         }
@@ -1018,6 +1039,36 @@ public class DefaultNTxEngine implements NTxEngine {
             return dd;
         } finally {
             this.removeLog(slog);
+        }
+    }
+
+    @Override
+    public NTxCompiledDocument loadDocument(NPath path, String content) {
+        initializeComponents();
+        NAssert.requireNamedNonNull(path, "path");
+        synchronized (this) {
+            NPath normalized = path.normalize().toAbsolute();
+            byte[] bytes = (content == null ? "" : content).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            NTxSource source = new NTxSourceFromString(normalized, content == null ? "" : content);
+            SilentNTxLogger slog = new SilentNTxLogger();
+            try {
+                this.addLog(slog);
+                NOptional<NElement> f = new NTxDocStreamParser(this).parseInputStream(
+                        new java.io.ByteArrayInputStream(bytes), source);
+                if (!f.isPresent()) {
+                    log().log(f.message().get().asSevere(), source);
+                    return elementToDocument(null, source);
+                }
+                NElement d = f.get();
+                NTxCompiledDocumentImpl dd = (NTxCompiledDocumentImpl) elementToDocument(d, source);
+                dd.addSourceFingerprintPart(null, bytes);
+                if (!slog.isSuccessful()) {
+                    dd.setSuccessfullyLoaded(false);
+                }
+                return dd;
+            } finally {
+                this.removeLog(slog);
+            }
         }
     }
 

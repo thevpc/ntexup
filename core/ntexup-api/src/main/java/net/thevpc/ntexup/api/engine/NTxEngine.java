@@ -108,6 +108,14 @@ public interface NTxEngine {
 
     NTxCompiledDocument loadDocument(InputStream is);
 
+    /**
+     * Loads a document from in-memory text while keeping the logical source
+     * path. Relative includes, theme resolution and compiler source metadata
+     * behave as if the text had been read from {@code path}. This is used by
+     * editor/LSP integrations to analyse unsaved buffers.
+     */
+    NTxCompiledDocument loadDocument(NPath path, String content);
+
     NElement toElement(NTxDocument doc, boolean semantic);
 
     NElement toElement(NTxNode node, boolean semantic);

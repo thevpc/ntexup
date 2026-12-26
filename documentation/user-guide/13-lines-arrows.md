@@ -210,6 +210,35 @@ case-insensitive.
 | Sharp / polyline | `straight`, `direct`, `line`, `none`, `auto`, `polyline`, `sharp` | Joins anchors and waypoints with straight segments. `auto` is the default; with `via`, it is a polyline rather than a single straight line. |
 | Orthogonal | `orthogonal`, `ortho`, `right-angle`, `elbow` | Adjusts waypoints into horizontal/vertical legs where possible. |
 | Rounded | `rounded`, `curve`, `curved` | Rounds each change of direction at a waypoint. Multiple waypoints produce multiple rounded junctions. |
+| Avoid | `avoid`, `around` | Goes around the other nodes in the way (see below). |
+
+#### Routing around obstacles
+
+`route: avoid` draws the shortest path that keeps clear of the other nodes. A straight line that crosses nothing
+stays a single straight segment, so only the edges that need a detour bend. It works on any hand-placed
+`connector` and, through `edge-routing: avoid`, on every edge of a `graph`.
+
+```tson
+rectangle(name: "a", position: (5, 40), size: (12, 16))
+rectangle(name: "wall", position: (40, 40), size: (14, 16))
+rectangle(name: "b", position: (80, 40), size: (12, 16))
+connector(from: "a", to: "b", route: avoid, end-arrow: triangle-full(), label: "hop")
+```
+
+- **Obstacles** are the visible leaf nodes of the page other than the two ends. The ends, nodes inside them,
+  and the containers that hold them are never obstacles; neither are layout-less nodes such as other connectors.
+- `avoid-gap` is the clearance kept around an obstacle (default `6`). `via` waypoints are kept and each leg
+  between them is routed.
+- **Parallel edges.** Connectors that join the same two nodes (in either direction) are spread sideways by
+  `edge-gap` (default `8`), symmetrically around the centre line, and always on the same side whatever
+  their direction. Each one still starts and ends on the outline of its node.
+- The label, flow dots and arrowheads follow the routed path, because they use the same points as the line.
+- Deterministic: the same page always gives the same path. If no path exists, a warning is logged and the
+  edge is drawn straight.
+- Not requested means unchanged: any other `route` value renders exactly as before.
+- Limits: detours are straight segments between obstacle corners (`bend-radius` does not round them),
+  edges do not avoid each other apart from the parallel spreading, and only axis-aligned bounds of obstacles are
+  considered (a rotated node counts as its bounding box).
 
 `bend-radius` sets the rounded corner radius (default `12`). The radius is reduced near
 short adjacent segments so neighboring corners do not overlap. For example:
@@ -293,6 +322,7 @@ graph(graph-layout: hierarchical, direction: down) {
 | `node-size` | `(width, height)` as percentages of the graph box | `(16, 10)` |
 | `node-gap` | space between vertices of one layer, in percent | `6` |
 | `layer-gap` | space between layers, in percent | `10` |
+| `edge-routing` | `avoid` routes every edge without a `route` around the vertices | straight |
 
 Each vertex fills a box of `node-size` unless it declares its own size. When the drawing would not fit, the
 whole drawing (nodes and gaps) is scaled down together. The layout is deterministic: ties are broken by
@@ -301,7 +331,7 @@ declaration order, so the same source always gives the same picture.
 - **Cycles.** In `hierarchical` and `orthogonal` mode, the edges that close a cycle (found by a depth first
   search in declaration order) are ignored for placement and drawn back against the flow. Self loops are ignored for placement. In `circular` mode vertices follow depth first order.
 - **Orthogonal.** The graph gives each edge without `route` the route `orthogonal` and an elbow waypoint. An edge that sets its own `route` or `via` keeps it.
-- **Limits.** Edges are drawn straight between the vertices (or with an elbow); an edge that spans several layers may cross a vertex, and parallel edges may overlap. Avoiding that is the job of obstacle-aware routing (GRAPH-02).
+- **Limits.** Edges are drawn straight between the vertices (or with an elbow); an edge that spans several layers may cross a vertex unless `edge-routing: avoid` is set. Use `edge-routing: avoid` (see Routing around obstacles) to send edges around vertices.
 - **Diagnostics.** An unnamed vertex, a duplicate name, an unknown `graph-layout` or `direction` are reported as warnings. An edge to a name that is not a vertex is reported by the connector.
 
 ## Quadratic Curve

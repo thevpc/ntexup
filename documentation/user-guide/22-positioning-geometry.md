@@ -139,6 +139,30 @@ The renderer uses the child's minimum size, falling back to its preferred
 size when the minimum is zero. A shape that fills its parent has no intrinsic
 dimensions. Give it a size such as `size: (40px, 24px)` for predictable packing.
 
+### Track conflicts
+
+Cells of one track can ask for different things. These rules decide, for columns (rows work the same with
+`row-fit`, `row-weight`, `rowspan` and heights). `TestGridTrackRules` holds the expected rectangles.
+
+1. **Compact or flexible.** A track is *compact* when any cell in it asks for `col-fit: min` (or the grid has
+   `grid-fit` on that axis). Otherwise it is *flexible*. A fit request on a spanning cell makes every track it
+   covers compact. A compact track ignores weights.
+2. **Compact width.** A compact track is as wide as its widest cell, including cells that did not ask. A cell
+   measures as its minimum size (an explicit `size` counts), else its preferred size, plus its margins.
+3. **Fillers.** A cell with no intrinsic size (a bare `rectangle`) measures as the share of the grid it would get
+   from the weights. Beside a fitted label it keeps its track wide, so give it a `size`, or keep fillers out of
+   compact tracks.
+4. **Explicit size.** `size` and `cell-fit` place the cell inside its slot, they never resize a track. In a flexible
+   track the cell keeps its own size inside the weighted slot.
+5. **Flexible shares.** Flexible tracks share what the compact ones leave, in proportion to their weight. A
+   track's weight is the largest positive weight requested by its cells; an entry in `columns-weight` or
+   `rows-weight` wins over child weights. Zero, negative or missing weights count as `1`.
+6. **Spans.** Single-track cells are measured first. A span over compact tracks only adds the missing amount,
+   split equally between them. A span that touches a flexible track adds nothing.
+7. **No room.** When the compact tracks need more than the grid, they keep their size, flexible tracks get `0`,
+   and the grid overflows. A grid of size `0` gives compact tracks their size and flexible ones `0`; no value is
+   ever negative or `NaN`.
+
 ### Grid lines
 
 ```tson
