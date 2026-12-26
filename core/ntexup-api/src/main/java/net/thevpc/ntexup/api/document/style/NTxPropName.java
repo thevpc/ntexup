@@ -249,6 +249,13 @@ public class NTxPropName {
      */
     public static final String OVERFLOW_FADE="overflow-fade";
 
+    /**
+     * Declares that a component, and everything inside it, may overlap other components: the layout check does not
+     * report an overlap in which any member of that subtree takes part. The nearest declaration wins, so a nested
+     * {@code allow-overlap: false} turns the check back on for its own subtree.
+     */
+    public static final String ALLOW_OVERLAP="allow-overlap";
+
     public static final String DEBUG = "debug";
     public static final String DEBUG_COLOR="debug-color";
     public static final String ELLIPSE_H = "ellipse-height" ;

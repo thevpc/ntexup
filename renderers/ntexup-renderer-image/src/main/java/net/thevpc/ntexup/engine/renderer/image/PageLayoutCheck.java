@@ -3,6 +3,7 @@ package net.thevpc.ntexup.engine.renderer.image;
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
 import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.style.NTxOverflow;
+import net.thevpc.ntexup.api.document.style.NTxPropName;
 import net.thevpc.ntexup.api.eval.NTxValueByName;
 import net.thevpc.ntexup.api.document.style.NTxStyleRule;
 import net.thevpc.ntexup.api.engine.NTxEngine;
@@ -192,6 +193,71 @@ final class PageLayoutCheck implements NTxLayoutProbe {
             }
         }
         checkOverlaps(labels);
+        checkShapeOverlaps(placements);
+    }
+
+    private final Map<NTxNode, Boolean> allowCache = new IdentityHashMap<>();
+
+    /** The nearest {@code allow-overlap} declaration on the component or an ancestor; false when there is none. */
+    private boolean overlapAllowed(NTxPlaced placed) {
+        NTxNode[] chain = new NTxNode[placed.ancestors.length + 1];
+        System.arraycopy(placed.ancestors, 0, chain, 0, placed.ancestors.length);
+        chain[chain.length - 1] = placed.node;
+        for (int i = chain.length - 1; i >= 0; i--) {
+            NTxNode n = chain[i];
+            Boolean declared = allowCache.computeIfAbsent(n, k -> {
+                NElement v = engine.<NElement>computePropertyValue(k, NTxPropName.ALLOW_OVERLAP).orNull();
+                if (v == null) {
+                    return null;
+                }
+                return v.isBoolean() ? Boolean.valueOf(v.asBooleanValue().orElse(false))
+                        : Boolean.valueOf("true".equalsIgnoreCase(v.asStringValue().orElse("")));
+            });
+            if (declared != null) {
+                return declared;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Components that sit side by side in one container should not partly cover each other. Full containment is
+     * layering (a badge on a card), so only a partial overlap counts. Boxes are the components' bounding boxes
+     * in the page frame; text is judged by its ink in {@link #checkOverlaps}.
+     */
+    private void checkShapeOverlaps(List<NTxPlaced> placements) {
+        Map<NTxNode, List<NTxPlaced>> byParent = new IdentityHashMap<>();
+        for (NTxPlaced p : placements) {
+            if (p.hidden || !p.obstacle || texts.containsKey(p.node) || isOverlay(p.node) || p.outline().getBounds2D().isEmpty()) {
+                continue;
+            }
+            byParent.computeIfAbsent(parent(p), k -> new ArrayList<>()).add(p);
+        }
+        for (List<NTxPlaced> siblings : byParent.values()) {
+            for (int i = 0; i < siblings.size(); i++) {
+                for (int j = i + 1; j < siblings.size(); j++) {
+                    NTxPlaced a = siblings.get(i);
+                    NTxPlaced b = siblings.get(j);
+                    Rectangle2D ra = a.outline().getBounds2D();
+                    Rectangle2D rb = b.outline().getBounds2D();
+                    Rectangle2D common = ra.createIntersection(rb);
+                    if (common.getWidth() <= TOLERANCE || common.getHeight() <= TOLERANCE
+                            || contains(ra, rb) || contains(rb, ra) || overlapAllowed(a) || overlapAllowed(b)) {
+                        continue;
+                    }
+                    report.accept(issue(NTxLayoutIssue.Kind.OVERLAP, a, null, common, "",
+                            label(a) + " overlaps " + label(b) + " by "
+                                    + Math.round(common.getWidth()) + " x " + Math.round(common.getHeight()) + " px"
+                                    + styles(a.node, "position", "at", "size")
+                                    + styles(b.node, "position", "at", "size"), b));
+                }
+            }
+        }
+    }
+
+    private static boolean contains(Rectangle2D outer, Rectangle2D inner) {
+        return outer.getMinX() - TOLERANCE <= inner.getMinX() && outer.getMinY() - TOLERANCE <= inner.getMinY()
+                && outer.getMaxX() + TOLERANCE >= inner.getMaxX() && outer.getMaxY() + TOLERANCE >= inner.getMaxY();
     }
 
     private boolean isOverlay(NTxNode node) {
@@ -211,6 +277,7 @@ final class PageLayoutCheck implements NTxLayoutProbe {
                     break;
                 }
                 if (a.placed.node == b.placed.node || parent(a.placed) != parent(b.placed)
+                        || overlapAllowed(a.placed) || overlapAllowed(b.placed)
                         || !a.rect.intersects(b.rect)
                         || reported.getOrDefault(a.placed.node, Set.of()).contains(b.placed.node)) {
                     continue;

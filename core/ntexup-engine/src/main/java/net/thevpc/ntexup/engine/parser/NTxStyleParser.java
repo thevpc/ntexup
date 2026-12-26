@@ -62,6 +62,7 @@ public class NTxStyleParser {
                 NTxPropName.GRID_FIT,
                 NTxPropName.CELL_FIT,
                 NTxPropName.FLOW_ALIGN,
+                NTxPropName.ALLOW_OVERLAP,
                 NTxPropName.GAP,
                 NTxPropName.COL_GAP,
                 NTxPropName.ROW_GAP,
@@ -147,7 +148,8 @@ public class NTxStyleParser {
                         "show",
                         "visible",
                         "fill",
-                        "contour"
+                        "contour",
+                        NTxPropName.ALLOW_OVERLAP
                 )
         );
     }
