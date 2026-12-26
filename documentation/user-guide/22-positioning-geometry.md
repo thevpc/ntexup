@@ -163,6 +163,29 @@ Cells of one track can ask for different things. These rules decide, for columns
    and the grid overflows. A grid of size `0` gives compact tracks their size and flexible ones `0`; no value is
    ever negative or `NaN`.
 
+### Gaps and alignment inside a slot
+
+`gap` puts space between tracks on both axes; `col-gap` and `row-gap` set one axis and win over `gap`. Plain
+numbers are percentages of the grid, so `gap: 20px` and `col-gap: 5` both work. Gaps are taken out of the
+space before tracks are shared, so the grid keeps its outer size, and a span covers the gaps inside it.
+`row` and `col` accept the same properties. Without them nothing moves.
+
+```tson
+grid(2, 2, gap: 8px) { ... }
+grid(columns: 3, col-gap: 4, row-gap: 0) { ... }
+```
+
+A child that limits itself to its measured box (`cell-fit`) can be placed inside its slot with `at`, in both
+axes: `at: center`, `top`, `bottom-right`, or a percentage pair. Without `at` the box stays in the slot's
+top-left corner.
+
+```tson
+grid(columns: 2, rows: 2) {
+    text("Name:", col-fit: min, cell-fit: both, at: center)
+    ...
+}
+```
+
 ### Grid lines
 
 ```tson

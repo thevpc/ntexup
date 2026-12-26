@@ -171,9 +171,22 @@ public class TestGridWeight {
                 }
                 """);
         var small = result.placed("small").bounds;
-        assertEquals(40, small.minX(), 0.002);
-        assertEquals(0, small.minY(), 0.002);
+        // LAYOUT-04: `at` positions the fitted box inside its 50 x 120 px slot (column 2 starts at x = 40)
+        assertEquals(40 + (50 - 10) / 2.0, small.minX(), 0.002);
+        assertEquals((120 - 8) / 2.0, small.minY(), 0.002);
         assertEquals(150, result.placed("rest").bounds.widthX(), 0.002);
+        // without `at` the box stays in the slot's top-left corner, as before
+        var plain = render("""
+                page {
+                    row(size: (240px, 120px), columns-weight: [1, 1, 3]) {
+                        rectangle(size: (40px, 10px), col-fit: min)
+                        rectangle(name: "small", size: (10px, 8px), cell-fit: both)
+                        rectangle(name: "rest")
+                    }
+                }
+                """).placed("small").bounds;
+        assertEquals(40, plain.minX(), 0.002);
+        assertEquals(0, plain.minY(), 0.002);
         var column = render("""
                 page {
                     column(size: (240px, 120px)) {

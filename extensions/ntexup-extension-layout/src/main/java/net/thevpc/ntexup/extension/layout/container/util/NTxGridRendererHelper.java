@@ -58,6 +58,12 @@ public class NTxGridRendererHelper {
         double childrenWidth;
         double childrenHeight;
         public List<NTxNode> noneNodes;
+        /** Space between tracks. */
+        double gapX;
+        double gapY;
+        /** Extent that the track percentages (or fitted sizes) refer to: the grid size without the gaps. */
+        double baseW;
+        double baseH;
     }
 
     public void render(NTxRendererContext ctx, NTxBounds2D expectedBounds) {
@@ -175,8 +181,10 @@ public class NTxGridRendererHelper {
             NTxInt2 anchor = anchors.get(i);
             NTxRendererContext chctx = ctx.resolveNode(cc, ctx.defaultSelfBounds2D());
             GridCellItem.locate(cc, anchor.getY() + 1, anchor.getX() + 1, extentRows, extentCols);
-            // spans may themselves be restyled by coordinate rules only through classes declared
-            // before placement, so they are not re-read here
+            // Spans are fixed by pass 1. A coordinate rule can only be matched once the cell has a
+            // position, so a span it sets is a request that depends on its own result: report it.
+            reportLateSpan(ctx, cc, i + 1, NTxPropName.COLSPAN, e.colspan, uncachedSpan(chctx, NTxPropName.COLSPAN, "col-span", "colSpan"));
+            reportLateSpan(ctx, cc, i + 1, NTxPropName.ROWSPAN, e.rowspan, uncachedSpan(chctx, NTxPropName.ROWSPAN, "row-span", "rowSpan"));
             double gridWeight = NTxValueByName.getGridWeight(chctx);
             e.colweight = NTxValueByName.getColWeight(chctx);
             if (e.colweight <= 0) {
@@ -190,6 +198,11 @@ public class NTxGridRendererHelper {
             e.fitColumn = minimum(chctx.computePropertyValue(NTxPropName.COL_FIT).orNull());
             e.fitRow = minimum(chctx.computePropertyValue(NTxPropName.ROW_FIT).orNull());
             customFit |= e.cellFit != 0 || e.fitColumn || e.fitRow;
+            NTxDouble2 at = NTxValue.of(chctx.computePropertyValue(NTxPropName.AT).orNull()).asDouble2OrHAlign().orNull();
+            if (at != null) {
+                e.alignX = at.getX();
+                e.alignY = at.getY();
+            }
             e.index = i;
         }
         rows=effPositions.rows();
@@ -291,7 +304,7 @@ public class NTxGridRendererHelper {
             Arrays.fill(fitX, (fit & WIDTH) != 0);
             Arrays.fill(fitY, (fit & HEIGHT) != 0);
             return fitPositions(ctx, ctx.defaultSelfBounds2D(), effPositions, noneChildren,
-                    fitX, fitY, columnWeights, rowWeights);
+                    fitX, fitY, columnWeights, rowWeights, gaps(ctx, ctx.defaultSelfBounds2D()));
         }
 
         rows = effPositions.rows();
@@ -301,6 +314,9 @@ public class NTxGridRendererHelper {
         double childrenHeight = expectedBounds.widthY();
         double xOffset = expectedBounds.minX();
         double yOffset = expectedBounds.minY();
+        double[] gap0 = gaps(ctx, expectedBounds);
+        double usableW0 = Math.max(0, childrenWidth - gap0[0] * (cols - 1));
+        double usableH0 = Math.max(0, childrenHeight - gap0[1] * (rows - 1));
 
         for (ItemWithPosition<HPagePartExtInfo> eee : effPositions.items()) {
             HPagePartExtInfo ee = eee.getUserObject();
@@ -316,9 +332,10 @@ public class NTxGridRendererHelper {
                 ee.height += rowWeights[iy + i];
             }
 
-            double jx = columWeightsStack[ix] / 100.0 * childrenWidth + xOffset;
-            double jy = rowWeightsStack[iy] / 100.0 * childrenHeight + yOffset;
-            ee.bounds = NTxBounds2D.ofWidth(jx, jy, ee.width / 100.0 * childrenWidth, ee.height / 100.0 * childrenHeight);
+            double jx = columWeightsStack[ix] / 100.0 * usableW0 + xOffset + ix * gap0[0];
+            double jy = rowWeightsStack[iy] / 100.0 * usableH0 + yOffset + iy * gap0[1];
+            ee.bounds = NTxBounds2D.ofWidth(jx, jy, ee.width / 100.0 * usableW0 + (ee.colspan - 1) * gap0[0],
+                    ee.height / 100.0 * usableH0 + (ee.rowspan - 1) * gap0[1]);
             ee.sizeRequirements = ctx.engine().getRenderer(ee.node.type()).get().sizeRequirements(ctx.resolveNode(ee.node, ee.bounds));
         }
 
@@ -390,21 +407,50 @@ public class NTxGridRendererHelper {
         r.columnWeights = columnWeights;
         r.rowWeightsStack = rowWeightsStack;
         r.columWeightsStack = columWeightsStack;
+        r.gapX = gap0[0];
+        r.gapY = gap0[1];
+        r.baseW = Math.max(0, r.childrenWidth - gap0[0] * (cols - 1));
+        r.baseH = Math.max(0, r.childrenHeight - gap0[1] * (rows - 1));
 
         for (ItemWithPosition<HPagePartExtInfo> eee : r.effPositions.items()) {
             int ix = eee.getX();
             int iy = eee.getY();
             HPagePartExtInfo ee = eee.getUserObject();
-            double ww = r.childrenWidth * (ee.width / 100);
-            double hh = r.childrenHeight * (ee.height / 100);
-            double jx = columWeightsStack[ix] / 100.0 * r.childrenWidth + r.xOffset;
-            double jy = rowWeightsStack[iy] / 100.0 * r.childrenHeight + r.yOffset;
+            double ww = r.baseW * (ee.width / 100) + (ee.colspan - 1) * r.gapX;
+            double hh = r.baseH * (ee.height / 100) + (ee.rowspan - 1) * r.gapY;
+            double jx = columWeightsStack[ix] / 100.0 * r.baseW + r.xOffset + ix * r.gapX;
+            double jy = rowWeightsStack[iy] / 100.0 * r.baseH + r.yOffset + iy * r.gapY;
             ee.bounds = NTxBounds2D.ofWidth(jx, jy, ww, hh);
         }
 
         return r;
     }
 
+
+    private static final java.util.Map<NTxNode, java.util.Set<String>> LATE_SPAN_REPORTED = new java.util.WeakHashMap<>();
+
+    /** The span as the cascade gives it now, bypassing the value cached by {@link NTxValueByName#getColSpan}. */
+    private static int uncachedSpan(NTxRendererContext ctx, String... names) {
+        Integer i = net.thevpc.ntexup.api.eval.NTxValueByType.getInt(ctx, names[0], java.util.Arrays.copyOfRange(names, 1, names.length)).orElse(1);
+        return i == null || i <= 0 ? 1 : i;
+    }
+
+    private static void reportLateSpan(NTxRendererContext ctx, NTxNode cell, int ordinal, String property, int used, int nowResolved) {
+        if (used == nowResolved) {
+            return;
+        }
+        synchronized (LATE_SPAN_REPORTED) {
+            if (!LATE_SPAN_REPORTED.computeIfAbsent(cell, k -> new java.util.HashSet<>()).add(property + nowResolved)) {
+                return;
+            }
+        }
+        ctx.log(net.thevpc.nuts.text.NMsg.ofC("circular placement request: %s of child %s (%s%s) is %s once the cell has a position, but the position depends on the span (a grid-cell, table-cell or table-row rule cannot set a span); %s is kept",
+                property, ordinal, cell.type(), cell.name() == null || cell.name().isEmpty() ? "" : " \"" + cell.name() + "\"", nowResolved, used).asWarning(), net.thevpc.ntexup.api.util.NTxUtils.sourceOf(cell));
+    }
+
+    private static double[] gaps(NTxRendererContext ctx, NTxBounds2D box) {
+        return NTxValueByName.getGaps(ctx, box);
+    }
 
     private static final int WIDTH = 1;
     private static final int HEIGHT = 2;
@@ -430,7 +476,7 @@ public class NTxGridRendererHelper {
     // constraints. Measure heights at the assigned widths to allow wrapping.
     private ComputePositionsResult fitPositions(NTxRendererContext ctx, NTxBounds2D box,
             GridMap<HPagePartExtInfo> grid, List<NTxNode> none,
-            boolean[] fitX, boolean[] fitY, double[] wx, double[] wy) {
+            boolean[] fitX, boolean[] fitY, double[] wx, double[] wy, double[] gap) {
         List<ItemWithPosition<HPagePartExtInfo>> items = new ArrayList<>(grid.items());
         for (var item : items) {
             HPagePartExtInfo cell = item.getUserObject();
@@ -454,7 +500,7 @@ public class NTxGridRendererHelper {
             cell.width = measure(ctx, cell, probeW, probeH, true);
             reserve(xs, fitX, x, span, cell.width);
         }
-        distribute(xs, fitX, wx, box.widthX());
+        distribute(xs, fitX, wx, Math.max(0, box.widthX() - gap[0] * (wx.length - 1)));
         items.sort(Comparator.comparingInt(ItemWithPosition::getHeight));
         for (var item : items) {
             var cell = item.getUserObject();
@@ -467,14 +513,18 @@ public class NTxGridRendererHelper {
             cell.height = measure(ctx, cell, width, box.widthY() * sum(wy, y, span) / 100, false);
             reserve(ys, fitY, y, span, cell.height);
         }
-        distribute(ys, fitY, wy, box.widthY());
+        distribute(ys, fitY, wy, Math.max(0, box.widthY() - gap[1] * (wy.length - 1)));
 
         ComputePositionsResult result = new ComputePositionsResult();
         result.fit = true;
         result.effPositions = grid;
         result.noneNodes = none;
-        result.childrenWidth = Arrays.stream(xs).sum();
-        result.childrenHeight = Arrays.stream(ys).sum();
+        result.gapX = gap[0];
+        result.gapY = gap[1];
+        result.baseW = Arrays.stream(xs).sum();
+        result.baseH = Arrays.stream(ys).sum();
+        result.childrenWidth = result.baseW + gap[0] * (xs.length - 1);
+        result.childrenHeight = result.baseH + gap[1] * (ys.length - 1);
         NTxBounds2D fitted = ctx.selfBounds2D(new NTxDouble2(result.childrenWidth, result.childrenHeight), null);
         result.xOffset = fitted.minX();
         result.yOffset = fitted.minY();
@@ -488,13 +538,19 @@ public class NTxGridRendererHelper {
             int y = item.getY();
             double width = sum(xs, x, item.getWidth());
             double height = sum(ys, y, item.getHeight());
-            cell.bounds = NTxBounds2D.ofWidth(result.xOffset + result.columWeightsStack[x],
-                    result.yOffset + result.rowWeightsStack[y],
-                    (cell.cellFit & WIDTH) != 0 ? Math.min(width, cell.width) : width,
-                    (cell.cellFit & HEIGHT) != 0 ? Math.min(height, cell.height) : height);
+            width += (item.getWidth() - 1) * gap[0];
+            height += (item.getHeight() - 1) * gap[1];
+            double cw = (cell.cellFit & WIDTH) != 0 ? Math.min(width, cell.width) : width;
+            double ch = (cell.cellFit & HEIGHT) != 0 ? Math.min(height, cell.height) : height;
+            // a compact child sits where its own `at` says inside the slot, the top-left corner by default
+            double ax = cell.alignX == null ? 0 : cell.alignX / 100.0;
+            double ay = cell.alignY == null ? 0 : cell.alignY / 100.0;
+            cell.bounds = NTxBounds2D.ofWidth(result.xOffset + result.columWeightsStack[x] + x * gap[0] + (width - cw) * ax,
+                    result.yOffset + result.rowWeightsStack[y] + y * gap[1] + (height - ch) * ay,
+                    cw, ch);
         }
-        normalizeTracks(xs, result.columWeightsStack, result.childrenWidth);
-        normalizeTracks(ys, result.rowWeightsStack, result.childrenHeight);
+        normalizeTracks(xs, result.columWeightsStack, result.baseW);
+        normalizeTracks(ys, result.rowWeightsStack, result.baseH);
         return result;
     }
 
@@ -569,6 +625,9 @@ public class NTxGridRendererHelper {
         int cellFit;
         boolean fitColumn;
         boolean fitRow;
+        /** In-slot alignment from `at`, in percent, or null when the child has none. */
+        Double alignX;
+        Double alignY;
         NTxRendererContext ctx;
 
         NTxBounds2D bounds;
@@ -638,13 +697,10 @@ public class NTxGridRendererHelper {
         NTxGraphics g = ctx.graphics();
         if (ctx.requireDrawGrid()) {
             if (ctx.applyGridColor(true)) {
+                // inner lines sit in the middle of a gap (on the track boundary when there is none)
                 for (int i = 0; i < r.columnWeights.length; i++) {
-                    g.drawLine(
-                            (int) (r.columWeightsStack[i] / 100 * r.childrenWidth + r.xOffset),
-                            (int) r.yOffset,
-                            (int) (r.columWeightsStack[i] / 100 * r.childrenWidth + r.xOffset),
-                            (int) (r.yOffset + r.childrenHeight)
-                    );
+                    double x = r.columWeightsStack[i] / 100 * r.baseW + r.xOffset + i * r.gapX - (i > 0 ? r.gapX / 2 : 0);
+                    g.drawLine((int) x, (int) r.yOffset, (int) x, (int) (r.yOffset + r.childrenHeight));
                 }
                 g.drawLine(
                         (int) (r.childrenWidth + r.xOffset),
@@ -653,12 +709,8 @@ public class NTxGridRendererHelper {
                         (int) (r.yOffset + r.childrenHeight)
                 );
                 for (int i = 0; i < r.rowWeights.length; i++) {
-                    g.drawLine(
-                            (int) r.xOffset,
-                            (int) (r.rowWeightsStack[i] / 100 * r.childrenHeight + r.yOffset),
-                            (int) (r.xOffset + r.childrenWidth),
-                            (int) (r.rowWeightsStack[i] / 100 * r.childrenHeight + r.yOffset)
-                    );
+                    double y = r.rowWeightsStack[i] / 100 * r.baseH + r.yOffset + i * r.gapY - (i > 0 ? r.gapY / 2 : 0);
+                    g.drawLine((int) r.xOffset, (int) y, (int) (r.xOffset + r.childrenWidth), (int) y);
                 }
                 g.drawLine(
                         (int) r.xOffset,

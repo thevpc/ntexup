@@ -215,6 +215,20 @@ How positions are counted:
   `"an+b"` rank below them and equal to each other. A rule naming both axes beats a rule naming one,
   as before.
 
+### Placement order
+
+A grid works in this order, so a rule can only use what is already known:
+
+1. **Spans.** `colspan` and `rowspan` are read from the cascade (inline value, class, role, type rule) for every
+   child, then every child is placed. Positions and the grid extent now exist.
+2. **Coordinates.** `grid-cell`, `table-cell`, `table-row`, `table-header` and `table-footer` rules are matched
+   with those positions. They can change weights, fit, color, font and so on.
+
+A coordinate rule therefore cannot set a span: its selector needs the position, and the position needs the span.
+Such a rule is ignored for placement and reported once as a warning, for example
+`circular placement request: colspan of child 1 (rectangle "a") is 2 once the cell has a position ... 1 is kept`.
+To widen a cell, set `colspan` on the child, its class or its role.
+
 ## Click-driven reveals
 
 Set `reveal-step` to a positive integer in a style or directly on a component.

@@ -180,6 +180,12 @@ public class NTxPropName {
     public static final String ROWS_WEIGHT="rows-weight";
     public static final String GRID_FIT="grid-fit";
     public static final String CELL_FIT="cell-fit";
+    /** Space between the tracks of a grid, row or column, on both axes. */
+    public static final String GAP="gap";
+    /** Space between columns; overrides {@link #GAP} on the horizontal axis. */
+    public static final String COL_GAP="col-gap";
+    /** Space between rows; overrides {@link #GAP} on the vertical axis. */
+    public static final String ROW_GAP="row-gap";
     public static final String COL_FIT="col-fit";
     public static final String ROW_FIT="row-fit";
     public static final String COLUMNS_WEIGHT="columns-weight";

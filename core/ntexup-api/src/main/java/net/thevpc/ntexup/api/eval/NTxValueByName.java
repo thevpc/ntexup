@@ -444,6 +444,21 @@ public class NTxValueByName {
         return fresh;
     }
 
+    /**
+     * Column and row gap in pixels from {@code col-gap} / {@code row-gap} over {@code gap}. Plain numbers are
+     * percentages of {@code box}; units such as {@code px} are absolute. Never negative; {0, 0} when unset.
+     */
+    public static double[] getGaps(NTxRendererContext ctx, NTxBounds2D box) {
+        NTxSizeRef sr = new NTxSizeRef(box.widthX(), box.widthY(),
+                ctx.globalBounds2D().widthX(), ctx.globalBounds2D().widthY());
+        NElement gap = ctx.computePropertyValue(NTxPropName.GAP).orNull();
+        NElement col = ctx.computePropertyValue(NTxPropName.COL_GAP).orNull();
+        NElement row = ctx.computePropertyValue(NTxPropName.ROW_GAP).orNull();
+        double gx = col != null ? sr.x(col).orElse(0.0) : gap != null ? sr.x(gap).orElse(0.0) : 0;
+        double gy = row != null ? sr.y(row).orElse(0.0) : gap != null ? sr.y(gap).orElse(0.0) : 0;
+        return new double[]{Math.max(0, gx), Math.max(0, gy)};
+    }
+
     public static NTxMargin getMargin(NTxRendererContext ctx) {
         NTxMargin m = getNodeSizeCache(ctx).margin;
         return m == null ? NTxMargin.ZERO : m;

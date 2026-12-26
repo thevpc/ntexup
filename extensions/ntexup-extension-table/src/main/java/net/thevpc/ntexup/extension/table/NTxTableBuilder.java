@@ -82,31 +82,8 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         TableMeasure m = measure(rendererContext);
         NTxMargin padding = m.padding;
 
-        // Per-cell row/column weights (max per row/column) resize the natural
-        // content-driven proportions, exactly like a grid row/column weight
-        // list. Global columns-weight / rows-weight lists still win when
-        // present (grid convention).
         double[] colWidths = m.colWidths;
         double[] rowHeights = m.rowHeights;
-        TableWeights w = computeWeights(rendererContext, rowNodes, rows, cols);
-        double sumColWeights = 0;
-        for (double cw : w.colWeights) {
-            sumColWeights += cw;
-        }
-        if (w.haveColWeights && sumColWeights > 0 && m.tableWidth > 0) {
-            for (int i = 0; i < cols; i++) {
-                colWidths[i] = (w.colWeights[i] / sumColWeights) * m.tableWidth;
-            }
-        }
-        double sumRowWeights = 0;
-        for (double rw : w.rowWeights) {
-            sumRowWeights += rw;
-        }
-        if (w.haveRowWeights && sumRowWeights > 0 && m.tableHeight > 0) {
-            for (int i = 0; i < rows; i++) {
-                rowHeights[i] = (w.rowWeights[i] / sumRowWeights) * m.tableHeight;
-            }
-        }
 
         NTxGraphics g = rendererContext.graphics();
         // Draw background
@@ -122,8 +99,10 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         double x0 = rendererContext.selfBounds2D().minX();
         double y0 = rendererContext.selfBounds2D().minY();
 
-        double[] xs = boundaries(x0, colWidths);
-        double[] ys = boundaries(y0, rowHeights);
+        double[] xs = starts(x0, colWidths, m.gapX);
+        double[] ys = starts(y0, rowHeights, m.gapY);
+        double[] xe = ends(xs, colWidths);
+        double[] ye = ends(ys, rowHeights);
         // Paint every row first so later rows cannot obscure a spanning cell.
         for (int r = 0; r < rows; r++) {
             NTxBounds2D rect = NTxBounds2D.ofWidth(x0, ys[r], m.tableWidth, rowHeights[r]);
@@ -139,8 +118,8 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 int c = column(cell);
                 int endCol = c + colSpan(cell);
                 int endRow = r + rowSpan(cell);
-                double width = xs[endCol] - xs[c];
-                double height = ys[endRow] - ys[r];
+                double width = xe[endCol - 1] - xs[c];
+                double height = ye[endRow - 1] - ys[r];
                 NTxBounds2D rect = NTxBounds2D.ofWidth(xs[c], ys[r], width, height);
                 NTxRendererContext cellCtx = NTxValueByName.withTextDefaults(rowCtx.resolveNode(cell, rect));
                 cellCtx.paintBackground(rect);
@@ -160,13 +139,18 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 }
                 if (grid) {
                     rendererContext.applyGridColor(true);
-                    g.drawLine(xs[c], ys[r], xs[endCol], ys[r]);
-                    g.drawLine(xs[c], ys[r], xs[c], ys[endRow]);
+                    // inner lines sit in the middle of a gap, on the cell border when there is none
+                    double lx = xs[c] - (c > 0 ? m.gapX / 2 : 0);
+                    double ty = ys[r] - (r > 0 ? m.gapY / 2 : 0);
+                    double rx = endCol == cols ? xe[cols - 1] : xs[endCol] - m.gapX / 2;
+                    double by = endRow == rows ? ye[rows - 1] : ys[endRow] - m.gapY / 2;
+                    g.drawLine(lx, ty, rx, ty);
+                    g.drawLine(lx, ty, lx, by);
                     if (endCol == cols) {
-                        g.drawLine(xs[endCol], ys[r], xs[endCol], ys[endRow]);
+                        g.drawLine(rx, ty, rx, by);
                     }
                     if (endRow == rows) {
-                        g.drawLine(xs[c], ys[endRow], xs[endCol], ys[endRow]);
+                        g.drawLine(lx, by, rx, by);
                     }
                 }
             }
@@ -399,15 +383,66 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 }
             }
         }
-        double tableWidth = Arrays.stream(colWidths).sum();
-        double tableHeight = Arrays.stream(rowHeights).sum();
+        // Weights and an explicit size reshape the content-driven tracks, like a grid's.
+        NTxBounds2D box = ctx.defaultSelfBounds2D();
+        double[] gap = NTxValueByName.getGaps(ctx, box);
+        double gapsW = gap[0] * (cols - 1);
+        double gapsH = gap[1] * (rows - 1);
+        boolean sizeW = ctx.computePropertyValue(NTxPropName.SIZE).isPresent() || ctx.computePropertyValue(NTxPropName.WIDTH).isPresent();
+        boolean sizeH = ctx.computePropertyValue(NTxPropName.SIZE).isPresent() || ctx.computePropertyValue(NTxPropName.HEIGHT).isPresent();
+        TableWeights w = computeWeights(ctx, rowNodes, rows, cols);
+        resize(colWidths, w.colWeights, w.haveColWeights, sizeW ? Math.max(0, box.widthX() - gapsW) : -1);
+        resize(rowHeights, w.rowWeights, w.haveRowWeights, sizeH ? Math.max(0, box.widthY() - gapsH) : -1);
+        double tableWidth = Arrays.stream(colWidths).sum() + gapsW;
+        double tableHeight = Arrays.stream(rowHeights).sum() + gapsH;
         TableMeasure m = new TableMeasure();
+        m.gapX = gap[0];
+        m.gapY = gap[1];
         m.colWidths = colWidths;
         m.rowHeights = rowHeights;
         m.padding = padding;
         m.tableWidth = tableWidth;
         m.tableHeight = tableHeight;
         return m;
+    }
+
+    /**
+     * Applies weights to the content-driven track sizes. With {@code available < 0} (no explicit size) weights only
+     * redistribute the content total, as before. With an explicit size, weighted tracks share the available
+     * space in proportion, and without weights the surplus over the content is added equally to every track.
+     */
+    private static void resize(double[] sizes, double[] weights, boolean haveWeights, double available) {
+        double content = Arrays.stream(sizes).sum();
+        double total = available >= 0 ? available : content;
+        double sumWeights = Arrays.stream(weights).sum();
+        if (haveWeights && sumWeights > 0 && total > 0) {
+            for (int i = 0; i < sizes.length; i++) {
+                sizes[i] = weights[i] / sumWeights * total;
+            }
+        } else if (available > content && sizes.length > 0) {
+            double extra = (available - content) / sizes.length;
+            for (int i = 0; i < sizes.length; i++) {
+                sizes[i] += extra;
+            }
+        }
+    }
+
+    private static double[] starts(double start, double[] sizes, double gap) {
+        double[] out = new double[sizes.length];
+        double at = start;
+        for (int i = 0; i < sizes.length; i++) {
+            out[i] = at;
+            at += sizes[i] + gap;
+        }
+        return out;
+    }
+
+    private static double[] ends(double[] starts, double[] sizes) {
+        double[] out = new double[sizes.length];
+        for (int i = 0; i < sizes.length; i++) {
+            out[i] = starts[i] + sizes[i];
+        }
+        return out;
     }
 
     private static double[] boundaries(double start, double[] sizes) {
@@ -705,5 +740,7 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         NTxMargin padding;
         double tableWidth;
         double tableHeight;
+        double gapX;
+        double gapY;
     }
 }

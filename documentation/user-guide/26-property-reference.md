@@ -70,6 +70,8 @@ The complete list of node properties observed in ntexup.
 | `columns-weight` | `[w1, w2, ...]` column expansion weights; positive entries override child weights |
 | `rows-weight` | `[h1, h2, ...]` row expansion weights; positive entries override child weights |
 | `col-weight` / `row-weight` | positive per-cell weight for one axis |
+| `gap` / `col-gap` / `row-gap` | space between the tracks of a `grid`, `row` or `col`: pixels or units, a plain number is a percentage of the grid; `col-gap` and `row-gap` override `gap` per axis; default `0` |
+| `at` (on a `cell-fit` child) | places the compact child inside its slot: `center`, `top-left`, `bottom-right`, ... |
 | `grid-weight` | positive per-cell weight for both axes; used when the matching axis weight is absent |
 | `colspan` | columns a cell spans |
 | `rowspan` | rows a cell spans |
