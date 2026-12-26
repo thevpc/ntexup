@@ -125,6 +125,7 @@ cell, including the padding. A shape keeps its own fill.
 | `line` | straight segment with arrowheads (`from`, `to`) |
 | `polyline` | connected segments (`points`) with arrowheads, label, flow |
 | `connector` | line between named nodes, clipped to their layout outlines; endpoints support sides, edge percentages, and radial angles (`from`, `to`, `via`) |
+| `graph` | places named child nodes automatically and draws its `connector` children as edges; `graph-layout`, `direction`, `node-size`, `node-gap`, `layer-gap` (see [Automatic graph layout](13-lines-arrows.md#automatic-graph-layout)) |
 | `arc` | arc between angles (`from`, `to` degrees) |
 | `quad-curve` | quadratic Bezier (`ctrl`) with arrowheads, label, flow |
 | `cubic-curve` | cubic Bezier (`ctrl1`, `ctrl2`) with arrowheads, label, flow |

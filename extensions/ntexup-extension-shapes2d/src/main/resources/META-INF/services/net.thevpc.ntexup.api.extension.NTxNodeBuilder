@@ -30,3 +30,4 @@ net.thevpc.ntexup.extension.shapes2d.line.NTxPolylineBuilder
 net.thevpc.ntexup.extension.shapes2d.line.NTxConnectorBuilder
 
 
+net.thevpc.ntexup.extension.shapes2d.graph.NTxGraphBuilder

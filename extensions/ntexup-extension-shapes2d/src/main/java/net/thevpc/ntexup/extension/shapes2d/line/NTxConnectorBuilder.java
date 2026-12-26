@@ -51,7 +51,7 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
         builderContext.id(NTxNodeType.CONNECTOR)
                 .parseParam().matchesAnyNonPair().storeFirstMissingName(NTxPropName.FROM, NTxPropName.TO).then()
                 .parseParam().matchesNamedPair(NTxPropName.FROM, NTxPropName.TO, "via", "bend-radius",
-                        NTxPropName.START_ARROW, NTxPropName.END_ARROW, "arrow", "label", "flow", "route").then()
+                        NTxPropName.START_ARROW, NTxPropName.END_ARROW, "arrow", "label", "flow", "route", "edge-gap", "avoid-gap").then()
                 .initializeNodeAction((node, bctx) -> node.setProperty(NTxPropName.LAYOUT, NElement.ofString("none")))
                 .renderComponent(this::renderMain);
     }
@@ -89,8 +89,10 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
 
         List<NTxPoint2D> vias = new ArrayList<>();
         appendVia(ctx, node, ancestorsToRoot, vias);
-        NTxPoint2D fromAnchor = anchor(from, to, vias.isEmpty() ? preliminary(to) : vias.get(0));
-        NTxPoint2D toAnchor = anchor(to, from, vias.isEmpty() ? preliminary(from) : vias.get(vias.size() - 1));
+        boolean avoid = NTxConnectorRouting.isAvoiding(route);
+        double[] lateral = avoid ? parallelShift(ctx, node, from, to) : new double[]{0, 0};
+        NTxPoint2D fromAnchor = anchor(from, to, vias.isEmpty() ? preliminary(to) : vias.get(0), lateral);
+        NTxPoint2D toAnchor = anchor(to, from, vias.isEmpty() ? preliminary(from) : vias.get(vias.size() - 1), lateral);
         if (fromAnchor == null || toAnchor == null) {
             return;
         }
@@ -99,6 +101,9 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
         anchors.add(fromAnchor);
         anchors.addAll(vias);
         anchors.add(toAnchor);
+        if (avoid) {
+            anchors = avoidObstacles(ctx, node, geometry, from, to, anchors);
+        }
         double bendRadius = NTxValue.of(ctx.computePropertyValue("bend-radius").orNull())
                 .asDouble().orElse(NTxConnectorRouting.DEFAULT_BEND_RADIUS);
         List<NTxPoint2D> pts = NTxConnectorRouting.route(route, anchors, bendRadius);
@@ -147,6 +152,11 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
     }
 
     private NTxPoint2D anchor(Endpoint endpoint, Endpoint other, NTxPoint2D next) {
+        return anchor(endpoint, other, next, new double[]{0, 0});
+    }
+
+    /** {@code shift} moves the centre line sideways (parallel edges); it is zero except for avoiding routes. */
+    private NTxPoint2D anchor(Endpoint endpoint, Endpoint other, NTxPoint2D next, double[] shift) {
         if (endpoint.placed == null) {
             return endpoint.point;
         }
@@ -160,7 +170,115 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
         if (otherPoint == null) {
             otherPoint = center;
         }
-        return NTxConnectorGeometry.intersectOutline(p.outline(), new Point2D.Double(center.x, center.y), otherPoint);
+        NTxPoint2D shiftedOther = new NTxPoint2D(otherPoint.x + shift[0], otherPoint.y + shift[1]);
+        return NTxConnectorGeometry.intersectOutline(p.outline(), new Point2D.Double(center.x + shift[0], center.y + shift[1]), shiftedOther);
+    }
+
+    private static String refOf(NTxNode connector, String prop) {
+        NElement e = connector.getPropertyValue(prop).orNull();
+        if (e == null) {
+            return null;
+        }
+        String s = e.isAnyString() || e.isName() ? e.asStringValue().orElse(e.toString()) : null;
+        if (s == null) {
+            return null;
+        }
+        int at = s.indexOf('@');
+        return (at >= 0 ? s.substring(0, at) : s).trim();
+    }
+
+    /**
+     * Sideways offset (dx, dy) of this connector among the sibling connectors that join the same two nodes in
+     * either direction. They are spread symmetrically by {@code edge-gap} (default 8), always on the normal of
+     * the direction from the lexicographically smaller name to the larger one, so a pair declared both ways
+     * never swaps sides.
+     */
+    private double[] parallelShift(NTxRendererContext ctx, NTxNode node, Endpoint from, Endpoint to) {
+        String a = refOf(node, NTxPropName.FROM);
+        String b = refOf(node, NTxPropName.TO);
+        if (a == null || b == null || from.placed == null || to.placed == null || !(node.parent() instanceof NTxNode)) {
+            return new double[]{0, 0};
+        }
+        int count = 0;
+        int index = 0;
+        for (NTxNode sib : ((NTxNode) node.parent()).children()) {
+            if (!NTxNodeType.CONNECTOR.equals(sib.type())) {
+                continue;
+            }
+            String sa = refOf(sib, NTxPropName.FROM);
+            String sb = refOf(sib, NTxPropName.TO);
+            if ((a.equals(sa) && b.equals(sb)) || (a.equals(sb) && b.equals(sa))) {
+                if (sib == node) {
+                    index = count;
+                }
+                count++;
+            }
+        }
+        if (count < 2) {
+            return new double[]{0, 0};
+        }
+        double gap = NTxValue.of(ctx.computePropertyValue("edge-gap").orNull()).asDouble().orElse(8.0);
+        NTxPoint2D c1 = NTxConnectorGeometry.center(from.placed.bounds, from.placed.toRoot);
+        NTxPoint2D c2 = NTxConnectorGeometry.center(to.placed.bounds, to.placed.toRoot);
+        if (a.compareTo(b) > 0) {
+            NTxPoint2D t = c1;
+            c1 = c2;
+            c2 = t;
+        }
+        double dx = c2.x - c1.x;
+        double dy = c2.y - c1.y;
+        double len = Math.hypot(dx, dy);
+        if (len < 1e-9) {
+            return new double[]{0, 0};
+        }
+        double offset = (index - (count - 1) / 2.0) * gap;
+        return new double[]{-dy / len * offset, dx / len * offset};
+    }
+
+    /** Replaces every leg of the path by a detour around the obstacles when the straight leg is blocked. */
+    private List<NTxPoint2D> avoidObstacles(NTxRendererContext ctx, NTxNode node, NTxGeometryIndex geometry,
+                                            Endpoint from, Endpoint to, List<NTxPoint2D> anchors) {
+        List<java.awt.geom.Rectangle2D> obstacles = new ArrayList<>();
+        for (NTxPlaced p : geometry.placed()) {
+            if (!p.obstacle || p.hidden || p.node == node || isRelated(p, from.placed) || isRelated(p, to.placed)) {
+                continue;
+            }
+            obstacles.add(p.outline().getBounds2D());
+        }
+        double clearance = NTxValue.of(ctx.computePropertyValue("avoid-gap").orNull()).asDouble().orElse(6.0);
+        List<NTxPoint2D> out = new ArrayList<>();
+        out.add(anchors.get(0));
+        for (int i = 0; i + 1 < anchors.size(); i++) {
+            List<NTxPoint2D> leg = NTxObstacleRouter.route(anchors.get(i), anchors.get(i + 1), obstacles, clearance);
+            if (leg == null) {
+                warnOnce(ctx, node, "connector found no way around the obstacles; drawing it straight");
+                out.add(anchors.get(i + 1));
+            } else {
+                out.addAll(leg.subList(1, leg.size()));
+            }
+        }
+        return out;
+    }
+
+    /** The endpoint itself, anything inside it, and anything it sits in is never an obstacle for its own edge. */
+    private static boolean isRelated(NTxPlaced p, NTxPlaced end) {
+        if (end == null) {
+            return false;
+        }
+        if (p.node == end.node) {
+            return true;
+        }
+        for (NTxNode a : p.ancestors) {
+            if (a == end.node) {
+                return true;
+            }
+        }
+        for (NTxNode a : end.ancestors) {
+            if (a == p.node) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private NTxPoint2D preliminary(Endpoint e) {

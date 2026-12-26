@@ -31,7 +31,8 @@ extensions/ntexup-extension-plantuml/src/main/java/net/thevpc/ntexup/extension/p
 extensions/ntexup-extension-progress/src/main/java/net/thevpc/ntexup/extension/progress/monitor/NTxProgressMonitorBuilder.java=3
 extensions/ntexup-extension-scoreboard/src/main/java/net/thevpc/ntexup/extension/scoreboard/NTxScoreboardBuilder.java=4
 extensions/ntexup-extension-scoreboard/src/main/java/net/thevpc/ntexup/extension/scoreboard/render/ScoreboardStyle.java=1
-extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/line/NTxConnectorBuilder.java=2
+extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/graph/NTxGraphBuilder.java=4
+extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/line/NTxConnectorBuilder.java=3
 extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/line/NTxCubicCurveBuilder.java=4
 extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/line/NTxLineBuilder.java=2
 extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/line/NTxPolylineBuilder.java=2

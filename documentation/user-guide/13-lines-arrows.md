@@ -267,6 +267,43 @@ arc(from: 30, to: 180, color: red, stroke: 3)
 
 Note: the arc element uses `from`/`to` for the **angles** (start/end degrees).
 
+## Automatic graph layout
+
+`graph` places its vertices for you. A vertex is any child with a `name` that is not a `connector`; an edge is a
+`connector` child, so edges keep everything connectors have (`label`, `end-arrow`, `flow`, `route`, `bend-radius`,
+styles, roles and classes).
+
+```tson
+graph(graph-layout: hierarchical, direction: down) {
+    rectangle(name: "client", background-color: "#cfe8ff")
+    rectangle(name: "proxy")
+    rectangle(name: "app")
+    rectangle(name: "db")
+    connector(from: "client", to: "proxy", end-arrow: triangle-full(), label: "HTTPS")
+    connector(from: "proxy", to: "app", end-arrow: triangle-full())
+    connector(from: "app", to: "db", end-arrow: triangle-full())
+    connector(from: "db", to: "client", end-arrow: triangle-full())   // a cycle is fine
+}
+```
+
+| Property | Values | Default |
+|----------|--------|---------|
+| `graph-layout` | `hierarchical` (layers), `orthogonal` (same placement, right-angled edges), `circular` (vertices on a circle) | `hierarchical` |
+| `direction` | `down`, `up`, `right`, `left` (hierarchical and orthogonal) | `down` |
+| `node-size` | `(width, height)` as percentages of the graph box | `(16, 10)` |
+| `node-gap` | space between vertices of one layer, in percent | `6` |
+| `layer-gap` | space between layers, in percent | `10` |
+
+Each vertex fills a box of `node-size` unless it declares its own size. When the drawing would not fit, the
+whole drawing (nodes and gaps) is scaled down together. The layout is deterministic: ties are broken by
+declaration order, so the same source always gives the same picture.
+
+- **Cycles.** In `hierarchical` and `orthogonal` mode, the edges that close a cycle (found by a depth first
+  search in declaration order) are ignored for placement and drawn back against the flow. Self loops are ignored for placement. In `circular` mode vertices follow depth first order.
+- **Orthogonal.** The graph gives each edge without `route` the route `orthogonal` and an elbow waypoint. An edge that sets its own `route` or `via` keeps it.
+- **Limits.** Edges are drawn straight between the vertices (or with an elbow); an edge that spans several layers may cross a vertex, and parallel edges may overlap. Avoiding that is the job of obstacle-aware routing (GRAPH-02).
+- **Diagnostics.** An unnamed vertex, a duplicate name, an unknown `graph-layout` or `direction` are reported as warnings. An edge to a name that is not a vertex is reported by the connector.
+
 ## Quadratic Curve
 
 ```tson

@@ -16,7 +16,7 @@ public final class NTxConnectorRouting {
             return points == null ? Collections.emptyList() : new ArrayList<>(points);
         }
         String value = route == null ? "polyline" : route.trim().toLowerCase(Locale.ROOT);
-        if (value.isEmpty() || isStraight(value)) {
+        if (value.isEmpty() || isStraight(value) || isAvoiding(value)) {
             return new ArrayList<>(points);
         }
         List<NTxPoint2D> unique = new ArrayList<>();
@@ -44,7 +44,12 @@ public final class NTxConnectorRouting {
             return true;
         }
         String value = route.trim().toLowerCase(Locale.ROOT);
-        return isStraight(value) || isOrthogonal(value) || isRounded(value);
+        return isStraight(value) || isOrthogonal(value) || isRounded(value) || isAvoiding(value);
+    }
+
+    /** Routes around the other nodes; the waypoints are computed by the connector, not transformed here. */
+    public static boolean isAvoiding(String route) {
+        return "avoid".equals(route) || "around".equals(route);
     }
 
     public static boolean isStraight(String route) {
