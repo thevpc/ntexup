@@ -4,3 +4,4 @@ net.thevpc.ntexup.engine.base.functions.general.NTxFunctionStringJoin
 net.thevpc.ntexup.engine.base.functions.general.NTxFunctionDsteps
 net.thevpc.ntexup.engine.base.functions.general.NTxFunctionDtimes
 
+net.thevpc.ntexup.engine.base.functions.general.NTxFunctionToken

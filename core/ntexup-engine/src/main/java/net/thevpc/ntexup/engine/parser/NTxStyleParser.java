@@ -321,7 +321,7 @@ public class NTxStyleParser {
             }
             if (!dead) {
                 items.add(rowIndex != null
-                        ? NTxStyleRuleSelectorItem.ofTableRow(rowIndex)
+                        ? NTxStyleRuleSelectorItem.ofTableRowIndex(rowIndex)
                         : NTxStyleRuleSelectorItem.ofTableRow(kind, row));
             }
             return;
@@ -365,8 +365,8 @@ public class NTxStyleParser {
             }
             if (!dead) {
                 items.add(uid.equals("table-header")
-                        ? NTxStyleRuleSelectorItem.ofTableHeader(row, col)
-                        : NTxStyleRuleSelectorItem.ofTableFooter(row, col));
+                        ? NTxStyleRuleSelectorItem.ofTableHeaderIndex(row, col)
+                        : NTxStyleRuleSelectorItem.ofTableFooterIndex(row, col));
             }
             return;
         }
@@ -597,7 +597,9 @@ public class NTxStyleParser {
                 break;
             }
             case PARAM_OBJECT:
-            case PARAM_ARRAY: {
+            case PARAM_ARRAY:
+            case FULL_OBJECT:
+            case FULL_ARRAY: {
                 if (selector.isNamed()) {
                     String nm = selector.asNamed().get().name().get();
                     List<NElement> params = selector.asParametrizedContainer().get().params().orElse(java.util.Collections.emptyList());
@@ -884,6 +886,11 @@ public class NTxStyleParser {
             case FULL_ARRAY: {
                 if (!e.isNamed() && !e.annotations().isEmpty()) {
                     return parseAnnotatedClassRule(e, context, errMsg);
+                }
+                if (e.isNamed() && (e.type() == net.thevpc.nuts.elem.NElementType.FULL_OBJECT
+                        || e.type() == net.thevpc.nuts.elem.NElementType.FULL_ARRAY)) {
+                    // name(params) { declarations }, e.g. grid-cell(col: 2) { ... } outside a class
+                    return _parseStyleRule(e, e, e.asListContainer().get().children(), f, context, errMsg);
                 }
                 break;
             }

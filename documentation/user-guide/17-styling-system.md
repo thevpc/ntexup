@@ -28,7 +28,7 @@ Selectors:
 | `page`, `source`, `text`, ... | by node type |
 | `@my-item` | **declares** a reusable style class |
 | `@my-item(base1, base2)` | declares a class inheriting from the listed base classes |
-| `table-row(row: header\|even\|odd)` | table rows (`even`/`odd` count over body rows only) |
+| `table-row(row: header\|even\|odd\|first\|last\|"an+b")` | table rows (positions count over body rows only) |
 | `table-header` / `table-footer` | header or footer rows and cells |
 | `table-column(col: n)` | cells of the 1-based column `n` |
 | `table-cell(row: r, col: c)` | the cell at 1-based row `r` / column `c` |
@@ -168,6 +168,52 @@ styles {
 Table stripes start at the first body row and skip headers and footers.
 Use `table-cell(col: odd)` to stripe body columns. Grid stripes include the
 first row even when its content serves as a heading.
+
+## Position selectors
+
+Every position can be written four ways, on either axis of `grid-cell`, `table-cell`,
+`table-header` and `table-footer`, and as `row:` of `table-row` (body rows):
+
+| Value | Matches |
+|---|---|
+| `3` | exactly position 3 (positions start at 1) |
+| `first`, `last` | position 1, and the final position of the axis |
+| `odd`, `even` | 1, 3, 5 … and 2, 4, 6 … |
+| `"an+b"` | every `a`-th position from `b`: `"3n"` is 3, 6, 9; `"3n+1"` is 1, 4, 7; `"n+2"` is 2, 3, 4 … |
+
+Write `"an+b"` as a quoted string. Unquoted, `3n+1` reads as an expression and the rule is rejected.
+Name both axes to combine them, and combine a section with an axis through
+`table-header` and `table-footer`:
+
+```tson
+styles {
+    @ledger {
+        table-row(row: "2n") { background-color: "#eef2ff" }
+        table-cell(row: last, col: last) { font-bold }
+        table-header(col: last) { color: "#991b1b" }
+        table-footer(col: first) { font-bold }
+    }
+}
+```
+
+How positions are counted:
+
+- **Sections.** `table-cell` and `table-row` count body rows only, so `row: first` is the first
+  data row and `row: last` the last data row, never a header or footer. `table-header` and
+  `table-footer` count inside their own section, so `table-header(row: last)` is the last header row.
+- **Last.** `last` is the final row or column of the grid or table. In a grid it is the extent
+  after placement, so an incomplete final row still counts as the last row, and a cell in a
+  column that this row does not reach does not exist: with 8 children in 3 columns,
+  `grid-cell(row: last, col: last)` matches nothing, while `grid-cell(row: last, col: 2)` matches the
+  eighth child. In a table it is the widest row of the table.
+- **Spans.** A spanning cell uses the position where it starts. A cell that spans columns 1 and 2
+  matches `col: 1` and `col: first`, not `col: 2`, and a cell that starts in an earlier row but
+  reaches the last row does not match `row: last`.
+- **Nested grids.** A grid counts only its own layout children. A rule scoped by a class applies
+  to each grid that uses the class, and each of them has its own first and last row and column.
+- **Specificity.** `first` and exact numbers count as exact positions. `last`, `odd`, `even` and
+  `"an+b"` rank below them and equal to each other. A rule naming both axes beats a rule naming one,
+  as before.
 
 ## Click-driven reveals
 

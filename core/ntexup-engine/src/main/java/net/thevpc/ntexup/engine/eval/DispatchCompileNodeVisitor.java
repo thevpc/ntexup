@@ -49,7 +49,7 @@ public class DispatchCompileNodeVisitor implements CompileNodeVisitor {
             }
             visitNode(n,context);
         } else if (node instanceof NTxStyleRule) {
-            visitor.visitRule((NTxStyleRule) node, context);
+            visitor.visitRule(NTxThemeValues.resolve((NTxStyleRule) node, context), context);
         } else if (node instanceof NTxFunction) {
             visitor.visitFunction((NTxFunction) node, context);
         } else if (node instanceof NTxProp) {
@@ -72,7 +72,8 @@ public class DispatchCompileNodeVisitor implements CompileNodeVisitor {
 
     @Override
     public void visitRule(NTxStyleRule rule, NTxResolutionContext context) {
-        visitor.visitRule(rule, getContext(context));
+        NTxResolutionContext c = getContext(context);
+        visitor.visitRule(NTxThemeValues.resolve(rule, c), c);
     }
 
     @Override

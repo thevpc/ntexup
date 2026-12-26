@@ -958,7 +958,7 @@ public abstract class NTxStyleRuleSelectorItem {
         return new TableRowItem(kind, row);
     }
 
-    public static NTxStyleRuleSelectorItem ofTableRow(CellIndex index) {
+    public static NTxStyleRuleSelectorItem ofTableRowIndex(CellIndex index) {
         return new TableRowItem(null, null, index);
     }
 
@@ -966,11 +966,11 @@ public abstract class NTxStyleRuleSelectorItem {
         return new TableCellItem(row, col);
     }
 
-    public static NTxStyleRuleSelectorItem ofTableHeader(CellIndex row, CellIndex col) {
+    public static NTxStyleRuleSelectorItem ofTableHeaderIndex(CellIndex row, CellIndex col) {
         return new TableHeaderItem(row, col);
     }
 
-    public static NTxStyleRuleSelectorItem ofTableFooter(CellIndex row, CellIndex col) {
+    public static NTxStyleRuleSelectorItem ofTableFooterIndex(CellIndex row, CellIndex col) {
         return new TableFooterItem(row, col);
     }
 

@@ -112,6 +112,7 @@ if (x > 10) {
 |----------|-------------|
 | `dtimes(start, stop, count)` | sample points for plots |
 | `either(a, b)` | first non-null argument |
+| `token("name", fallback)` | theme value read from a style or property; see [Theme values](18-templates-themes.md#theme-values-in-styles) |
 | `min`, `max` | numeric helpers (`stdlib`, see below) |
 
 ### Numeric functions (`import(stdlib)`)

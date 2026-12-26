@@ -285,6 +285,7 @@ background: linearGradientColor(documentColors[0], documentColors[2])
 | `rotateHueColor(c, degrees)` | rotate hue |
 | `sinebowColor(t)` | sinebow palette color |
 | `either(a, b)` | first non-null |
+| `token("name", fallback)` | theme value (a variable of the current scope); see [Theme values](18-templates-themes.md#theme-values-in-styles) |
 
 ## Expressions
 

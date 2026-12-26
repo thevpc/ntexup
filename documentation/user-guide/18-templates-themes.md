@@ -147,6 +147,37 @@ theme("eniso#1.0")
 | `documentBg` / `documentSurface` / `documentLine` / `documentText*` | theme colors |
 | `themeShowPalette` | show a demo palette slide |
 
+## Theme values in styles
+
+A theme value is an ordinary variable of the scope that declares it, so everything above applies: `:=`
+declares an overridable default, `=` overrides it, and a variable set inside a group is visible only there.
+`token("name")` reads one. Style declarations are stored unevaluated, so a bare variable name in a style is
+not looked up (`color: accent` is the word `accent`). Call `token(...)` to read a value:
+
+```tson
+accent := "#075985"        // color
+body-size := 2.5%P         // typography
+gap := 2%P                 // spacing
+reveal := 0                // motion (seconds)
+
+styles {
+    @question { font-size: token("body-size"), padding: token("gap") }
+    @answer   { color: token("accent"), font-size: token("body-size"), reveal-after: token("reveal") }
+}
+```
+
+One lesson can then be rendered with another theme by changing only the values in front of it (the
+handout, projection and group-exercise decks differ in nothing else). `token(...)` also works in node
+properties: `text("x", color: token("accent"))`.
+
+| Case | Behaviour |
+|------|-----------|
+| Local override | A rule is resolved against the variables visible where its `styles` block is declared. Put `accent = "#aa0000"` and a `styles` block in a group (or use `token(...)` in a property) and only that scope changes. Rules declared in an outer scope keep the value they saw. |
+| Missing value | `token("x", fallback)` returns the fallback quietly. Without one it logs a warning (`theme value 'x' is not defined`) and the declaration is dropped, so the next candidate in the cascade (or the engine default) applies. The rest of the rule still applies. |
+| Derived values | Variables are evaluated when assigned, so `link = token("brand")` captures `brand` at that point. Override `brand` before that line for `link` to follow. |
+| Cycles | Not possible: because values are evaluated at assignment, `a = token("b")` followed by `b = token("a")`, or `accent = token("accent")`, can only read what already exists. They resolve as missing values, with the warning or the fallback above, and never loop. |
+| Unchanged decks | A rule without `token(` is not touched, so bare words such as `center` and `red` keep their meaning. |
+
 ## Creating a New Project from a Template
 
 ```bash
