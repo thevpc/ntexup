@@ -1,0 +1,104 @@
+# NTeXup presentation roadmap
+
+**Next up — STYLE-03.** Check that text measurement and painting use the same theme values for lists, code and equations. Finish the authoring engine and its examples before expanding the player.
+
+This checklist tracks the working tree. Mark an item `[x]` when its acceptance check passes. Add the test name, example or command that proves it on the same line. Keep partial work open and record the specific remaining case. When a decision rules out an optional feature, record the decision and retire its conditional task. Update this file in the same change as the work.
+
+## 1. Authoring and layout baseline
+
+- [x] **TABLE-01** Accept one header row as a flat array and multiple rows as nested arrays. Check both forms in the table showcase.
+- [x] **TABLE-02** Split flat body data by header width, then explicit column count, with a single row as fallback. Preserve nested rows. See the table extension's model examples.
+- [x] **TABLE-03** Render text and components from model cells and flow children. Exercise mixed component cells in `0060-component-cells.ntx` in the documentation deck.
+- [x] **TABLE-04** Allow cell content to carry its own span, padding and alignment. Check the component examples in `0060-component-cells.ntx`.
+- [x] **GRID-01** Support opt-in minimum sizing for the whole grid, individual rows and columns, and each cell's content. Exercise `grid-fit`, `row-fit`, `col-fit` and `cell-fit` in `TestGridWeight`.
+- [x] **GRID-02** Distribute surplus space using weights supplied on children or through styles. Check default sizing and weighted tracks in `TestGridWeight` and `0167-grid-styles.ntx`.
+- [x] **STYLE-00** Resolve roles, ordered classes, scoped rules and inline overrides. Check precedence in `TestStyleSystem` and `0166-style-classes.ntx`.
+- [x] **SELECT-01** Select individual, odd and even rows and columns in grids and tables. Check body striping separately from headers in `0168-stripes.ntx` and `0070-style-stripes.ntx`.
+- [x] **DEBUG-01** Show which rule supplied a computed property with `--dump-styles`. See `0169-style-winners.ntx`.
+- [x] **THEME-01** Render shared content with handout, projection and presenter styles. See `examples/role-themes/` and `0171-theme-switch.ntx`.
+- [x] **CHECK-01** Detect page overflow, text overflow and overlapping line boxes with `--check-layout`. Verify strict mode and JSON diagnostics with `TestRenderBackends` and `0170-layout-check.ntx`.
+- [x] **MOTION-01** Group reveals by step, support timed reveals and wipes, and reserve space for hidden content. See `TestCascadeAnimation` and `0172-click-groups.ntx`.
+- [x] **PLAY-01** Open source decks and packaged `.ntxp` presentations through the show, play and open commands. See the [CLI reference](../../user-guide/25-cli-reference.md) and `TestNtxpContainer`.
+- [x] **EXPORT-01** Exercise interactive HTML and packaged playback plus final-state static rendering. See `TestHtmlStaticExport`, `TestNtxpContainer` and `TestRenderBackends`.
+- [x] **DOC-01** Demonstrate class composition, selectors, precedence, theme switching, layout checks and click groups in the showcase. The last recorded strict layout pass covered 58 pages with zero warnings.
+
+## 2. Make appearance controllable from styles
+
+Completion test for each component family — render the same content with direct properties, a class and a role. Compare geometry and pixels, then check that an inline override wins and that an unstyled deck keeps its defaults.
+
+- [x] **STYLE-01** Resolve cylinder, donut and pie appearance through the cascade. `TestShapeStyles` passed three pixel comparisons covering classes, roles, inline overrides and weighted slices. A one-page PDF smoke test rendered with zero engine errors and warnings.
+- [x] **STYLE-02** Inventory direct property reads in the engine and extensions. See the [renderer audit](style-reads.md) for content, early layout inputs, remaining presentation work and the command to repeat the scan.
+- [ ] **STYLE-03** Close gaps in text, lists, code and equations. Verify inherited typography, wrapping, padding and alignment during measurement and painting.
+- [ ] **STYLE-04** Audit table, grid and scoreboard appearance, including `ScoreboardStyle`. Verify nested cell content can inherit a theme and override individual properties.
+- [ ] **STYLE-05** Complete coverage for diagrams, connectors, remaining shapes, charts, images and media. Verify each family identified by STYLE-02 against the completion test.
+- [ ] **STYLE-06** Publish the property coverage list and add a regression check for newly introduced direct reads of styleable properties. Document the extension API for resolving computed values.
+- [ ] **DEBUG-02** Extend style inspection with the inherited source, scope, class or role and overridden candidates. Test a nested component whose winning rule comes from the theme.
+- [ ] **SELECT-02** Define and test combined selectors for header, body, first, last and periodic positions. Document how indexing behaves with spans, nested grids and incomplete final rows.
+- [ ] **THEME-02** Define reusable theme values for color, typography, spacing and motion. Test local overrides, missing values and cycles using a shared lesson.
+- [ ] **THEME-03** Render one network-design lesson as a handout, projected lecture and group exercise. Change only the theme and verify identical authored content across all three builds.
+
+## 3. Settle layout semantics before adding syntax
+
+**Proposed rule for discussion.** A cell can size its own content independently on either axis. A shared column needs one width across all rows. A shared row needs one height across all columns. For example, a short label can stay centered at its natural width while a longer label below it determines the column width. Keep constraints on the component or in a style. Keep minimum sizing opt-in.
+
+- [ ] **LAYOUT-01** Compare the current grid and row/column containers against three cases — a compact label and expanding value, a wrapping toolbar, and a two-row diagram with aligned columns. Document which cases need independent flow and agree on the design before adding properties.
+- [ ] **LAYOUT-02** Specify conflict resolution for minimum size, fill, explicit size and weight on the same track. Include two different cells requesting different behavior, spanning cells and zero available space. Capture expected rectangles in tests.
+- [ ] **LAYOUT-03** Verify styled spans resolve before placement. Apply coordinate selectors after placement and report circular placement requests with a source location.
+- [ ] **LAYOUT-04** Check compact cells inside stretched tracks, nested grids, narrow wrapped text and multi-track spans. Verify legacy decks retain their original positions with all new options omitted.
+- [ ] **LAYOUT-05** Compare table sizing to grid sizing using equivalent model and child inputs. Close agreed gaps in cell, row, column and whole-table fitting with the same style vocabulary.
+- [ ] **LAYOUT-06** If LAYOUT-01 identifies a need for flexible flow, implement the agreed grow, shrink, wrap and alignment behavior. Test each axis, constrained space and nested components.
+- [ ] **TABLE-05** Test mixed flat and nested inputs, incomplete final rows, multirow headers with spans, empty bodies and repeated compilation. Document error or fallback behavior for each.
+- [ ] **TABLE-06** Define overflow behavior for long tables. Verify repeated headers and row grouping across page breaks, including the case of a single row taller than the available area.
+
+## 4. Make layout problems easy to find
+
+- [ ] **CHECK-02** Include the input file, source line, page, component path, expected bounds and measured bounds in text and JSON reports. Test diagnostics from included files and reusable components.
+- [ ] **CHECK-03** Account for clipping, rotation, transformed groups and nested padding. Add paired examples where the same geometry is intentionally clipped and accidentally cut off.
+- [ ] **CHECK-04** Detect unintended diagram and component overlaps. Give authors a scoped way to allow deliberate overlays and test that unrelated warnings still appear.
+- [ ] **CHECK-05** Calibrate tolerances across page sizes, font metrics and output resolutions. Check that small rounding differences pass and visibly clipped labels fail.
+- [ ] **CHECK-06** Agree on opt-in overflow policies for text. Test wrapping, minimum readable size and a diagnostic when content cannot fit.
+
+## 5. Author motion through themes
+
+Use one shared lesson to test every effect through a role, a class and a direct override. Require deterministic forward, backward and replay behavior.
+
+- [ ] **MOTION-02** Specify the timeline for enter, emphasis and exit effects, including duration, delay, easing and the visibility of each step. Define the initial frame and the printable frame.
+- [ ] **MOTION-03** Add fade and directional movement with a stable layout. Check start, midpoint and end frames in the renderer and HTML player.
+- [ ] **MOTION-04** Support simultaneous and sequential effects, staggered children and nested groups. Demonstrate revealing table rows in order from a style without numbering every row.
+- [ ] **MOTION-05** Handle rapid clicks, reverse navigation, page jumps and replay. Verify that an old timer cannot change the newly displayed page.
+- [ ] **MOTION-06** Add reduced-motion and instant playback settings. Verify that all information remains reachable through the same navigation steps.
+- [ ] **MOTION-07** Define slide transitions independently of component effects. Verify cancellation and backward navigation across consecutive animated pages.
+- [ ] **EXPORT-02** Offer an opt-in static export of each reveal step. Verify page order, labels and final-state defaults for PDF and images.
+- [ ] **EXPORT-03** Compare source, packaged and HTML playback at identical cue positions. Check fonts, embedded assets, connector flow and nested animations offline.
+
+## 6. Expand the player after engine verification
+
+- [ ] **PLAY-02** Run a live desktop smoke test for source and packaged input. Verify full screen, keyboard navigation, back, replay, resize and exit on a projector.
+- [ ] **INK-01** Add a presenter overlay with marker, straight line and editable curve tools. Verify dragging, stroke width, color and pointer alignment after resizing and zooming. See the [annotation design](../rt-annotations/README.md).
+- [ ] **INK-02** Add undo, redo, erase and clear for the current page. Verify annotations stay attached to the correct slide through navigation and replay.
+- [ ] **INK-03** Define session persistence and explicit saving. Verify a clean export and an annotated copy can both be produced from one session.
+- [ ] **PLAY-03** Add presenter view with notes, current and next slide, next cue and timer. Test audience and presenter windows on separate displays.
+- [ ] **PLAY-04** Verify keyboard-only use, shortcut discovery, focus recovery and readable controls at classroom projection sizes.
+
+## 7. Documentation and release checks
+
+- [ ] **DOC-02** Add a runnable showcase comparison for every completed style family. Show the source rule, its visible effect and one override using the same content.
+- [ ] **DOC-03** Demonstrate independent cell sizing and shared track sizing side by side. Include a spanned cell, a nested grid and a wrapping example if approved.
+- [ ] **DOC-04** Add a motion gallery with cue instructions, a reduced-motion variant and static output examples. Demonstrate live annotations once INK-01 is available.
+- [ ] **VERIFY-01** Run the full reactor tests and record results and skipped tests. Run standalone style assertions separately when the Maven test runner skips them.
+- [ ] **VERIFY-02** Rebuild the current documentation deck with fresh extensions. Check every page in strict mode and visually inspect changed pages in PDF and labelled image sheets.
+- [ ] **VERIFY-03** Run the network-design deck's `make-pdf` with the updated engine. Verify page count, tables, diagrams and dense pages against the previous successful output.
+- [ ] **VERIFY-04** Repeat the lesson test on a clean installation with the packaged player offline. Record the tested versions, unresolved defects and any compatibility changes.
+
+## Verification workflow
+
+Run from the engine repository. Refresh the Nuts installation and imported extensions after local builds so the checks exercise the current code. The documentation deck is a sibling checkout.
+
+```sh
+mvn verify
+nuts ntexup -i ../ntexup-doc-slides/ check --check-layout --strict --diagnostics=target/layout.json
+nuts ntexup -i ../ntexup-doc-slides/ pdf -o target/showcase.pdf
+nuts ntexup -i ../ntexup-doc-slides/ image --grid=4x2 --page-labels -o target/review/
+```
+
+For each change, run the focused regression first. Update its checkbox and evidence when it passes. Repeat the release checks against the final build and reopen any item that regresses.
