@@ -180,6 +180,10 @@ public class NTxPropCalculator {
             return NOptional.of(new NTxStyleAndMagnitude(best.property, best.magnitude));
         }
 
+        private Map<String, List<StyleCandidate>> candidates() {
+            return candidatesByName;
+        }
+
         private List<NTxStyleAndMagnitude> resolveAll() {
             List<NTxStyleAndMagnitude> all = new ArrayList<>(propertyNames.size());
             for (String name : propertyNames) {
@@ -193,11 +197,18 @@ public class NTxPropCalculator {
         private final int group;
         private final NTxProp property;
         private final NTxStyleMagnitude magnitude;
+        private final NTxStyleRule rule;
+        private final NTxStyleCandidate.Kind kind;
+        private final String scope;
 
-        private StyleCandidate(int group, NTxProp property, NTxStyleMagnitude magnitude) {
+        private StyleCandidate(int group, NTxProp property, NTxStyleMagnitude magnitude,
+                               NTxStyleRule rule, NTxStyleCandidate.Kind kind, String scope) {
             this.group = group;
             this.property = property;
             this.magnitude = magnitude;
+            this.rule = rule;
+            this.kind = kind;
+            this.scope = scope;
         }
     }
 
@@ -454,12 +465,12 @@ public class NTxPropCalculator {
         NTxStyleMagnitude ownMagnitude =
                 new NTxStyleMagnitude(0, 0, DefaultNTxNodeSelector.ofAny());
         group = addCandidates(candidatesByName, propertyNames, group,
-                node.getProperties(), ownMagnitude);
+                node.getProperties(), ownMagnitude, null, NTxStyleCandidate.Kind.INLINE, "self");
 
         ClassFoldResult classFold = computeClassFoldAll(node);
         if (classFold != null) {
             group = addCandidates(candidatesByName, propertyNames, group,
-                    classFold.props.values(), classFold.magn);
+                    classFold.props.values(), classFold.magn, null, NTxStyleCandidate.Kind.CLASS, "class");
         }
 
         NTxNode parent = NTxUtils.firstNodeUp(node.parent());
@@ -471,7 +482,8 @@ public class NTxPropCalculator {
                 if (rule.acceptNode(node)) {
                     group = addCandidates(candidatesByName, propertyNames, group,
                             rule.styles().values(),
-                            ruleMagnitude(node, distance, i, rule));
+                            ruleMagnitude(node, distance, i, rule), rule, NTxStyleCandidate.Kind.RULE,
+                            scopeName(parent));
                 }
             }
             distance++;
@@ -484,7 +496,7 @@ public class NTxPropCalculator {
             if (rule.acceptNode(node)) {
                 group = addCandidates(candidatesByName, propertyNames, group,
                         rule.styles().values(),
-                        ruleMagnitude(node, distance, i, rule));
+                        ruleMagnitude(node, distance, i, rule), rule, NTxStyleCandidate.Kind.DEFAULT, "default");
             }
         }
 
@@ -521,12 +533,13 @@ public class NTxPropCalculator {
 
     private int addCandidates(Map<String, List<StyleCandidate>> candidatesByName,
                               Set<String> propertyNames, int group, Collection<NTxProp> properties,
-                              NTxStyleMagnitude magnitude) {
+                              NTxStyleMagnitude magnitude, NTxStyleRule rule,
+                              NTxStyleCandidate.Kind kind, String scope) {
         for (NTxProp property : properties) {
             String name = property.getName();
             propertyNames.add(name);
             candidatesByName.computeIfAbsent(name, k -> new ArrayList<>())
-                    .add(new StyleCandidate(group, property, magnitude));
+                    .add(new StyleCandidate(group, property, magnitude, rule, kind, scope));
         }
         return group + 1;
     }
@@ -605,6 +618,51 @@ public class NTxPropCalculator {
             p = NTxUtils.firstNodeUp(p.parent());
         }
         return new ArrayList<>(found.values());
+    }
+
+    private static String scopeName(NTxNode node) {
+        String name = node.name();
+        return name == null || name.isEmpty() ? node.type() : node.type() + ":" + name;
+    }
+
+    /**
+     * Every candidate per property, winner first, for style inspection. Class candidates are
+     * attributed to the declaring class rule, and a class declared in an ancestor reports that
+     * ancestor as its scope.
+     */
+    public Map<String, List<NTxStyleCandidate>> computeStyleCandidates(NTxNode node) {
+        if (Boolean.getBoolean(LEGACY_PROPERTY) || !(node instanceof DefaultNTxNode)
+                || !hasOnlyDefaultNodeAncestors(node)) {
+            return Collections.emptyMap();
+        }
+        Map<String, NTxStyleRule> classOrigins = new HashMap<>();
+        computeClassFoldAll(node, classOrigins);
+        Map<String, List<NTxStyleCandidate>> result = new LinkedHashMap<>();
+        for (Map.Entry<String, List<StyleCandidate>> entry
+                : computedStyleCache((DefaultNTxNode) node).candidates().entrySet()) {
+            List<StyleCandidate> sorted = new ArrayList<>(entry.getValue());
+            sorted.sort((a, b) -> a.magnitude.compareTo(b.magnitude));
+            List<NTxStyleCandidate> out = new ArrayList<>();
+            for (int i = 0; i < sorted.size(); i++) {
+                StyleCandidate c = sorted.get(i);
+                NTxStyleRule rule = c.kind == NTxStyleCandidate.Kind.CLASS
+                        ? classOrigins.get(entry.getKey()) : c.rule;
+                String scope = c.scope;
+                if (c.kind == NTxStyleCandidate.Kind.CLASS && rule != null) {
+                    NTxNode up = NTxUtils.firstNodeUp(node.parent());
+                    int d = 0;
+                    while (up != null && ++d <= c.magnitude.getDistance()) {
+                        if (d == c.magnitude.getDistance()) {
+                            scope = scopeName(up);
+                        }
+                        up = NTxUtils.firstNodeUp(up.parent());
+                    }
+                }
+                out.add(new NTxStyleCandidate(c.property, c.magnitude, rule, c.kind, scope, i == 0));
+            }
+            result.put(entry.getKey(), out);
+        }
+        return result;
     }
 
     /** Inspect the actual winners. Flattening classes copies their properties,

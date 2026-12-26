@@ -151,6 +151,10 @@ public class NTxGridRendererHelper {
 
         GridMap<HPagePartExtInfo> effPositions = new GridMap<>(cols, rows);
         boolean customFit = false;
+        List<HPagePartExtInfo> placedInfos = new ArrayList<>();
+        List<NTxInt2> anchors = new ArrayList<>();
+        // Pass 1 places every child by its authored spans, so the grid extent is known
+        // before any coordinate rule runs (it is what `last` refers to).
         for (int i = 0; i < layoutChildren.size(); i++) {
             NTxNode cc = layoutChildren.get(i);
             HPagePartExtInfo e = new HPagePartExtInfo();
@@ -158,10 +162,21 @@ public class NTxGridRendererHelper {
             NTxRendererContext chctx = ctx.resolveNode(cc, ctx.defaultSelfBounds2D());
             e.colspan = NTxValueByName.getColSpan(chctx);
             e.rowspan = NTxValueByName.getRowSpan(chctx);
-            // Placement uses authored spans. Positional rules then see the real
-            // anchor, including gaps left by earlier spans and skipped children.
-            NTxInt2 anchor = effPositions.add(e.colspan, e.rowspan, e);
-            GridCellItem.locate(cc, anchor.getY() + 1, anchor.getX() + 1);
+            anchors.add(effPositions.add(e.colspan, e.rowspan, e));
+            placedInfos.add(e);
+        }
+        int extentRows = effPositions.rows();
+        int extentCols = effPositions.columns();
+        // Pass 2: positional rules now see the real anchor, including gaps left by earlier
+        // spans and skipped children, together with the grid extent.
+        for (int i = 0; i < layoutChildren.size(); i++) {
+            NTxNode cc = layoutChildren.get(i);
+            HPagePartExtInfo e = placedInfos.get(i);
+            NTxInt2 anchor = anchors.get(i);
+            NTxRendererContext chctx = ctx.resolveNode(cc, ctx.defaultSelfBounds2D());
+            GridCellItem.locate(cc, anchor.getY() + 1, anchor.getX() + 1, extentRows, extentCols);
+            // spans may themselves be restyled by coordinate rules only through classes declared
+            // before placement, so they are not re-read here
             double gridWeight = NTxValueByName.getGridWeight(chctx);
             e.colweight = NTxValueByName.getColWeight(chctx);
             if (e.colweight <= 0) {

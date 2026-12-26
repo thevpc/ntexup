@@ -133,6 +133,14 @@ public interface NTxEngine {
         return java.util.Collections.emptyMap();
     }
 
+    /**
+     * Every declaration that competed for each property of the node, winner first.
+     * Inspection only; renderers read values with {@link #computePropertyValue}.
+     */
+    default Map<String, List<net.thevpc.ntexup.api.document.style.NTxStyleCandidate>> computeStyleCandidates(NTxNode node) {
+        return java.util.Collections.emptyMap();
+    }
+
     <T> NOptional<T> computePropertyValue(NTxNode node, String... propertyNames);
 
     NTxGraphics createGraphics(Graphics2D g2d);

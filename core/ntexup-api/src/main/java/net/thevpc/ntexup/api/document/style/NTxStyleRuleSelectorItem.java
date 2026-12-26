@@ -347,10 +347,20 @@ public abstract class NTxStyleRuleSelectorItem {
     public static class TableRowItem extends NTxStyleRuleSelectorItem {
         private final String kind;  // header | even | odd | null
         private final Integer row;  // 1-based data (body) row, null when kind-based
+        private final CellIndex index;  // last, first or periodic body rows, null otherwise
 
         public TableRowItem(String kind, Integer row) {
+            this(kind, row, null);
+        }
+
+        public TableRowItem(String kind, Integer row, CellIndex index) {
             this.kind = kind == null ? null : kind.trim();
             this.row = row;
+            this.index = index;
+        }
+
+        public CellIndex getIndex() {
+            return index;
         }
 
         public String getKind() {
@@ -371,6 +381,11 @@ public abstract class NTxStyleRuleSelectorItem {
             int sectionRow = NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1);
             if (row != null) {
                 return "body".equals(section) && sectionRow == row;
+            }
+            if (index != null) {
+                return "body".equals(section)
+                        && index.matches(NTxIntProp.of(ctx, NTxPropName.BODY_ROW).orElse(-1),
+                        NTxIntProp.of(ctx, NTxPropName.SECTION_ROWS).orElse(0));
             }
             if (kind == null || kind.isEmpty()) {
                 return true;
@@ -394,12 +409,13 @@ public abstract class NTxStyleRuleSelectorItem {
         public boolean equals(Object o) {
             if (o == null || getClass() != o.getClass()) return false;
             TableRowItem item = (TableRowItem) o;
-            return Objects.equals(kind, item.kind) && Objects.equals(row, item.row);
+            return Objects.equals(kind, item.kind) && Objects.equals(row, item.row)
+                    && Objects.equals(index, item.index);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash("TableRowItem", kind, row);
+            return Objects.hash("TableRowItem", kind, row, index);
         }
 
         @Override
@@ -407,49 +423,107 @@ public abstract class NTxStyleRuleSelectorItem {
             if (row != null) {
                 return "table-row(row: " + row + ")";
             }
+            if (index != null) {
+                return "table-row(row: " + index + ")";
+            }
             return kind == null || kind.isEmpty() ? "table-row" : "table-row(" + kind + ")";
         }
     }
 
-    /** An exact 1-based coordinate or an alternating band. A missing axis matches all positions. */
-    public record CellIndex(Integer number, String parity) {
+    /**
+     * A position along one axis, 1-based: an exact number ({@code 3}, {@code first}), the final
+     * position ({@code last}), an alternating band ({@code odd}, {@code even}) or a periodic
+     * expression {@code an+b} ({@code 3n} is 3, 6, 9 ...; {@code 3n+1} is 1, 4, 7 ...; {@code n+2} is 2, 3, 4 ...).
+     * A missing axis matches all positions.
+     */
+    public record CellIndex(Integer number, String parity, int step, int offset) {
         public CellIndex {
-            boolean exact = number != null && number > 0 && parity == null;
-            boolean band = number == null && ("odd".equals(parity) || "even".equals(parity));
-            if (!exact && !band) {
-                throw new IllegalArgumentException("Expected a positive index, odd or even");
+            boolean exact = number != null && number > 0 && parity == null && step == 0;
+            boolean band = number == null && step == 0
+                    && ("odd".equals(parity) || "even".equals(parity) || "last".equals(parity));
+            boolean periodic = number == null && parity == null && step >= 1 && offset >= 0;
+            if (!exact && !band && !periodic) {
+                throw new IllegalArgumentException("Expected a positive index, first, last, odd, even or an+b");
             }
+        }
+
+        public CellIndex(Integer number, String parity) {
+            this(number, parity, 0, 0);
         }
 
         static CellIndex exact(Integer number) {
-            return number == null ? null : new CellIndex(number, null);
+            return number == null ? null : new CellIndex(number, null, 0, 0);
         }
 
         public static CellIndex parse(String value) {
-            if ("odd".equalsIgnoreCase(value) || "even".equalsIgnoreCase(value)) {
-                return new CellIndex(null, value.toLowerCase(Locale.ROOT));
+            if (value == null) {
+                return null;
+            }
+            String v = value.trim().toLowerCase(Locale.ROOT).replace(" ", "");
+            switch (v) {
+                case "odd":
+                case "even":
+                case "last":
+                    return new CellIndex(null, v, 0, 0);
+                case "first":
+                    return exact(1);
+            }
+            java.util.regex.Matcher m = PERIODIC.matcher(v);
+            if (m.matches()) {
+                int step = m.group(1).isEmpty() ? 1 : Integer.parseInt(m.group(1));
+                int offset = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
+                return step >= 1 ? new CellIndex(null, null, step, offset) : null;
             }
             try {
-                int index = Integer.parseInt(value);
+                int index = Integer.parseInt(v);
                 return index > 0 ? exact(index) : null;
             } catch (NumberFormatException ex) {
                 return null;
             }
         }
 
-        boolean matches(int index) {
+        private static final java.util.regex.Pattern PERIODIC =
+                java.util.regex.Pattern.compile("(\\d*)n(?:\\+(\\d+))?");
+
+        /** True for {@code first}/numbers: the selector names one position, so it ranks as exact. */
+        public boolean isExact() {
+            return number != null;
+        }
+
+        /**
+         * @param index 1-based position of the cell anchor
+         * @param total number of positions on the axis, or 0 when unknown ({@code last} then never matches)
+         */
+        public boolean matches(int index, int total) {
             if (index < 1) {
                 return false;
             }
             if (number != null) {
                 return number == index;
             }
-            return "odd".equals(parity) ? index % 2 == 1 : index % 2 == 0;
+            if (step > 0) {
+                int d = index - offset;
+                return d >= 0 && d % step == 0;
+            }
+            switch (parity) {
+                case "odd":
+                    return index % 2 == 1;
+                case "even":
+                    return index % 2 == 0;
+                default:
+                    return total > 0 && index == total;
+            }
         }
 
         @Override
         public String toString() {
-            return number == null ? parity : number.toString();
+            if (number != null) {
+                return number.toString();
+            }
+            if (step > 0) {
+                return (step == 1 ? "" : String.valueOf(step)) + "n" + (offset > 0 ? "+" + offset : "");
+            }
+            return parity;
         }
     }
 
@@ -517,7 +591,7 @@ public abstract class NTxStyleRuleSelectorItem {
 
     /** Coordinates refer to the 1-based anchor of the immediate layout child. */
     public static final class GridCellItem extends CellItem {
-        private record Position(int row, int col) {}
+        private record Position(int row, int col, int rows, int cols) {}
 
         private static final String POSITION = GridCellItem.class.getName();
 
@@ -530,7 +604,12 @@ public abstract class NTxStyleRuleSelectorItem {
         }
 
         public static void locate(NTxNode child, int row, int col) {
-            Position position = new Position(row, col);
+            locate(child, row, col, 0, 0);
+        }
+
+        /** {@code rows} and {@code cols} are the grid extent; they let {@code last} resolve. */
+        public static void locate(NTxNode child, int row, int col, int rows, int cols) {
+            Position position = new Position(row, col, rows, cols);
             if (!position.equals(child.getRenderCache(POSITION).orNull())) {
                 child.setRenderCache(POSITION, position);
                 // Span and layout lookups may already have evaluated the cascade.
@@ -542,8 +621,8 @@ public abstract class NTxStyleRuleSelectorItem {
         public boolean acceptNode(NTxNode n) {
             Object current = n.getRenderCache(POSITION).orNull();
             return current instanceof Position cell
-                    && (row == null || row.matches(cell.row()))
-                    && (col == null || col.matches(cell.col()));
+                    && (row == null || row.matches(cell.row(), cell.rows()))
+                    && (col == null || col.matches(cell.col(), cell.cols()));
         }
 
         @Override
@@ -590,8 +669,10 @@ public abstract class NTxStyleRuleSelectorItem {
                     return false;
                 }
             }
-            return (row == null || row.matches(NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1)))
-                    && (col == null || col.matches(NTxIntProp.of(ctx, NTxPropName.COL_INDEX).orElse(-1)));
+            return (row == null || row.matches(NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1),
+                    NTxIntProp.of(ctx, NTxPropName.SECTION_ROWS).orElse(0)))
+                    && (col == null || col.matches(NTxIntProp.of(ctx, NTxPropName.COL_INDEX).orElse(-1),
+                    NTxIntProp.of(ctx, NTxPropName.COL_COUNT).orElse(0)));
         }
 
     }
@@ -609,20 +690,32 @@ public abstract class NTxStyleRuleSelectorItem {
      * {@code table-header(row: 1, col: 3): { column-weight: 2 }}).
      */
     public static class TableHeaderItem extends NTxStyleRuleSelectorItem {
-        private final Integer row;  // 1-based within the header section
-        private final Integer col;  // 1-based column index
+        private final CellIndex row;  // 1-based within the header section
+        private final CellIndex col;  // 1-based column index
 
         public TableHeaderItem(Integer row, Integer col) {
+            this(CellIndex.exact(row), CellIndex.exact(col));
+        }
+
+        public TableHeaderItem(CellIndex row, CellIndex col) {
             this.row = row;
             this.col = col;
         }
 
+        public boolean hasRow() {
+            return row != null;
+        }
+
+        public boolean hasCol() {
+            return col != null;
+        }
+
         public Integer getRow() {
-            return row;
+            return row == null ? null : row.number();
         }
 
         public Integer getCol() {
-            return col;
+            return col == null ? null : col.number();
         }
 
         @Override
@@ -635,10 +728,12 @@ public abstract class NTxStyleRuleSelectorItem {
                 if (!"header".equals(NTxStringProp.of(ctx, NTxPropName.SECTION).orElse(""))) {
                     return false;
                 }
-                if (row != null && row != NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1)) {
+                if (row != null && !row.matches(NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1),
+                        NTxIntProp.of(ctx, NTxPropName.SECTION_ROWS).orElse(0))) {
                     return false;
                 }
-                return col == NTxIntProp.of(ctx, NTxPropName.COL_INDEX).orElse(-1);
+                return col.matches(NTxIntProp.of(ctx, NTxPropName.COL_INDEX).orElse(-1),
+                        NTxIntProp.of(ctx, NTxPropName.COL_COUNT).orElse(0));
             }
             NTxNode ctx = firstNodeUpOfType(n, NTxNodeType.TABLE_ROW);
             if (ctx == null) {
@@ -647,7 +742,8 @@ public abstract class NTxStyleRuleSelectorItem {
             if (!"header".equals(NTxStringProp.of(ctx, NTxPropName.SECTION).orElse(""))) {
                 return false;
             }
-            return row == null || row == NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1);
+            return row == null || row.matches(NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1),
+                    NTxIntProp.of(ctx, NTxPropName.SECTION_ROWS).orElse(0));
         }
 
         @Override
@@ -678,20 +774,32 @@ public abstract class NTxStyleRuleSelectorItem {
      * for the footer section.
      */
     public static class TableFooterItem extends NTxStyleRuleSelectorItem {
-        private final Integer row;  // 1-based within the footer section
-        private final Integer col;  // 1-based column index
+        private final CellIndex row;  // 1-based within the footer section
+        private final CellIndex col;  // 1-based column index
 
         public TableFooterItem(Integer row, Integer col) {
+            this(CellIndex.exact(row), CellIndex.exact(col));
+        }
+
+        public TableFooterItem(CellIndex row, CellIndex col) {
             this.row = row;
             this.col = col;
         }
 
+        public boolean hasRow() {
+            return row != null;
+        }
+
+        public boolean hasCol() {
+            return col != null;
+        }
+
         public Integer getRow() {
-            return row;
+            return row == null ? null : row.number();
         }
 
         public Integer getCol() {
-            return col;
+            return col == null ? null : col.number();
         }
 
         @Override
@@ -704,10 +812,12 @@ public abstract class NTxStyleRuleSelectorItem {
                 if (!"footer".equals(NTxStringProp.of(ctx, NTxPropName.SECTION).orElse(""))) {
                     return false;
                 }
-                if (row != null && row != NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1)) {
+                if (row != null && !row.matches(NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1),
+                        NTxIntProp.of(ctx, NTxPropName.SECTION_ROWS).orElse(0))) {
                     return false;
                 }
-                return col == NTxIntProp.of(ctx, NTxPropName.COL_INDEX).orElse(-1);
+                return col.matches(NTxIntProp.of(ctx, NTxPropName.COL_INDEX).orElse(-1),
+                        NTxIntProp.of(ctx, NTxPropName.COL_COUNT).orElse(0));
             }
             NTxNode ctx = firstNodeUpOfType(n, NTxNodeType.TABLE_ROW);
             if (ctx == null) {
@@ -716,7 +826,8 @@ public abstract class NTxStyleRuleSelectorItem {
             if (!"footer".equals(NTxStringProp.of(ctx, NTxPropName.SECTION).orElse(""))) {
                 return false;
             }
-            return row == null || row == NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1);
+            return row == null || row.matches(NTxIntProp.of(ctx, NTxPropName.SECTION_ROW).orElse(-1),
+                    NTxIntProp.of(ctx, NTxPropName.SECTION_ROWS).orElse(0));
         }
 
         @Override
@@ -740,7 +851,7 @@ public abstract class NTxStyleRuleSelectorItem {
         }
     }
 
-    private static String rowColInner(Integer row, Integer col) {
+    private static String rowColInner(CellIndex row, CellIndex col) {
         StringBuilder sb = new StringBuilder();
         boolean first = true;
         if (row != null) {
@@ -847,8 +958,20 @@ public abstract class NTxStyleRuleSelectorItem {
         return new TableRowItem(kind, row);
     }
 
+    public static NTxStyleRuleSelectorItem ofTableRow(CellIndex index) {
+        return new TableRowItem(null, null, index);
+    }
+
     public static NTxStyleRuleSelectorItem ofTableCell(Integer row, Integer col) {
         return new TableCellItem(row, col);
+    }
+
+    public static NTxStyleRuleSelectorItem ofTableHeader(CellIndex row, CellIndex col) {
+        return new TableHeaderItem(row, col);
+    }
+
+    public static NTxStyleRuleSelectorItem ofTableFooter(CellIndex row, CellIndex col) {
+        return new TableFooterItem(row, col);
     }
 
     public static NTxStyleRuleSelectorItem ofTableHeader(Integer row, Integer col) {

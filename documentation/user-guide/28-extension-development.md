@@ -58,6 +58,10 @@ Key APIs:
 | `rendererContext.getForegroundColor(true)` | resolved foreground paint |
 | `rendererContext.drawContour()` | draw the contour (if `draw-contour`) |
 
+### Reading properties so themes apply
+
+Read appearance with `rendererContext.computePropertyValue("name")`, for example `NTxValue.of(rendererContext.computePropertyValue("line-color")).asPaint()`. That value follows the style cascade, so a role, a class or a theme can restyle your node without any extra code. Reserve `node.getPropertyValue("name")` for content the author wrote, such as text, a source file or a list of points. Use the same computed value for measuring and painting. The build runs a check that flags new raw reads, so a deliberate one needs an entry in the reviewed baseline (see the developer guide, section 4.8).
+
 ### Register the SPI service
 
 Create the service file:

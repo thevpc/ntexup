@@ -355,6 +355,17 @@ a class definition, a selector, or a computed value), and the source file
 when available. For an inherited class, the origin identifies the base class
 that declared the property. Values are recorded after the cascade, before
 conversion to device pixels. Renderer-specific fallback values may be absent.
+
+Each entry also says where the winner comes from and what it beat:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `inline` (on the node), `class` (a class or role, including a base class), `rule` (a selector rule in a `styles` block) or `default` (built into the engine) |
+| `scope` | `self` for inline values, otherwise the declaring node as `type` or `type:name`, or `default` |
+| `overridden` | the other declarations that applied to this property, best first, each with its `value`, `origin`, `kind`, `scope` and `source` |
+
+`overridden` is omitted when nothing competed. To see why a value is not what you expect, find the
+property in the dump and read its `overridden` list: the entry you wanted is there with the rule that beat it.
 The flag requires layout information and conflicts with `--dump-no-infos`.
 
 ## `install-editor-syntax`

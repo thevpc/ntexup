@@ -250,6 +250,8 @@ public class DumpDocumentRenderer extends NTxDocumentStreamRendererBase implemen
 
     private NElement styleElement(NTxNode node) {
         Map<String, NTxStyleRule> origins = engine.computeStyleOrigins(node);
+        Map<String, java.util.List<net.thevpc.ntexup.api.document.style.NTxStyleCandidate>> candidates =
+                engine.computeStyleCandidates(node);
         NArrayElementBuilder styles = NElement.ofArrayBuilder();
         for (NTxProp property : engine.computeProperties(node)) {
             NObjectElementBuilder entry = PaintStreamFormat.op("property");
@@ -262,6 +264,27 @@ public class DumpDocumentRenderer extends NTxDocumentStreamRendererBase implemen
             NTxSource source = rule == null ? node.source() : rule.source();
             if (source != null && source.shortName() != null) {
                 entry.add("source", NElement.of(source.shortName()));
+            }
+            java.util.List<net.thevpc.ntexup.api.document.style.NTxStyleCandidate> competing = candidates.get(property.getName());
+            if (competing != null && !competing.isEmpty()) {
+                entry.add("kind", NElement.of(competing.get(0).kind().name().toLowerCase()));
+                entry.add("scope", NElement.of(competing.get(0).scope()));
+                if (competing.size() > 1) {
+                    NArrayElementBuilder overridden = NElement.ofArrayBuilder();
+                    for (net.thevpc.ntexup.api.document.style.NTxStyleCandidate c : competing.subList(1, competing.size())) {
+                        NObjectElementBuilder o = PaintStreamFormat.op("candidate");
+                        o.add("value", c.property().getValue());
+                        o.add("origin", NElement.of(c.rule() != null ? c.rule().selector().toString() : "inline"));
+                        o.add("kind", NElement.of(c.kind().name().toLowerCase()));
+                        o.add("scope", NElement.of(c.scope()));
+                        NTxSource cs = c.rule() == null ? node.source() : c.rule().source();
+                        if (cs != null && cs.shortName() != null) {
+                            o.add("source", NElement.of(cs.shortName()));
+                        }
+                        overridden.add(o.build());
+                    }
+                    entry.add("overridden", overridden.build());
+                }
             }
             styles.add(entry.build());
         }

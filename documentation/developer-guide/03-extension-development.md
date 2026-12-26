@@ -239,7 +239,23 @@ What a `renderMain(NTxRendererContext)` sees:
 
 ### 4.7 Value coercion helper — `NTxValue`
 
-`NTxValue.of(node.getPropertyValue("base"))` then `.asPoint2DOrDouble()`, `.asDouble()`, `.asBoolean()`, `.asStringOrName()`, `.asInt()` is the canonical way to read raw `NElement` property values. `NTxValueByName` provides higher-level accessors (`getPadding`, `getFontInfo`, `getRotation`, `isVisible`, `selfBounds2D(size, ...)`) used by every builder.
+`NTxValue.of(rendererContext.computePropertyValue("base"))` then `.asPoint2DOrDouble()`, `.asDouble()`, `.asBoolean()`, `.asStringOrName()`, `.asInt()` is the canonical way to read a property in a renderer. `computePropertyValue` runs the style cascade, so the value reflects roles, ordered classes, scoped rules, theme values and inline overrides, in that precedence. `NTxValueByName` provides higher-level accessors (`getPadding`, `getFontInfo`, `getRotation`, `isVisible`, `selfBounds2D(size, ...)`) used by every builder.
+
+### 4.8 Reading properties: cascade or raw
+
+| Read | Use for | API |
+|---|---|---|
+| Computed | Anything an author may restyle: colors, stroke, fonts, sizes, spacing, alignment, visibility, mode flags such as `route`, `flow`, `camera`, `slices`, `count` | `rendererContext.computePropertyValue(name, synonyms...)` |
+| Raw | What the author supplied and a theme must never change: text and file content, image and diagram source, endpoint references, point arrays and control points, table data, names | `node.getPropertyValue(name)` |
+
+Rules of thumb:
+
+1. Use the same computed value when measuring and when painting, otherwise bounds and pixels disagree.
+2. A parameter that is both data and decoration needs one raw read and one computed read under different names.
+3. Do not cache computed values on the node across renders. They depend on the render context.
+4. Every renderer family has a pixel test comparing direct properties, a class, a role and an inline override (`TestShapeStyles`). Copy that pattern for a new node.
+
+`TestStyleDirectReads` fails the build when production code gains a direct read (`getPropertyValue`, `getProperty`, `ofProp`) that has not been reviewed. If the new read is raw content as described above, accept it by running the test with `-Dntexup.updateStyleReads=true` and committing `style-direct-reads.txt`. See `documentation/todo/presentation-engine/style-coverage.md` for the per-family coverage list.
 
 ---
 

@@ -265,6 +265,7 @@ public class NTxStyleParser {
         if (uid.equals("table-row")) {
             String kind = null;
             Integer row = null;
+            NTxStyleRuleSelectorItem.CellIndex rowIndex = null;
             boolean dead = false;
             if (params != null) {
                 for (NElement p : params) {
@@ -280,10 +281,14 @@ public class NTxStyleParser {
                                 kind = v;
                             } else {
                                 NOptional<Integer> vi = NTxValue.of(pair.value()).asInt();
+                                NTxStyleRuleSelectorItem.CellIndex ci = vi.isPresent() ? null
+                                        : NTxStyleRuleSelectorItem.CellIndex.parse(NTxValue.of(pair.value()).asStringOrName().orElse(pair.value().toString()));
                                 if (vi.isPresent() && vi.get() > 0) {
                                     row = vi.get();
+                                } else if (ci != null) {
+                                    rowIndex = ci;
                                 } else {
-                                    NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. table-row(row:) accepts header, even, odd or a 1-based data-row index", NTxUtils.shortName(context.source()), name).asSevere();
+                                    NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. table-row(row:) accepts header, even, odd, first, last, an+b or a 1-based data-row index", NTxUtils.shortName(context.source()), name).asSevere();
                                     context.log(errMsg, context.source());
                                     dead = true;
                                 }
@@ -315,13 +320,15 @@ public class NTxStyleParser {
                 }
             }
             if (!dead) {
-                items.add(NTxStyleRuleSelectorItem.ofTableRow(kind, row));
+                items.add(rowIndex != null
+                        ? NTxStyleRuleSelectorItem.ofTableRow(rowIndex)
+                        : NTxStyleRuleSelectorItem.ofTableRow(kind, row));
             }
             return;
         }
         if (uid.equals("table-header") || uid.equals("table-footer")) {
-            Integer row = null;
-            Integer col = null;
+            NTxStyleRuleSelectorItem.CellIndex row = null;
+            NTxStyleRuleSelectorItem.CellIndex col = null;
             boolean dead = false;
             if (params != null) {
                 for (NElement p : params) {
@@ -332,23 +339,25 @@ public class NTxStyleParser {
                         NPairElement pair = p.asNamedPair().get();
                         String k = NTxUtils.uid(NTxValue.of(pair.key()).asStringOrName().orElse(""));
                         if (!(k.equals("row") || k.equals("r") || k.equals("col") || k.equals("c"))) {
-                            NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. %s accepts only row: and col: 1-based indices", NTxUtils.shortName(context.source()), name, uid).asSevere();
+                            NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. %s accepts only row: and col: with a positive index, first, last, odd, even or an+b", NTxUtils.shortName(context.source()), name, uid).asSevere();
                             context.log(errMsg, context.source());
                             dead = true;
                             continue;
                         }
-                        NOptional<Integer> v = _asInt(pair.value(), context);
-                        if (!v.isPresent()) {
+                        var v = NTxStyleRuleSelectorItem.CellIndex.parse(NTxValue.of(pair.value()).asStringOrName().orElse(pair.value().toString()));
+                        if (v == null) {
+                            context.log(NMsg.ofC("[%s] invalid %s coordinate %s. Expected a positive index, first, last, odd, even or an+b",
+                                    NTxUtils.shortName(context.source()), uid, pair).asSevere(), context.source());
                             dead = true;
                             continue;
                         }
                         if (k.equals("row") || k.equals("r")) {
-                            row = v.get();
+                            row = v;
                         } else {
-                            col = v.get();
+                            col = v;
                         }
                     } else {
-                        NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. %s accepts only row: and col: 1-based indices", NTxUtils.shortName(context.source()), name, uid).asSevere();
+                        NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. %s accepts only row: and col: with a positive index, first, last, odd, even or an+b", NTxUtils.shortName(context.source()), name, uid).asSevere();
                         context.log(errMsg, context.source());
                         dead = true;
                     }
@@ -417,14 +426,14 @@ public class NTxStyleParser {
                         NPairElement pair = p.asNamedPair().get();
                         String k = NTxUtils.uid(NTxValue.of(pair.key()).asStringOrName().orElse(""));
                         if (!(k.equals("row") || k.equals("r") || k.equals("col") || k.equals("c"))) {
-                            NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. expected row: or col: with a positive index, odd or even", NTxUtils.shortName(context.source()), name).asSevere();
+                            NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. expected row: or col: with a positive index, first, last, odd, even or an+b", NTxUtils.shortName(context.source()), name).asSevere();
                             context.log(errMsg, context.source());
                             dead = true;
                             continue;
                         }
                         var v = NTxStyleRuleSelectorItem.CellIndex.parse(NTxValue.of(pair.value()).asStringOrName().orElse(pair.value().toString()));
                         if (v == null) {
-                            context.log(NMsg.ofC("[%s] invalid %s coordinate %s. Expected a positive index, odd or even",
+                            context.log(NMsg.ofC("[%s] invalid %s coordinate %s. Expected a positive index, first, last, odd, even or an+b",
                                     NTxUtils.shortName(context.source()), uid, pair).asSevere(), context.source());
                             dead = true;
                             continue;
@@ -435,7 +444,7 @@ public class NTxStyleParser {
                             col = v;
                         }
                     } else {
-                        NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. expected row: or col: with a positive index, odd or even", NTxUtils.shortName(context.source()), name).asSevere();
+                        NMsg errMsg = NMsg.ofC("[%s] invalid style rule selector %s. expected row: or col: with a positive index, first, last, odd, even or an+b", NTxUtils.shortName(context.source()), name).asSevere();
                         context.log(errMsg, context.source());
                         dead = true;
                     }

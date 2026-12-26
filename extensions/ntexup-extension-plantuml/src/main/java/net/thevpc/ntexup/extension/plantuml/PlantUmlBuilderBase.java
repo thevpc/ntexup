@@ -306,7 +306,8 @@ public abstract class PlantUmlBuilderBase implements NTxNodeBuilder {
     private String prepare(String type, String txt, NTxBounds2D b, NTxRendererContext rendererContext) {
         NStringBuilder out = NStringBuilder.of();
         out.println("@start" + type);
-        if ("uml".equals(type)) {
+        if ("uml".equals(type) || "chen".equals(type)) {
+            // pure-Java layout by default so rendering never depends on a local Graphviz install
             String layout = "smetana";
             NElement layoutVal = rendererContext == null ? null : rendererContext.getVarValue("plantumlLayout").orNull();
             if (layoutVal != null && layoutVal.isString()) {

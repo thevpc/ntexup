@@ -1072,6 +1072,11 @@ public class DefaultNTxEngine implements NTxEngine {
     }
 
     @Override
+    public Map<String, List<net.thevpc.ntexup.api.document.style.NTxStyleCandidate>> computeStyleCandidates(NTxNode node) {
+        return propCalculator.computeStyleCandidates(node);
+    }
+
+    @Override
     public Map<String, NTxStyleRule> computeStyleOrigins(NTxNode node) {
         return propCalculator.computeStyleOrigins(node);
     }

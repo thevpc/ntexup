@@ -190,6 +190,10 @@ public class NTxPropName {
     public static final String BODY_ROW="body-row";
     public static final String ROW_INDEX="row-index";
     public static final String COL_INDEX="col-index";
+    /** Number of rows in the section (header, body or footer) a table row or cell belongs to. */
+    public static final String SECTION_ROWS="section-rows";
+    /** Number of columns of the table a cell belongs to. */
+    public static final String COL_COUNT="col-count";
     public static final String HIDE ="disabled";
     public static final String NAME="name";
     public static final String MAX_X="xmax";

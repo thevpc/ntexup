@@ -529,6 +529,11 @@ public class NTxTableBuilder implements NTxNodeBuilder {
         int headerCounter = 0;
         int bodyCounter = 0;
         int footerCounter = 0;
+        // totals let `last` resolve in table-row / table-cell / table-header / table-footer selectors
+        java.util.Map<String, Integer> sectionRows = new java.util.HashMap<>();
+        for (Row placedRow : placed) {
+            sectionRows.merge(placedRow.section, 1, Integer::sum);
+        }
         for (int r = 0; r < placed.size(); r++) {
             String section = placed.get(r).section;
             List<NTxNode> rowData = placed.get(r).cells;
@@ -545,6 +550,7 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 sectionRow = ++bodyCounter;
             }
             row.setProperty(NTxProp.ofInt(NTxPropName.SECTION_ROW, sectionRow));
+            row.setProperty(NTxProp.ofInt(NTxPropName.SECTION_ROWS, sectionRows.get(section)));
             if ("body".equals(section)) {
                 row.setProperty(NTxProp.ofInt(NTxPropName.BODY_ROW, bodyCounter));
             }
@@ -561,6 +567,8 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 cell.setSource(table.source());
                 cell.setProperty(NTxProp.ofString(NTxPropName.SECTION, section));
                 cell.setProperty(NTxProp.ofInt(NTxPropName.SECTION_ROW, sectionRow));
+                cell.setProperty(NTxProp.ofInt(NTxPropName.SECTION_ROWS, sectionRows.get(section)));
+                cell.setProperty(NTxProp.ofInt(NTxPropName.COL_COUNT, cols));
                 if ("body".equals(section)) {
                     cell.setProperty(NTxProp.ofInt(NTxPropName.BODY_ROW, bodyCounter));
                 }

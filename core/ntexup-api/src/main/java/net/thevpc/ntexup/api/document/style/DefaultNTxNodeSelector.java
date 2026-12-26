@@ -251,15 +251,15 @@ public class DefaultNTxNodeSelector implements NTxStyleRuleSelector {
         }
         if (it instanceof NTxStyleRuleSelectorItem.TableRowItem) {
             NTxStyleRuleSelectorItem.TableRowItem t = (NTxStyleRuleSelectorItem.TableRowItem) it;
-            return (t.getKind() == null || t.getKind().isEmpty()) ? 2 : 3;
+            return (t.getKind() == null || t.getKind().isEmpty()) && t.getIndex() == null ? 2 : 3;
         }
         if (it instanceof NTxStyleRuleSelectorItem.TableHeaderItem) {
             NTxStyleRuleSelectorItem.TableHeaderItem t = (NTxStyleRuleSelectorItem.TableHeaderItem) it;
-            return sectionItemRank(t.getRow(), t.getCol());
+            return sectionItemRank(t.hasRow(), t.hasCol());
         }
         if (it instanceof NTxStyleRuleSelectorItem.TableFooterItem) {
             NTxStyleRuleSelectorItem.TableFooterItem t = (NTxStyleRuleSelectorItem.TableFooterItem) it;
-            return sectionItemRank(t.getRow(), t.getCol());
+            return sectionItemRank(t.hasRow(), t.hasCol());
         }
         if (it instanceof NTxStyleRuleSelectorItem.TableColumnItem) {
             return 4;
@@ -279,11 +279,11 @@ public class DefaultNTxNodeSelector implements NTxStyleRuleSelector {
      * a col-constrained form like a cell-column selector, and the full
      * {@code row + col} form like an exact table-cell.
      */
-    private static int sectionItemRank(Integer row, Integer col) {
-        if (row != null && col != null) {
+    private static int sectionItemRank(boolean row, boolean col) {
+        if (row && col) {
             return 6;
         }
-        if (col != null) {
+        if (col) {
             return 5;
         }
         return 3;
