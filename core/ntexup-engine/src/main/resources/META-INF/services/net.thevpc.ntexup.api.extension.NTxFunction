@@ -5,3 +5,5 @@ net.thevpc.ntexup.engine.base.functions.general.NTxFunctionDsteps
 net.thevpc.ntexup.engine.base.functions.general.NTxFunctionDtimes
 
 net.thevpc.ntexup.engine.base.functions.general.NTxFunctionToken
+net.thevpc.ntexup.engine.base.functions.general.NTxFunctionChunks
+net.thevpc.ntexup.engine.base.functions.general.NTxFunctionFlatten

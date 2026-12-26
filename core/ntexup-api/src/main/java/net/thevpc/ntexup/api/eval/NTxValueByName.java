@@ -751,8 +751,13 @@ public class NTxValueByName {
         if (ctx == null) {
             return NTxOverflow.VISIBLE;
         }
+        return readStyleAsOverflow(name -> ctx.computePropertyValue(name).orNull());
+    }
+
+    /** Same, from any source of computed property values (the layout check reads them through the engine). */
+    public static NTxOverflow readStyleAsOverflow(java.util.function.Function<String, ?> props) {
         NTxOverflow.Mode mode = NTxOverflow.Mode.VISIBLE;
-        Object sv = ctx.computePropertyValue(NTxPropName.OVERFLOW).orNull();
+        Object sv = props.apply(NTxPropName.OVERFLOW);
         if (sv != null) {
             NTxValue v = NTxValue.of(sv);
             NOptional<Boolean> b = v.asBoolean();
@@ -776,8 +781,8 @@ public class NTxValueByName {
             return NTxOverflow.VISIBLE;
         }
 
-        double[] margins = readOverflowSizes(ctx, NTxPropName.OVERFLOW_MARGIN);
-        double[] fades = readOverflowSizes(ctx, NTxPropName.OVERFLOW_FADE);
+        double[] margins = readOverflowSizes(props, NTxPropName.OVERFLOW_MARGIN);
+        double[] fades = readOverflowSizes(props, NTxPropName.OVERFLOW_FADE);
         boolean marginSet = margins != null;
         boolean fadeSet = fades != null;
         if (margins == null) {
@@ -823,8 +828,8 @@ public class NTxValueByName {
      * Reads a 1/2/4-size property as top/right/bottom/left (CSS margin order).
      * Returns {@code null} when the property is absent.
      */
-    private static double[] readOverflowSizes(NTxRendererContext ctx, String propName) {
-        Object sv = ctx.computePropertyValue(propName).orNull();
+    private static double[] readOverflowSizes(java.util.function.Function<String, ?> props, String propName) {
+        Object sv = props.apply(propName);
         if (sv == null) {
             return null;
         }

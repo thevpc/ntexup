@@ -47,7 +47,7 @@ extensions/ntexup-extension-table/src/main/java/net/thevpc/ntexup/extension/tabl
 lib/ntexup-lib-geometry3d/src/main/java/net/thevpc/ntexup/lib/geometry3d/impl/DefaultNTx3DMesh.java=2
 lib/ntexup-lib-geometry3d/src/main/java/net/thevpc/ntexup/lib/geometry3d/impl/NTx3DUtils.java=3
 renderers/ntexup-renderer-dump/src/main/java/net/thevpc/ntexup/engine/renderer/dump/DumpDocumentRenderer.java=1
-renderers/ntexup-renderer-image/src/main/java/net/thevpc/ntexup/engine/renderer/image/PageLayoutCheck.java=3
+renderers/ntexup-renderer-image/src/main/java/net/thevpc/ntexup/engine/renderer/image/PageLayoutCheck.java=7
 renderers/ntexup-renderer-pdf/src/main/java/net/thevpc/ntexup/engine/renderer/pdf/PdfVectorRenderer.java=3
 renderers/ntexup-renderer-screen/src/main/java/net/thevpc/ntexup/engine/renderer/screen/DocumentView.java=1
 renderers/ntexup-renderer-screen/src/main/java/net/thevpc/ntexup/engine/renderer/screen/navigation/SlideTitleResolver.java=1

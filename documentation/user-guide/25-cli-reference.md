@@ -290,8 +290,47 @@ page { text("A long caption for two lines", name: "caption", role: small) }
 
 Run `nuts ntexup -i slides.ntx check --check-layout --strict --diagnostics=layout.json`.
 Look for the page, component name or text excerpt, affected edges, and properties
-such as `size` from `@small` and `font-size` from `@caption`. The report includes
-the source file where available. Use `--dump-styles` to inspect the full cascade.
+such as `size` from `@small` and `font-size` from `@caption`. Use `--dump-styles` to
+inspect the full cascade.
+
+Every finding ends with a location block, in the text report and in the json:
+
+```
+page 2 rectangle 'wide' in part.ntx crosses page edge (x=300, y=160, width=480, height=80 px) [rectangle size inline]
+  {path: page > rectangle[2] 'wide'; file: /deck/part.ntx:3; expected: (x=-1, y=-1, width=602, height=402 px); measured: (x=300, y=160, width=480, height=80 px)}
+```
+
+| Field (json `layout`) | Meaning |
+|---|---|
+| `kind` | `crosses-page-edge`, `text-overflow`, `cell-overflow` or `overlap` |
+| `page` | page number, as numbered by `--pages` |
+| `path`, `component`, `type`, `name` | where the component sits (`page > grid[1] > text 'label'`: type, 1-based position among siblings, name or text excerpt) |
+| `file`, `line` | the file the component is written in (an included file or a library, not the main deck) and its line |
+| `calledFrom` | for a component made by a reusable `@define`, the file that called it; `file` is where the definition is written |
+| `expected`, `measured` | the box it should fit (the page, the text's content box, the grid cell) and the box it occupies, in pixels of the checked page (`x`, `y`, `width`, `height`) |
+| `excess` | which edges are off and by how much, for example `30 px right` |
+| `overlaps` | for `overlap`, the path of the other component |
+
+`line` is a best effort: the parser keeps no positions, so the line is the only one in the file that
+declares `name: "x"` for the component or contains its text literal. When the name or text appears on several
+lines, or the component has neither, `line` is left out instead of guessing. Give components a `name` to get
+exact lines. The json diagnostics entry keeps its `level`, `source` and `message` fields and adds
+`layout` for these findings.
+
+### Clipping, rotation, groups and padding
+
+The check measures what the page shows, so geometry that changes the picture changes the report:
+
+| Geometry | What the check does |
+|---|---|
+| **Declared crop** (`overflow: hidden`, `clip` or `fade`, with `overflow-margin`) on a group or any ancestor | Intentional. A child is judged by the part left after the crop, so a child that runs past the page edge only inside the cropped-away area is not reported. The crop box itself, and what stays visible of its children, still must fit the page. |
+| **Declared crop on a text** | Intentional. A text that is cut at its own box by `overflow: hidden`, `clip` or `fade` is not reported as exceeding its content box. |
+| **No crop declared** | The same geometry is an accident and is reported: the child past the page edge, the text wider than its box. |
+| **Rotation, rotated groups** | Page-edge checks use the rotated extent (a 168 x 16 px bar turned by 30 degrees is measured as about 154 x 98 px). Text is measured in its own frame, so a rotation never creates or hides an overflow. |
+| **Padding, nested padding** | A text sized to its slot is judged against the content box left after every level of padding. A text with no `size` grows to its ink and cannot overflow its own box. |
+
+So to keep a deliberate bleed out of the report, declare the crop; to find an accidental cut-off, leave it
+out. A `fade` crop extends past the box by its feather, so a faded box that touches the page edge still crosses it.
 
 Intentional bleed or layered labels can trigger warnings. This is a geometry
 check. It cannot decide whether a visual effect was intentional or measure

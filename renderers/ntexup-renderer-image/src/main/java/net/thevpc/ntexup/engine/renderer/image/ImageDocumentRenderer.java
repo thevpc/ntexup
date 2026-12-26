@@ -43,6 +43,12 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
 
     private java.util.function.BiConsumer<Integer, NTxPlaced> overflowListener;
     private java.util.function.BiConsumer<Integer, String> layoutWarningListener;
+    private java.util.function.BiConsumer<Integer, NTxLayoutIssue> layoutIssueListener;
+
+    /** Structured form of the layout check; called for every finding, in addition to the text listener. */
+    public void setLayoutIssueListener(java.util.function.BiConsumer<Integer, NTxLayoutIssue> listener) {
+        this.layoutIssueListener = listener;
+    }
 
     /** Run opt-in layout diagnostics on selected pages during their normal paint pass. */
     public void setLayoutWarningListener(java.util.function.BiConsumer<Integer, String> listener) {
@@ -132,12 +138,20 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
             document.awaitFutures();
         }
         List<byte[]> all = new ArrayList<>();
-        boolean inspect = overflowListener != null || layoutWarningListener != null;
+        boolean inspect = overflowListener != null || layoutWarningListener != null || layoutIssueListener != null;
         for (int pi = 1; pi <= maxIndex; pi++) {
             if (inspect && wanted.contains(pi)) {
                 int pageNumber = pi;
-                PageLayoutCheck check = layoutWarningListener == null ? null
-                        : new PageLayoutCheck(engine, message -> layoutWarningListener.accept(pageNumber, message));
+                PageLayoutCheck check = layoutWarningListener == null && layoutIssueListener == null ? null
+                        : new PageLayoutCheck(engine, found -> {
+                            NTxLayoutIssue issue = found.onPage(pageNumber);
+                            if (layoutIssueListener != null) {
+                                layoutIssueListener.accept(pageNumber, issue);
+                            }
+                            if (layoutWarningListener != null) {
+                                layoutWarningListener.accept(pageNumber, issue.text());
+                            }
+                        });
                 renderConfig.setCapability(NTxLayoutProbe.CAPABILITY, check);
                 renderConfig.setCapability(NTxRenderSessionListener.INCLUDE_UNNAMED, true);
                 renderConfig.setCapability(NTxRenderSessionListener.CAPABILITY, (NTxRenderSessionListener) session -> {

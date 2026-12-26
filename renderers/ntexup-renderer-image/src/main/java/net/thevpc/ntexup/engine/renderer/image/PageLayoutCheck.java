@@ -2,6 +2,8 @@ package net.thevpc.ntexup.engine.renderer.image;
 
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
 import net.thevpc.ntexup.api.document.node.NTxNode;
+import net.thevpc.ntexup.api.document.style.NTxOverflow;
+import net.thevpc.ntexup.api.eval.NTxValueByName;
 import net.thevpc.ntexup.api.document.style.NTxStyleRule;
 import net.thevpc.ntexup.api.engine.NTxEngine;
 import net.thevpc.ntexup.api.renderer.NTxLayoutProbe;
@@ -32,11 +34,60 @@ final class PageLayoutCheck implements NTxLayoutProbe {
     private final Map<NTxNode, TextBox> texts = new IdentityHashMap<>();
     private final Map<NTxNode, Cell> cells = new IdentityHashMap<>();
     private final NTxEngine engine;
-    private final Consumer<String> warn;
+    private final Consumer<NTxLayoutIssue> report;
+    private final SourceLines lines = new SourceLines();
 
-    PageLayoutCheck(NTxEngine engine, Consumer<String> warn) {
+    PageLayoutCheck(NTxEngine engine, Consumer<NTxLayoutIssue> report) {
         this.engine = engine;
-        this.warn = warn;
+        this.report = report;
+    }
+
+    private NTxLayoutIssue issue(NTxLayoutIssue.Kind kind, NTxPlaced placed, Rectangle2D expected, Rectangle2D measured,
+                                 String excess, String message, NTxPlaced other) {
+        NTxNode node = placed.node;
+        String text = null;
+        if (node.getPropertyValue("value").isPresent()) {
+            text = node.getPropertyValue("value").get().asStringValue().orElse(null);
+        }
+        NTxSource source = node.source();
+        String file = sourceName(source);
+        Object call = node.getUserObject("callSource").orNull();
+        String calledFrom = call instanceof NTxSource cs ? sourceName(cs) : null;
+        Integer line = file == null || source.path().isEmpty() ? null : lines.find(source.path().get(), placed.name, text);
+        return new NTxLayoutIssue(kind, 0, label(placed), node.type(), placed.name, path(placed), file,
+                calledFrom == null || calledFrom.equals(file) ? null : calledFrom, line, expected, measured, excess,
+                message, other == null ? null : path(other));
+    }
+
+    /** {@code page > grid[2] > text[3] 'Total'}: type, 1-based position among siblings and name or text. */
+    private static String path(NTxPlaced placed) {
+        StringBuilder sb = new StringBuilder();
+        NTxNode[] chain = new NTxNode[placed.ancestors.length + 1];
+        System.arraycopy(placed.ancestors, 0, chain, 0, placed.ancestors.length);
+        chain[chain.length - 1] = placed.node;
+        for (int i = 0; i < chain.length; i++) {
+            NTxNode n = chain[i];
+            if (sb.length() > 0) {
+                sb.append(" > ");
+            }
+            sb.append(n.type());
+            if (n.parent() instanceof NTxNode parent && parent.children().size() > 1) {
+                int index = parent.children().indexOf(n);
+                if (index >= 0) {
+                    sb.append('[').append(index + 1).append(']');
+                }
+            }
+            String name = i == chain.length - 1 ? placed.name : n.name();
+            if (name != null && !name.isEmpty()) {
+                sb.append(" '").append(name).append('\'');
+            } else if (i == chain.length - 1 && n.getPropertyValue("value").isPresent()) {
+                String t = n.getPropertyValue("value").get().asStringValue().orElse("").strip().replaceAll("\\s+", " ");
+                if (!t.isBlank()) {
+                    sb.append(" '").append(t.length() > 24 ? t.substring(0, 23) + "…" : t).append('\'');
+                }
+            }
+        }
+        return sb.toString();
     }
 
     @Override
@@ -56,8 +107,43 @@ final class PageLayoutCheck implements NTxLayoutProbe {
         cells.put(child, new Cell(owner, row, col, allocation));
     }
 
+    /** The crop a node declares for itself (overflow: hidden, clip or fade); VISIBLE when it declares none. */
+    private NTxOverflow overflowOf(NTxNode node) {
+        return NTxValueByName.readStyleAsOverflow(name -> engine.<NElement>computePropertyValue(node, name).orNull());
+    }
+
+    /**
+     * What is left of a component's box after every declared crop above it. A crop is the author's decision, so
+     * what it hides is not a finding; what remains is what the page shows. Null when nothing remains.
+     */
+    private Rectangle2D visible(NTxPlaced placed, Map<NTxNode, NTxPlaced> byNode, Map<NTxNode, NTxOverflow> overflows) {
+        Rectangle2D visible = placed.outline().getBounds2D();
+        for (NTxNode ancestor : placed.ancestors) {
+            NTxPlaced a = byNode.get(ancestor);
+            if (a == null) {
+                continue;
+            }
+            NTxOverflow overflow = overflows.computeIfAbsent(ancestor, this::overflowOf);
+            if (overflow.isVisible()) {
+                continue;
+            }
+            Rectangle2D crop = a.toRoot.createTransformedShape(overflow.clipShape(a.bounds)).getBounds2D();
+            Rectangle2D cut = visible.createIntersection(crop);
+            if (cut.getWidth() <= 0 || cut.getHeight() <= 0) {
+                return null;
+            }
+            visible = cut;
+        }
+        return visible;
+    }
+
     void check(List<NTxPlaced> placements, Rectangle2D page) {
         List<Label> labels = new ArrayList<>();
+        Map<NTxNode, NTxPlaced> byNode = new IdentityHashMap<>();
+        for (NTxPlaced p : placements) {
+            byNode.put(p.node, p);
+        }
+        Map<NTxNode, NTxOverflow> overflows = new IdentityHashMap<>();
         for (NTxPlaced placed : placements) {
             if (placed.hidden) {
                 continue;
@@ -69,16 +155,22 @@ final class PageLayoutCheck implements NTxLayoutProbe {
             if (outline.isEmpty() && text == null) {
                 continue;
             }
-            if (!outline.isEmpty() && !page.contains(outline)) {
-                warn.accept(label(placed) + " crosses page edge " + box(outline) + styles(node,
-                        "position", "origin", "at", "size", "width", "height", "rotation"));
+            // a declared crop above this component is intentional: only what stays visible can cross the edge
+            Rectangle2D shown = outline.isEmpty() ? outline : visible(placed, byNode, overflows);
+            if (shown != null && !shown.isEmpty() && !page.contains(shown)) {
+                report.accept(issue(NTxLayoutIssue.Kind.PAGE_EDGE, placed, page, shown,
+                        excess(shown, page),
+                        label(placed) + " crosses page edge " + box(shown) + styles(node,
+                                "position", "origin", "at", "size", "width", "height", "rotation"), null));
             }
             if (text != null) {
-                String extra = excess(text.ink, text.available);
+                // a crop declared on the text itself (overflow: hidden, clip, fade) is the author's choice
+                String extra = overflows.computeIfAbsent(node, this::overflowOf).isVisible() ? excess(text.ink, text.available) : "";
                 if (!extra.isEmpty()) {
-                    warn.accept(label(placed) + " text exceeds its content box by " + extra
-                            + " (available " + size(text.available) + ")" + styles(node,
-                            "width", "height", "size", "font-size", "padding", "text-wrap", "wrap"));
+                    report.accept(issue(NTxLayoutIssue.Kind.TEXT_OVERFLOW, placed, rect(text.available), rect(text.ink), extra,
+                            label(placed) + " text exceeds its content box by " + extra
+                                    + " (available " + size(text.available) + ")" + styles(node,
+                                    "width", "height", "size", "font-size", "padding", "text-wrap", "wrap"), null));
                 }
                 if (placed.obstacle && !isOverlay(node)) {
                     for (NTxBounds2D line : text.lines) {
@@ -90,11 +182,12 @@ final class PageLayoutCheck implements NTxLayoutProbe {
             if (cell != null) {
                 String extra = excess(placed.bounds, cell.allocation);
                 if (!extra.isEmpty()) {
-                    warn.accept(label(placed) + " exceeds " + cell.owner.type() + " cell (row "
-                            + cell.row + ", column " + cell.column + ") by " + extra
-                            + " (allocated " + size(cell.allocation) + ")" + styles(node,
-                            "position", "origin", "at", "size", "width", "height", "font-size", "padding")
-                            + styles(cell.owner, "columns", "rows", "columns-weight", "rows-weight", "grid-fit", "padding"));
+                    report.accept(issue(NTxLayoutIssue.Kind.CELL_OVERFLOW, placed, rect(cell.allocation), rect(placed.bounds), extra,
+                            label(placed) + " exceeds " + cell.owner.type() + " cell (row "
+                                    + cell.row + ", column " + cell.column + ") by " + extra
+                                    + " (allocated " + size(cell.allocation) + ")" + styles(node,
+                                    "position", "origin", "at", "size", "width", "height", "font-size", "padding")
+                                    + styles(cell.owner, "columns", "rows", "columns-weight", "rows-weight", "grid-fit", "padding"), null));
                 }
             }
         }
@@ -130,10 +223,11 @@ final class PageLayoutCheck implements NTxLayoutProbe {
                             .add(b.placed.node);
                     reported.computeIfAbsent(b.placed.node, k -> Collections.newSetFromMap(new IdentityHashMap<>()))
                             .add(a.placed.node);
-                    warn.accept(label(a.placed) + " overlaps " + label(b.placed) + " by "
-                            + Math.round(common.getWidth()) + " x " + Math.round(common.getHeight()) + " px"
-                            + styles(a.placed.node, "position", "at", "font-size", "size")
-                            + styles(b.placed.node, "position", "at", "font-size", "size"));
+                    report.accept(issue(NTxLayoutIssue.Kind.OVERLAP, a.placed, null, common, "",
+                            label(a.placed) + " overlaps " + label(b.placed) + " by "
+                                    + Math.round(common.getWidth()) + " x " + Math.round(common.getHeight()) + " px"
+                                    + styles(a.placed.node, "position", "at", "font-size", "size")
+                                    + styles(b.placed.node, "position", "at", "font-size", "size"), b.placed));
                 }
             }
         }
@@ -145,6 +239,15 @@ final class PageLayoutCheck implements NTxLayoutProbe {
 
     private static Rectangle2D rect(NTxBounds2D b) {
         return new Rectangle2D.Double(b.minX(), b.minY(), b.widthX(), b.widthY());
+    }
+
+    private static String excess(Rectangle2D actual, Rectangle2D available) {
+        StringJoiner edges = new StringJoiner(", ");
+        edge(edges, "left", available.getMinX() - actual.getMinX());
+        edge(edges, "right", actual.getMaxX() - available.getMaxX());
+        edge(edges, "top", available.getMinY() - actual.getMinY());
+        edge(edges, "bottom", actual.getMaxY() - available.getMaxY());
+        return edges.toString();
     }
 
     private static String excess(NTxBounds2D actual, NTxBounds2D available) {

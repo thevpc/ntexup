@@ -180,6 +180,10 @@ public class NTxPropName {
     public static final String ROWS_WEIGHT="rows-weight";
     public static final String GRID_FIT="grid-fit";
     public static final String CELL_FIT="cell-fit";
+    /**
+     * Alignment of each line of a wrapping {@code flow}: {@code start} (default), {@code center} or {@code end}.
+     */
+    public static final String FLOW_ALIGN="flow-align";
     /** Space between the tracks of a grid, row or column, on both axes. */
     public static final String GAP="gap";
     /** Space between columns; overrides {@link #GAP} on the horizontal axis. */

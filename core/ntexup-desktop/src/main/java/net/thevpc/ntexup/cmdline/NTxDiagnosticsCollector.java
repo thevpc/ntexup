@@ -3,6 +3,7 @@ package net.thevpc.ntexup.cmdline;
 import net.thevpc.ntexup.api.log.NTxLogger;
 import net.thevpc.ntexup.api.log.NTxMsg;
 import net.thevpc.ntexup.api.source.NTxSource;
+import net.thevpc.ntexup.engine.renderer.image.NTxLayoutIssue;
 import net.thevpc.nuts.io.NPath;
 import net.thevpc.nuts.text.NMsg;
 
@@ -23,11 +24,14 @@ public class NTxDiagnosticsCollector implements NTxLogger {
         public final String level;
         public final String source;
         public final String message;
+        /** Structured layout finding as a json object, or null for an ordinary message. */
+        public final String layout;
 
-        Diagnostic(String level, String source, String message) {
+        Diagnostic(String level, String source, String message, String layout) {
             this.level = level;
             this.source = source;
             this.message = message;
+            this.layout = layout;
         }
 
         String key() {
@@ -66,9 +70,18 @@ public class NTxDiagnosticsCollector implements NTxLogger {
         if (m.throwable() != null && !text.contains(String.valueOf(m.throwable()))) {
             text = text + " : " + m.throwable();
         }
-        Diagnostic d = new Diagnostic(error ? "error" : "warning", src == null ? "engine" : src.shortName(), text);
+        Diagnostic d = new Diagnostic(error ? "error" : "warning", src == null ? "engine" : src.shortName(), text, null);
         if (seen.add(d.key())) {
             (error ? errors : warnings).add(d);
+        }
+    }
+
+    /** A layout check finding: logged as a warning, and written with its structured fields in the json report. */
+    public synchronized void logLayoutIssue(NTxLayoutIssue issue, NTxSource source) {
+        Diagnostic d = new Diagnostic("warning", source == null ? "engine" : source.shortName(),
+                "page " + issue.page() + ": " + issue.text(), issue.toJson());
+        if (seen.add(d.key())) {
+            warnings.add(d);
         }
     }
 
@@ -101,7 +114,8 @@ public class NTxDiagnosticsCollector implements NTxLogger {
             sb.append(i == 0 ? "\n" : ",\n")
                     .append("    {\"level\": ").append(quote(d.level))
                     .append(", \"source\": ").append(quote(d.source))
-                    .append(", \"message\": ").append(quote(d.message)).append("}");
+                    .append(", \"message\": ").append(quote(d.message))
+                    .append(d.layout == null ? "" : ", \"layout\": " + d.layout).append("}");
         }
         sb.append(all.isEmpty() ? "]\n}\n" : "\n  ]\n}\n");
         return sb.toString();

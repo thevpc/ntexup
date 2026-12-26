@@ -61,6 +61,7 @@ public class NTxStyleParser {
                 NTxPropName.DRAW_GRID,
                 NTxPropName.GRID_FIT,
                 NTxPropName.CELL_FIT,
+                NTxPropName.FLOW_ALIGN,
                 NTxPropName.GAP,
                 NTxPropName.COL_GAP,
                 NTxPropName.ROW_GAP,

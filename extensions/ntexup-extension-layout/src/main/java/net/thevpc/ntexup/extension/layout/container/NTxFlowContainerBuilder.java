@@ -15,6 +15,10 @@ import net.thevpc.ntexup.api.document.NTxSizeRequirements;
 import net.thevpc.ntexup.api.renderer.NTxGraphics;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
 
+import net.thevpc.ntexup.api.document.elem2d.NTxMargin;
+import net.thevpc.ntexup.api.document.style.NTxPropName;
+import net.thevpc.ntexup.api.eval.NTxValueByName;
+import net.thevpc.nuts.elem.NElement;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -41,6 +45,8 @@ public class NTxFlowContainerBuilder implements NTxNodeBuilder {
         Elem[] elems;
         NTxDouble2 size;
         NTxDouble2 fullSize;
+        /** Widest child of a wrapping flow, its minimum width. */
+        double minWidth = -1;
     }
 
     private static class Elem {
@@ -49,7 +55,110 @@ public class NTxFlowContainerBuilder implements NTxNodeBuilder {
         NTxBounds2D bounds;
     }
 
+    /** {@code wrap: true} (or the text value {@code wrap}) turns the flow into a wrapping toolbar; off by default. */
+    private static boolean wraps(NTxRendererContext ctx) {
+        NElement v = ctx.computePropertyValue(NTxPropName.WRAP).orNull();
+        if (v == null) {
+            return false;
+        }
+        if (v.isBoolean()) {
+            return v.asBooleanValue().orElse(false);
+        }
+        String s = v.asStringValue().orElse("");
+        return "wrap".equalsIgnoreCase(s) || "true".equalsIgnoreCase(s);
+    }
+
+    /**
+     * Wrapping layout: children keep their own measured size (explicit size, else minimum, else preferred, plus
+     * margins), go left to right with {@code gap} between them, and start a new line when the next one would cross
+     * the right edge. Each line is aligned by {@code flow-align}; a child wider than the line gets a line of its own.
+     */
+    private Elems computeWrapped(NTxNode p, NTxBounds2D expectedBounds, NTxRendererContext ctx) {
+        List<NTxNode> kids = p.children().stream().filter(x -> ctx.isVisible()).collect(Collectors.toList());
+        Elems e = new Elems();
+        e.elems = new Elem[kids.size()];
+        double availW = expectedBounds.widthX();
+        double[] gap = NTxValueByName.getGaps(ctx, expectedBounds);
+        String align = ctx.computePropertyValue(NTxPropName.FLOW_ALIGN).map(v -> v.asStringValue().orElse("start")).orElse("start").toLowerCase();
+        NTxRendererContext measureCtx = ctx.withParentBounds(NTxBounds2D.ofWidth(0, 0, availW, expectedBounds.widthY()));
+        double[] w = new double[kids.size()];
+        double[] h = new double[kids.size()];
+        boolean[] none = new boolean[kids.size()];
+        for (int i = 0; i < kids.size(); i++) {
+            NTxNode kid = kids.get(i);
+            NTxRendererContext kc = measureCtx.resolveNode(kid, NTxBounds2D.ofWidth(0, 0, availW, expectedBounds.widthY()));
+            if (kc.isLayoutNone()) {
+                none[i] = true;
+                continue;
+            }
+            NTxSizeRequirements req = kc.sizeRequirementsOf();
+            NTxMargin m = NTxValueByName.getMargin(kc);
+            double rw = req.minX > 0 ? req.minX : req.preferredX;
+            double rh = req.minY > 0 ? req.minY : req.preferredY;
+            w[i] = Math.min(Double.isFinite(rw) && rw > 0 ? rw : 10, availW) + m.getLeft() + m.getRight();
+            h[i] = (Double.isFinite(rh) && rh > 0 ? rh : 10) + m.getTop() + m.getBottom();
+        }
+        // break into lines
+        List<List<Integer>> lines = new java.util.ArrayList<>();
+        List<Integer> line = new java.util.ArrayList<>();
+        double x = 0;
+        for (int i = 0; i < kids.size(); i++) {
+            if (none[i]) {
+                continue;
+            }
+            if (!line.isEmpty() && x + gap[0] + w[i] > availW + 1e-9) {
+                lines.add(line);
+                line = new java.util.ArrayList<>();
+                x = 0;
+            }
+            x += (line.isEmpty() ? 0 : gap[0]) + w[i];
+            line.add(i);
+        }
+        if (!line.isEmpty()) {
+            lines.add(line);
+        }
+        double y = expectedBounds.minY();
+        double widest = 0;
+        double minChild = 0;
+        for (List<Integer> l : lines) {
+            double lw = (l.size() - 1) * gap[0];
+            double lh = 0;
+            for (int i : l) {
+                lw += w[i];
+                lh = Math.max(lh, h[i]);
+                minChild = Math.max(minChild, w[i]);
+            }
+            double offset = "center".equals(align) ? (availW - lw) / 2 : "end".equals(align) || "right".equals(align) ? availW - lw : 0;
+            double cx = expectedBounds.minX() + Math.max(0, offset);
+            for (int i : l) {
+                Elem el = new Elem();
+                el.node = kids.get(i);
+                el.bounds = NTxBounds2D.ofWidth(cx, y, w[i], h[i]);
+                e.elems[i] = el;
+                cx += w[i] + gap[0];
+            }
+            widest = Math.max(widest, lw);
+            y += lh + gap[1];
+        }
+        for (int i = 0; i < kids.size(); i++) {
+            if (e.elems[i] == null) {
+                Elem el = new Elem();
+                el.node = kids.get(i);
+                el.bounds = NTxBounds2D.ZERO;
+                e.elems[i] = el;
+            }
+        }
+        double totalH = lines.isEmpty() ? 0 : y - expectedBounds.minY() - gap[1];
+        e.size = new NTxDouble2(availW, totalH);
+        e.fullSize = new NTxDouble2(availW, Math.max(totalH, expectedBounds.widthY()));
+        e.minWidth = minChild;
+        return e;
+    }
+
     private Elems compute(NTxNode p, NTxBounds2D expectedBounds, NTxRendererContext ctx) {
+        if (wraps(ctx)) {
+            return computeWrapped(p, expectedBounds, ctx);
+        }
         List<NTxNode> texts = p.children()
                 .stream().filter(x -> ctx.isVisible()).collect(Collectors.toList());
         Elems e = new Elems();
@@ -106,6 +215,11 @@ public class NTxFlowContainerBuilder implements NTxNodeBuilder {
         NTxNode node = rendererContext.node();
         NTxBounds2D bg = rendererContext.selfBounds2D();
         Elems ee = compute(node, bg, rendererContext);
+        if (ee.minWidth >= 0) {
+            // wrapping flow: as wide as its widest chip at least, exactly as tall as its lines
+            return new NTxSizeRequirements(ee.minWidth, ee.size.getX(), ee.size.getX(),
+                    ee.size.getY(), ee.size.getY(), ee.size.getY());
+        }
         return new NTxSizeRequirements(
                 ee.size.getX(),
                 ee.fullSize.getX(),

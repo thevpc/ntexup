@@ -481,10 +481,9 @@ public class NTexupOptionsProcessor {
             checker.setProperty(ImageDocumentRenderer.PROP_PAGES, pages);
             if (t.checkLayout) {
                 var allPages = doc.pages();
-                checker.setLayoutWarningListener((page, warning) -> {
+                checker.setLayoutIssueListener((page, issue) -> {
                     Object pageSource = allPages.get(page - 1).source();
-                    diagnostics.log(NMsg.ofC("page %s: %s", page, warning).asWarning(),
-                            pageSource instanceof NTxSource file ? file : null);
+                    diagnostics.logLayoutIssue(issue, pageSource instanceof NTxSource file ? file : null);
                 });
             }
             int n = checker.renderImages(doc).size();

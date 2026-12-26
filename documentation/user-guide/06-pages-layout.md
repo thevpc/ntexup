@@ -183,6 +183,31 @@ row {
 `row` and `col` are grid layouts too, so they read the same per-child
 `grid-weight`, `col-weight`, and `row-weight` properties.
 
+### `flow` — Wrapping Toolbar
+
+`flow` places its children one after another, each at its own measured size (explicit `size`, else minimum,
+else preferred, plus margins). With `wrap: true` it starts a new line when the next child would cross the right
+edge, so a row of chips or buttons of different widths reflows with the available width.
+
+```tson
+flow(wrap: true, gap: 10px, flow-align: center, row-fit: min) {
+    rectangle(size: (60px, 20px))
+    rectangle(size: (90px, 20px))
+    rectangle(size: (110px, 20px))
+    ...
+}
+```
+
+| Property | Effect |
+|---|---|
+| `wrap` | `true` (or `wrap`) wraps; `false` (default) keeps the original single line |
+| `gap`, `col-gap`, `row-gap` | space between chips on a line (`col-gap`) and between lines (`row-gap`) |
+| `flow-align` | `start` (default), `center` or `end`: where each line sits |
+
+A child wider than the line gets a line of its own and keeps its size. A wrapping flow reports its wrapped
+height to its container, so `row-fit: min` on it makes the next row start right below the last line. The
+default `flow` (no `wrap`) is unchanged: one line, children advance by a fixed step and are not measured.
+
 ### `group` — Positioned Container
 
 A `group` holds children at absolute positions; it can be placed and sized as a unit:

@@ -22,6 +22,8 @@ import net.thevpc.nuts.elem.NElement;
 
 import java.awt.Color;
 import java.awt.FontMetrics;
+import net.thevpc.nuts.text.NMsg;
+import net.thevpc.ntexup.api.util.NTxUtils;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -219,6 +221,10 @@ public class NTxTableBuilder implements NTxNodeBuilder {
             rows.add(new Row("body", cells, true));
         }
         int modelWidth = rows.stream().filter(row -> !row.flow).mapToInt(Row::width).max().orElse(0);
+        if (columns > 0 && modelWidth > columns) {
+            context.log(NMsg.ofC("table columns: %s is smaller than its widest row (%s); using %s", columns, modelWidth, modelWidth).asWarning(),
+                    NTxUtils.sourceOf(table));
+        }
         columns = Math.max(columns, modelWidth);
         if (columns <= 0) {
             // With no header or explicit width, keep flat data on one row.
@@ -236,21 +242,31 @@ public class NTxTableBuilder implements NTxNodeBuilder {
 
     private void addRows(List<Row> rows, NTxResolutionContext context, String section, String property) {
         NElement outer = context.node().getPropertyValue(property).orNull();
-        if (outer == null || !outer.isListContainer() || outer.isNamed()) {
+        if (outer == null) {
+            return;
+        }
+        if (!outer.isListContainer() || outer.isNamed()) {
+            context.log(NMsg.ofC("table %s must be an array of cells or of rows; %s is ignored", property, NTxUtils.snippet(outer)).asWarning(),
+                    NTxUtils.sourceOf(context.node()));
             return;
         }
         List<NElement> values = outer.asListContainer().get().children();
         if (values.isEmpty()) {
             return;
         }
-        if (!"footer".equals(section) && values.stream().noneMatch(NTxTableBuilder::isRow)) {
-            // Flat body data uses the same span-aware placement as direct children.
+        if (values.stream().noneMatch(NTxTableBuilder::isRow)) {
+            // A flat array is one header row, one footer row, or body cells wrapped at the table width; all use
+            // the same span-aware placement as direct children.
             rows.add(modelRow(context, section, values, "body".equals(section)));
             return;
         }
         for (NElement row : values) {
             if (isRow(row)) {
                 rows.add(modelRow(context, section, row.asListContainer().get().children(), false));
+            } else {
+                context.log(NMsg.ofC("table %s mixes rows and single values; %s is taken as a one-cell row", property, NTxUtils.snippet(row)).asWarning(),
+                        NTxUtils.sourceOf(context.node()));
+                rows.add(modelRow(context, section, List.of(row), false));
             }
         }
     }
