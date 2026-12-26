@@ -1,0 +1,19 @@
+page(size: (320px, 240px)) {
+    text("Design a branch network", role: title)
+    text("Goal: 50 hosts, one guest VLAN, one uplink", role: goal)
+}
+page(size: (320px, 240px)) {
+    grid(role: quiz) {
+        text("Which prefix fits 50 hosts?", role: question)
+        text("/26", role: answer)
+        text("Which port does HTTPS use?", role: question)
+        text("443", role: answer)
+    }
+}
+page(size: (320px, 240px)) {
+    grid(role: checklist) {
+        text("Separate guest traffic", role: item)
+        text("Document every VLAN", role: item)
+        text("Plan for growth", role: item)
+    }
+}

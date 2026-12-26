@@ -1,0 +1,10 @@
+// shared by the three builds: only the token values differ
+styles {
+    @title { color: token("ink"), font-size: token("title-size"), padding: token("gap") }
+    @goal { color: token("ink"), font-size: token("body-size") }
+    @quiz { columns: token("quiz-columns"), background-color: token("surface") }
+    @question { color: token("ink"), font-size: token("body-size"), padding: token("gap") }
+    @answer { color: token("accent"), font-size: token("body-size"), reveal-after: token("reveal"), disabled: token("hide-answers") }
+    @checklist { columns: 1 }
+    @item { color: token("ink"), font-size: token("body-size"), padding: token("gap") }
+}

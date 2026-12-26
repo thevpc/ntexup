@@ -1,0 +1,11 @@
+ink = white
+accent = "#77e4c3"
+surface = "#102942"
+title-size = 8%P
+body-size = 5%P
+gap = 3%P
+reveal = 1
+quiz-columns = 1
+hide-answers = false
+include("styles.ntx")
+include("content.ntx")
