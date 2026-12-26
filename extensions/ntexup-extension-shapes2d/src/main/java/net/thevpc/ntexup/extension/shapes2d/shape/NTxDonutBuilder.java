@@ -1,7 +1,6 @@
 package net.thevpc.ntexup.extension.shapes2d.shape;
 
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
-import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.node.NTxNodeType;
 import net.thevpc.ntexup.api.document.style.NTxPropName;
 import net.thevpc.ntexup.api.document.style.NTxProperties;
@@ -45,10 +44,9 @@ public class NTxDonutBuilder implements NTxNodeBuilder {
                                         NTxProperties defaultStyles,
                                         boolean isDonut
                                   ) {
-        NTxNode node=rendererContext.node();
-        rendererContext = rendererContext.withDefaultStyles(defaultStyles);
+        NTxRendererContext ctx = rendererContext.withDefaultStyles(defaultStyles);
 
-        NTxBounds2D b = rendererContext.selfBounds2D();
+        NTxBounds2D b = ctx.selfBounds2D();
         double x = b.minX();
         double y = b.minY();
         double width = b.widthX();
@@ -57,7 +55,7 @@ public class NTxDonutBuilder implements NTxNodeBuilder {
         double outerRadius = Math.min(width, height) / 2;
         double innerRadius=0;
         if(isDonut) {
-            innerRadius = NTxValue.of(node.getPropertyValue(NTxPropName.INNER_RADIUS)).asDouble().orElse(0.0);
+            innerRadius = NTxValue.of(ctx.computePropertyValue(NTxPropName.INNER_RADIUS)).asDouble().orElse(0.0);
             if (innerRadius <= 0) {
                 innerRadius = 50;
             } else if (innerRadius >= 100) {
@@ -66,17 +64,17 @@ public class NTxDonutBuilder implements NTxNodeBuilder {
             innerRadius = innerRadius / 100 * outerRadius;
         }
 
-        double startAngle = NTxValue.of(node.getPropertyValue(NTxPropName.START_ANGLE)).asDouble().orElse(0.0);
-        double extentAngle = NTxValue.of(node.getPropertyValue(NTxPropName.EXTENT_ANGLE)).asDouble().orElse(360.0);
-        double dash = NTxValue.of(node.getPropertyValue(NTxPropName.DASH)).asDouble().orElse(0.0);
-        NTxGraphics g = rendererContext.graphics();
+        double startAngle = NTxValue.of(ctx.computePropertyValue(NTxPropName.START_ANGLE)).asDouble().orElse(0.0);
+        double extentAngle = NTxValue.of(ctx.computePropertyValue(NTxPropName.EXTENT_ANGLE)).asDouble().orElse(360.0);
+        double dash = NTxValue.of(ctx.computePropertyValue(NTxPropName.DASH)).asDouble().orElse(0.0);
+        NTxGraphics g = ctx.graphics();
 
-        String[] colors = NTxValue.of(node.getPropertyValue(NTxPropName.COLORS)).asStringArray().orElse(null);
+        String[] colors = NTxValue.of(ctx.computePropertyValue(NTxPropName.COLORS)).asStringArray().orElse(null);
         g.setColor(Color.black);
-        if (!rendererContext.isDry()) {
+        if (!ctx.isDry()) {
             double finalInnerRadius = innerRadius;
-            rendererContext.withStroke(() -> {
-                int sliceCount = NTxValue.of(node.getPropertyValue(NTxPropName.SLICE_COUNT)).asInt().orElse(-1);
+            ctx.withStroke(() -> {
+                int sliceCount = NTxValue.of(ctx.computePropertyValue(NTxPropName.SLICE_COUNT)).asInt().orElse(-1);
                 //equal slices
                 if (sliceCount > 0) {
                     double sliceAngle = (extentAngle - sliceCount * dash) / sliceCount;
@@ -100,8 +98,10 @@ public class NTxDonutBuilder implements NTxNodeBuilder {
                 //diff sizes
                 else {
 
-                    double[] slicePercentage = NTxValue.of(node.getPropertyValue(NTxPropName.SLICES)).asDoubleArray().orElse(getSlicePercentage(node));
-                    slicePercentage = Arrays.stream(slicePercentage).filter(xx -> xx <= 0 || Double.isInfinite(xx) || Double.isNaN(xx)).toArray();
+                    double[] slicePercentage = Arrays.stream(NTxValue.of(ctx.computePropertyValue(NTxPropName.SLICES))
+                            .asDoubleArray().orElse(new double[0]))
+                            .filter(weight -> weight > 0 && Double.isFinite(weight))
+                            .toArray();
                     if (slicePercentage.length == 0) {
                         slicePercentage = new double[]{1, 1, 1};
                     }
@@ -136,8 +136,8 @@ public class NTxDonutBuilder implements NTxNodeBuilder {
             });
 
 
-//            if (rendererContext.applyForeground(p, !someBG)) {
-//                rendererContext.applyStroke(p);
+//            if (ctx.applyForeground(p, !someBG)) {
+//                ctx.applyStroke(p);
 //
 //                double centerX = x + width / 2;
 //                double centerY = y + height / 2;
@@ -146,7 +146,7 @@ public class NTxDonutBuilder implements NTxNodeBuilder {
 //                g.drawOval((int) (centerX - innerRadius), (int) (centerY - innerRadius), (int) (innerRadius * 2), (int) (innerRadius * 2));
 //            }
 
-            rendererContext.drawContour();
+            ctx.drawContour();
         }
     }
 
@@ -177,10 +177,4 @@ public class NTxDonutBuilder implements NTxNodeBuilder {
             }
         }
     }
-
-    private static double[] getSlicePercentage(NTxNode node) {
-        return new double[]{};
-    }
-
-
 }

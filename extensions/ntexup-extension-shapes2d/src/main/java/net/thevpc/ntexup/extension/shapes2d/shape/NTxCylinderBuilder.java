@@ -3,7 +3,6 @@ package net.thevpc.ntexup.extension.shapes2d.shape;
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
 import net.thevpc.ntexup.api.document.elem2d.NTxPoint2D;
 import net.thevpc.ntexup.api.document.elem2d.NTxShadow;
-import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.node.NTxNodeType;
 import net.thevpc.ntexup.api.document.style.NTxPropName;
 import net.thevpc.ntexup.api.document.style.NTxProperties;
@@ -38,7 +37,6 @@ public class NTxCylinderBuilder implements NTxNodeBuilder {
 
 
     public void render(NTxRendererContext rendererContext) {
-        NTxNode node=rendererContext.node();
         rendererContext = rendererContext.withDefaultStyles(defaultStyles);
         NOptional<NTxShadow> shadowOptional = rendererContext.readStyleAsShadow(NTxPropName.SHADOW);
 
@@ -49,16 +47,16 @@ public class NTxCylinderBuilder implements NTxNodeBuilder {
         double width = b.widthX();
         double height = b.widthY();
 
-        double arcStroke = NTxValue.of(node.getPropertyValue(NTxPropName.STROKE)).asDouble().orElse(5.0);
-        double ellipse_height = NTxValue.of(node.getPropertyValue(NTxPropName.ELLIPSE_H)).asDouble().orElse(50.0);
+        double arcStroke = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.STROKE)).asDouble().orElse(5.0);
+        double ellipse_height = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.ELLIPSE_H)).asDouble().orElse(50.0);
         ellipse_height = ellipse_height / 100 * height;
         double arcY = y + height - ellipse_height / 2;
 
 
-        Color sideColor = NTxValue.of(node.getPropertyValue(NTxPropName.BACKGROUND_COLOR)).asColor().orElse(DEFAULT_SIDE_COLOR);
-        Color topColor = NTxValue.of(node.getPropertyValue(NTxPropName.TOP_COLOR)).asColor().orElse(sideColor.brighter());
+        Color sideColor = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.BACKGROUND_COLOR)).asColor().orElse(DEFAULT_SIDE_COLOR);
+        Color topColor = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.TOP_COLOR)).asColor().orElse(sideColor.brighter());
 
-        int segmentCount = NTxValue.of(node.getPropertyValue(NTxPropName.SEGMENT_COUNT)).asInt().orElse(0);
+        int segmentCount = NTxValue.of(rendererContext.computePropertyValue(NTxPropName.SEGMENT_COUNT)).asInt().orElse(0);
 
         boolean someBG = false;
         NTxGraphics g = rendererContext.graphics();

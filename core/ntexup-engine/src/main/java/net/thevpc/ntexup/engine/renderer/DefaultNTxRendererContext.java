@@ -823,29 +823,25 @@ public class DefaultNTxRendererContext extends NTxResolutionContextImpl implemen
     }
 
     private NOptional<NElement> computePropertyValueImpl(String... all) {
-        NOptional<NElement> y = null;
-        if (node != null) {
-            y = engine().computeProperty(node, all).map(NTxProp::getValue).filter(x -> x != null);
-            if (y.isPresent()) {
-                return y;
-            }
+        NTxProp winner = node == null ? null : engine().computeProperty(node, all).orNull();
+        NTxProp fallback = defaultStyles == null || defaultStyles.size() == 0 ? null : defaultStyles.get(all).orNull();
+        // Container defaults sit below item declarations and above the engine reset.
+        if (fallback != null && fallback.getValue() != null && (winner == null || isEngineDefault(winner))) {
+            return NOptional.of(fallback.getValue());
         }
-        if (this.defaultStyles != null) {
-            y = this.defaultStyles.get(all).map(NTxProp::getValue).filter(x -> x != null);
-            if (y.isPresent()) {
-                return y;
-            }
+        if (winner != null && winner.getValue() != null) {
+            return NOptional.of(winner.getValue());
         }
-//        if (this.node != null) {
-//            for (String s : all) {
-//                y = this.node.getProperty(s).map(NTxProp::getValue).filter(x -> x != null);
-//                if (y.isPresent()) {
-//                    return y;
-//                }
-//            }
-//        }
-//        return computePropertyValue(null, all[0], Arrays.copyOfRange(all, 1, all.length));
         return NOptional.ofNamedEmpty("value for prop " + String.join(",", all));
+    }
+
+    private boolean isEngineDefault(NTxProp property) {
+        for (NTxStyleRule rule : engine().getDefaultStyles()) {
+            if (rule.styles().get(property.getName()).orNull() == property) {
+                return true;
+            }
+        }
+        return false;
     }
 
     protected NTxRendererContext copyAsRenderer(NTxNode[] path, NTxEngine engine, NTxGraphics g,

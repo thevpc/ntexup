@@ -129,6 +129,7 @@ public class NTxTableBuilder implements NTxNodeBuilder {
             NTxBounds2D rect = NTxBounds2D.ofWidth(x0, ys[r], m.tableWidth, rowHeights[r]);
             rendererContext.resolveNode(rowNodes.get(r), rect).paintBackground(rect);
         }
+        NTxLayoutProbe probe = rendererContext.layoutProbe();
         boolean grid = rendererContext.requireDrawGrid();
         for (int r = 0; r < rows; r++) {
             NTxBounds2D rowRect = NTxBounds2D.ofWidth(x0, ys[r], m.tableWidth, rowHeights[r]);
@@ -150,7 +151,6 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 if (innerW > 0 && innerH > 0) {
                     NTxBounds2D inner = NTxBounds2D.ofWidth(xs[c] + left, ys[r] + top, innerW, innerH);
                     for (NTxNode child : cell.children()) {
-                        NTxLayoutProbe probe = cellCtx.layoutProbe();
                         if (probe != null) {
                             probe.cell(rendererContext.node(), child, r + 1, c + 1, inner);
                         }
@@ -207,6 +207,12 @@ public class NTxTableBuilder implements NTxNodeBuilder {
 
     private void compileTable(NTxNode table, NTxResolutionContext context) {
         NTxEngine engine = context.engine();
+        // Lazy page compilation can revisit a table expanded by the document
+        // compiler. Its rows are internal layout nodes, never authored components.
+        if (!table.children().isEmpty() && table.children().stream()
+                .allMatch(child -> NTxNodeType.TABLE_ROW.equals(child.type()))) {
+            return;
+        }
         engine.defaultCompileNodeProperties(table, context);
         engine.defaultCompileNodeChildren(table, context);
         List<NTxNode> children = new ArrayList<>(table.children());

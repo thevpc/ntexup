@@ -7,7 +7,6 @@ package net.thevpc.ntexup.extension.layout.container;
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
 import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.node.NTxNodeType;
-import net.thevpc.ntexup.api.document.style.NTxProperties;
 import net.thevpc.ntexup.api.eval.NTxValueByName;
 import net.thevpc.ntexup.api.extension.NTxNodeBuilder;
 import net.thevpc.ntexup.api.engine.NTxNodeBuilderContext;
@@ -20,7 +19,6 @@ import java.util.List;
  * @author vpc
  */
 public class NTxOrderedListBuilder implements NTxNodeBuilder {
-    NTxProperties defaultStyles = new NTxProperties();
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
         builderContext.id(NTxNodeType.ORDERED_LIST)
@@ -32,7 +30,7 @@ public class NTxOrderedListBuilder implements NTxNodeBuilder {
     }
 
     public NTxBounds2D selfBounds(NTxRendererContext rendererContext) {
-        rendererContext = rendererContext.withDefaultStyles(defaultStyles);
+        rendererContext = NTxListHelper.withItemDefaults(rendererContext);
         NTxNode node = rendererContext.node();
         List<NTxListHelper.NodeWithIndent> all = NTxListHelper.build(node, true, rendererContext);
         NTxBounds2D expectedBounds = null;
@@ -59,7 +57,7 @@ public class NTxOrderedListBuilder implements NTxNodeBuilder {
     }
 
     public void renderMain(NTxRendererContext rendererContext) {
-        rendererContext = rendererContext.withDefaultStyles(defaultStyles);
+        rendererContext = NTxListHelper.withItemDefaults(rendererContext);
         NTxBounds2D selfBounds = rendererContext.selfBounds2D();
         if (!rendererContext.isDry()) {
             rendererContext.paintBackground(selfBounds);

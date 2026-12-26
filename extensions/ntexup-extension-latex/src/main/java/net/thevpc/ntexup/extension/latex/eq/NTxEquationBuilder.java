@@ -10,7 +10,6 @@ import net.thevpc.ntexup.api.document.elem2d.NTxMargin;
 import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.node.NTxNodeType;
 import net.thevpc.ntexup.api.document.style.NTxPropName;
-import net.thevpc.ntexup.api.document.style.NTxProperties;
 import net.thevpc.ntexup.api.engine.NTxNodeBuilderContext;
 import net.thevpc.ntexup.api.eval.NTxValue;
 import net.thevpc.ntexup.api.eval.NTxValueByName;
@@ -19,7 +18,6 @@ import net.thevpc.ntexup.api.document.NTxSizeRequirements;
 import net.thevpc.ntexup.api.renderer.NTxGraphics;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
 import net.thevpc.ntexup.api.renderer.text.*;
-import net.thevpc.ntexup.api.util.NTxColors;
 import net.thevpc.ntexup.api.util.NTxUtils;
 import net.thevpc.nuts.elem.NElement;
 import net.thevpc.nuts.text.NMsg;
@@ -36,8 +34,6 @@ import java.util.List;
  * @author vpc
  */
 public class NTxEquationBuilder implements NTxNodeBuilder {
-
-    NTxProperties defaultStyles = new NTxProperties();
 
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
@@ -70,126 +66,82 @@ public class NTxEquationBuilder implements NTxNodeBuilder {
     }
 
     public NTxBounds2D selfBounds(NTxRendererContext rendererContext) {
-        return precompute(rendererContext).selfBounds;
+        return precompute(rendererContext).selfBounds();
     }
 
-    static class PreComputed{
-        NTxBounds2D selfBounds;
+    private record EquationLayout(NTxBounds2D selfBounds, TeXIcon icon, double x, double y, boolean error) {
     }
 
-    public PreComputed precompute(NTxRendererContext rendererContext) {
-        PreComputed u = (PreComputed) rendererContext.node().getRenderCache(PreComputed.class.getName()).orNull();
-        if(u==null){
-            u=new PreComputed();
-            NTxNode node = rendererContext.node();
-            NElement vElemExpr = node.getPropertyValue(NTxPropName.VALUE).orNull();
-            NElement vElemValue = rendererContext.evalExpression(vElemExpr).orNull();
-            String text = NTxValue.of(vElemValue).asStringOrName().orElse("");
-
-            String tex = NStringUtils.strip(rendererContext.engine().tools().trimBloc(text));
-            tex = NExtendedLatexMathBuilder.normalizeTex(tex);
-            if (tex.isEmpty()) {
-                u.selfBounds = rendererContext.defaultSelfBounds2D();
-            } else {
-                TeXFormula formula;
-                boolean error = false;
-                try {
-                    formula = new TeXFormula(tex);
-                } catch (Exception ex) {
-                    error = true;
-                    formula = new TeXFormula("?error?");
-                    rendererContext.log(NMsg.ofC("error evaluating latex formula %s : %s", tex, ex), NTxUtils.sourceOf(node));
-                }
-
-                NTxTextOptions oo=new NTxTextOptions();
-                oo.defaultFont=NTxValueByName.getFontInfo(rendererContext);
-                oo.sr=rendererContext.sizeRef();
-                Font font = oo.resolveFont(rendererContext.graphics());
-                TeXIcon icon = formula.createTeXIcon(TeXConstants.STYLE_DISPLAY, font.getSize());
-
-                // insert a border
-                icon.setInsets(new Insets(0, 0, 0, 0));
-
-                NTxMargin padding = NTxValueByName.getPadding(rendererContext);
-                double pw = padding == null ? 0 : (padding.getLeft() + padding.getRight());
-                double ph = padding == null ? 0 : (padding.getTop() + padding.getBottom());
-                u.selfBounds = rendererContext.selfBounds2D(
-                        new NTxDouble2(icon.getIconWidth() + pw, icon.getIconHeight() + ph)
-                        , null
-                );
-            }
-            rendererContext.node().setRenderCache(PreComputed.class.getName(),u);
-        }
-        return u;
+    private EquationLayout precompute(NTxRendererContext ctx) {
+        return ctx.node().getAndSetRenderCache(EquationLayout.class, ctx.isSomeChange(), () -> layout(ctx)).get();
     }
 
-    public void renderMain(NTxRendererContext rendererContext) {
-        NTxNode node = rendererContext.node();
-        NElement vElemExpr = node.getPropertyValue(NTxPropName.VALUE).orNull();
-        NElement vElemValue = rendererContext.evalExpression(vElemExpr).orNull();
-        String text = NTxValue.of(vElemValue).asStringOrName().orElse("");
-
-        NTxGraphics g = rendererContext.graphics();
-
-
-        String tex = NStringUtils.strip(rendererContext.engine().tools().trimBloc(text));
-        tex = NExtendedLatexMathBuilder.normalizeTex(tex);
+    private EquationLayout layout(NTxRendererContext ctx) {
+        NTxNode node = ctx.node();
+        NElement value = ctx.evalExpression(node.getPropertyValue(NTxPropName.VALUE).orNull()).orNull();
+        String text = NTxValue.of(value).asStringOrName().orElse("");
+        String tex = NExtendedLatexMathBuilder.normalizeTex(NStringUtils.strip(ctx.engine().tools().trimBloc(text)));
         if (tex.isEmpty()) {
-            NTxBounds2D selfBounds = rendererContext.selfBounds2D();
-            double x = selfBounds.minX();
-            double y = selfBounds.minY();
-            if (!rendererContext.isDry()) {
-                if (rendererContext.applyBackgroundColor()) {
-                    g.fillRect((int) x, (int) y, NTxUtils.intOf(selfBounds.widthX()), NTxUtils.intOf(selfBounds.widthY()));
-                }
-            }
-        } else {
-            TeXFormula formula;
-            boolean error = false;
-            try {
-                formula = new TeXFormula(tex);
-            } catch (Exception ex) {
-                error = true;
-                formula = new TeXFormula("?error?");
-                rendererContext.log(NMsg.ofC("error evaluating latex formula %s : %s", tex, ex), NTxUtils.sourceOf(node));
-            }
-
-            NTxTextOptions oo=new NTxTextOptions();
-            oo.defaultFont=NTxValueByName.getFontInfo(rendererContext);
-            oo.sr=rendererContext.sizeRef();
-            Font font = oo.resolveFont(g);
-
-
-            TeXIcon icon = formula.createTeXIcon(TeXConstants.STYLE_DISPLAY, font.getSize());
-
-            // insert a border
-            icon.setInsets(new Insets(0, 0, 0, 0));
-
-            NTxMargin padding = NTxValueByName.getPadding(rendererContext);
-            double padLeft = padding == null ? 0 : padding.getLeft();
-            double padTop = padding == null ? 0 : padding.getTop();
-            double pw = padLeft + (padding == null ? 0 : padding.getRight());
-            double ph = padTop + (padding == null ? 0 : padding.getBottom());
-            NTxBounds2D selfBounds = rendererContext.selfBounds2D(
-                    new NTxDouble2(icon.getIconWidth() + pw, icon.getIconHeight() + ph)
-                    , null
-            );
-            double x = selfBounds.minX();
-            double y = selfBounds.minY();
-
-            if (!rendererContext.isDry()) {
-                rendererContext.paintBackground(selfBounds);
-                if (error) {
-                    g.setColor(Color.RED);
-                    g.fillRect(selfBounds);
-                }
-                Paint fg = rendererContext.getForegroundColor(true);
-                icon.setForeground(rendererContext.colorFromPaint(fg).orElse(Color.BLACK));
-                icon.paintIcon(null, g.graphics2D(), (int) (x + padLeft), (int) (y + padTop) /*- icon.getIconHeight()*/);
-
-                rendererContext.paintBorderLine(selfBounds);
-            }
+            return new EquationLayout(ctx.defaultSelfBounds2D(), null, 0, 0, false);
         }
+
+        TeXFormula formula;
+        boolean error = false;
+        try {
+            formula = new TeXFormula(tex);
+        } catch (Exception ex) {
+            error = true;
+            formula = new TeXFormula("?error?");
+            ctx.log(NMsg.ofC("error evaluating latex formula %s : %s", tex, ex), NTxUtils.sourceOf(node));
+        }
+        NTxTextOptions options = new NTxTextOptions();
+        options.defaultFont = NTxValueByName.getFontInfo(ctx);
+        options.sr = ctx.sizeRef();
+        Font font = options.resolveFont(ctx.graphics());
+        TeXIcon icon = formula.createTeXIcon(TeXConstants.STYLE_DISPLAY, font.getSize());
+        icon.setInsets(new Insets(0, 0, 0, 0));
+
+        NTxMargin padding = NTxValueByName.getPadding(ctx);
+        if (padding == null) {
+            padding = NTxMargin.ZERO;
+        }
+        double naturalWidth = padding.getLeft() + icon.getIconWidth() + padding.getRight();
+        double naturalHeight = padding.getTop() + icon.getIconHeight() + padding.getBottom();
+        NTxTextDimensions dimensions = NTxTextDimensions.resolve(ctx);
+        double width = dimensions.width().orElse(naturalWidth);
+        double height = dimensions.height().orElse(naturalHeight);
+        NTxBounds2D bounds = ctx.selfBounds2D(new NTxDouble2(width, height), null);
+        double freeWidth = Math.max(0, width - naturalWidth);
+        double offset = switch (NTxValueByName.getTextAlign(ctx)) {
+            case CENTER -> freeWidth / 2;
+            case RIGHT -> freeWidth;
+            default -> 0;
+        };
+        return new EquationLayout(bounds, icon, bounds.minX() + padding.getLeft() + offset,
+                bounds.minY() + padding.getTop(), error);
+    }
+
+    public void renderMain(NTxRendererContext ctx) {
+        if (ctx.isDry()) {
+            return;
+        }
+        EquationLayout layout = precompute(ctx);
+        NTxBounds2D bounds = layout.selfBounds();
+        NTxGraphics g = ctx.graphics();
+        if (layout.icon() == null) {
+            if (ctx.applyBackgroundColor()) {
+                g.fillRect(bounds);
+            }
+            return;
+        }
+        ctx.paintBackground(bounds);
+        if (layout.error()) {
+            g.setColor(Color.RED);
+            g.fillRect(bounds);
+        }
+        layout.icon().setForeground(ctx.colorFromPaint(ctx.getForegroundColor(true)).orElse(Color.BLACK));
+        layout.icon().paintIcon(null, g.graphics2D(), (int) layout.x(), (int) layout.y());
+        ctx.paintBorderLine(bounds);
     }
 
     private void buildText(String text, NTxTextOptions options, NTxRendererContext rendererContext, NTxTextRendererBuilder builder) {

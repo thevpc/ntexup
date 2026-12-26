@@ -8,6 +8,7 @@ import net.thevpc.ntexup.api.document.style.*;
 import net.thevpc.ntexup.api.document.NTxSizeRequirements;
 import net.thevpc.ntexup.api.eval.NTxValueByName;
 import net.thevpc.ntexup.api.renderer.NTxGraphics;
+import net.thevpc.ntexup.api.renderer.text.NTxTextDimensions;
 import net.thevpc.ntexup.api.renderer.text.NTxTextRendererBuilder;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
 import net.thevpc.ntexup.engine.util.NTxNodeRendererUtils;
@@ -52,7 +53,7 @@ public abstract class NTxTextBaseRenderer extends NTxNodeRendererBase {
         double ph = padding == null ? 0 : (padding.getTop() + padding.getBottom());
         double w = renderInfo.computedBound.widthX() + pw;
         double h = renderInfo.computedBound.widthY() + ph;
-        TextDimensions dimensions = TextDimensions.resolve(ctx);
+        NTxTextDimensions dimensions = NTxTextDimensions.resolve(ctx);
         w = dimensions.width().orElse(w);
         h = dimensions.height().orElse(h);
         return NTxValueByName.selfBounds2D(new NTxDouble2(w, h), null, ctx);
@@ -95,7 +96,9 @@ public abstract class NTxTextBaseRenderer extends NTxNodeRendererBase {
     }
 
     public void renderMain(NTxRendererContext ctx) {
-        ctx = ctx.withDefaultStyles(defaultStyles);
+        if (defaultStyles.size() > 0) {
+            ctx = ctx.withDefaultStyles(defaultStyles);
+        }
         NTxNode node = ctx.node();
         NTxGraphics g = ctx.graphics();
         NTxNodeRendererUtils.applyFont(g, ctx);

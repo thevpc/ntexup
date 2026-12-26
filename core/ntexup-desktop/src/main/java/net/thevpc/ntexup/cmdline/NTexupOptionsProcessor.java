@@ -6,6 +6,7 @@ import net.thevpc.ntexup.api.engine.NTxEngine;
 import net.thevpc.ntexup.api.engine.NTxTemplateFilter;
 import net.thevpc.ntexup.api.engine.NTxTemplateInfo;
 import net.thevpc.ntexup.api.renderer.NTxDocumentStreamRenderer;
+import net.thevpc.ntexup.api.source.NTxSource;
 import net.thevpc.ntexup.api.renderer.NTxDocumentStreamRendererConfig;
 import net.thevpc.ntexup.api.renderer.NTxPdfMode;
 import net.thevpc.ntexup.cmdline.options.*;
@@ -470,17 +471,21 @@ public class NTexupOptionsProcessor {
         NTxDocumentStreamRendererConfig renderConfig = createStreamRendererConfig(t);
         List<Integer> pages = t.pages == null ? new ArrayList<>() : t.pages;
         if (t.outputFormat == OutputFormat.CHECK) {
-            // render every page in memory and discard it: compiling alone would miss
-            // render-time errors. A low resolution keeps it fast.
+            // Plain checks can use thumbnails. Layout checks need enough pixels
+            // to distinguish font rounding from real overflow at slide scale.
             if (renderConfig.getDpi() <= 0) {
-                renderConfig.setDpi(24);
+                renderConfig.setDpi(t.checkLayout ? 96 : 24);
             }
             ImageDocumentRenderer checker = (ImageDocumentRenderer) info.engine.newImageRenderer().get();
             checker.setStreamRendererConfig(renderConfig);
             checker.setProperty(ImageDocumentRenderer.PROP_PAGES, pages);
             if (t.checkLayout) {
-                checker.setLayoutWarningListener((page, warning) ->
-                        diagnostics.log(NMsg.ofC("page %s: %s", page, warning).asWarning()));
+                var allPages = doc.pages();
+                checker.setLayoutWarningListener((page, warning) -> {
+                    Object pageSource = allPages.get(page - 1).source();
+                    diagnostics.log(NMsg.ofC("page %s: %s", page, warning).asWarning(),
+                            pageSource instanceof NTxSource file ? file : null);
+                });
             }
             int n = checker.renderImages(doc).size();
             ch.stop();

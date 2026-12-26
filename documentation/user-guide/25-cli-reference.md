@@ -263,10 +263,43 @@ Renders every page in memory at low resolution (so render-time errors are caught
 not only syntax errors) and reports. Same `--pages`, `--strict` and `--diagnostics` options
 as `pdf`/`image`.
 
-With `--check-layout`, check warns when a visible component’s transformed
-bounds extend beyond a page edge by more than one rendered pixel. Intentional
-bleed can trigger a warning. This check measures component boxes. Text
-clipping inside a box and overlapping siblings require visual review.
+### Check how the content fits
+
+`--check-layout` inspects the final render of each selected page. It uses 96 dpi
+unless you specify `--dpi`. Ordinary `check` keeps the faster thumbnail render.
+All measurements are in rendered pixels, with a one-pixel rounding tolerance.
+
+- **Page edge** reports visible boxes crossing the slide boundary after rotation.
+- **Text overflow** compares the laid-out lines with the space left after padding.
+  A long word or one extra wrapped line can overflow a box that fits on the page.
+- **Cell overflow** compares each child with its allocated grid, row, column or
+  table cell. Coordinates are 1-based. Spans use the combined allocation.
+- **Text overlap** identifies intersecting line boxes of visible siblings.
+  It skips shapes behind text and `layout: none` overlays. A pair is reported
+  once even when several lines intersect.
+
+For example, an inherited caption can fit its width and still need more height.
+
+```tson
+styles {
+    @caption { font-size: 19px; text-wrap: wrap }
+    @small(caption) { size: (92px, 16px) }
+}
+page { text("A long caption for two lines", name: "caption", role: small) }
+```
+
+Run `nuts ntexup -i slides.ntx check --check-layout --strict --diagnostics=layout.json`.
+Look for the page, component name or text excerpt, affected edges, and properties
+such as `size` from `@small` and `font-size` from `@caption`. The report includes
+the source file where available. Use `--dump-styles` to inspect the full cascade.
+
+Intentional bleed or layered labels can trigger warnings. This is a geometry
+check. It cannot decide whether a visual effect was intentional or measure
+every glyph on a curved text path.
+
+`--pages` keeps the original page numbers in the report. Unknown renderers and
+other exceptions caught while painting are errors even when checking without
+`--check-layout`. A file written by an export can still contain an incomplete page.
 
 ## Diagnostics and exit code
 

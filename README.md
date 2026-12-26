@@ -191,6 +191,7 @@ for (i: [1 -> 3]) {
 | [User guide](documentation/user-guide/00-index.md) | Installation, document structure, styling, diagrams, output, troubleshooting |
 | [Developer guide](documentation/developer-guide/00-index.md) | Engine pipeline, extension development, programmatic API, testing |
 | [CLI reference](documentation/user-guide/25-cli-reference.md) | Every command and option |
+| [Presentation roadmap](documentation/todo/presentation-engine/README.md) | Completed features, priorities and acceptance checks |
 | [PDF manual](documentation/website/ntexup-doc.pdf) | Printable version of the documentation |
 
 ---

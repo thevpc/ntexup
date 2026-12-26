@@ -128,6 +128,47 @@ public class TestRenderBackends {
     }
 
     @Test
+    public void recompiledPageKeepsAuthoredTableComponentsInTheirOwnCells() {
+        var doc = new DefaultNTxEngine().loadDocument(new ByteArrayInputStream("""
+                page { text("A preceding page") }
+                page {
+                    table(columns:2, draw-grid) {
+                        text("Build", rowspan:2, padding:8px)
+                        "Compile"
+                        "Package"
+                        text("Ready for release", colspan:2, color:"#158060")
+                    }
+                }
+                """.getBytes(StandardCharsets.UTF_8)));
+        var pages = doc.pages();
+        assertEquals(2, pages.size());
+        var rows = pages.get(1).compiledPage().children().get(0).children();
+        assertEquals(3, rows.size());
+        assertEquals(2, rows.get(0).children().size());
+        assertEquals(1, rows.get(1).children().size());
+        assertEquals(1, rows.get(2).children().size());
+        assertEquals("text", rows.get(0).children().get(0).children().get(0).type());
+        assertEquals("text", rows.get(2).children().get(0).children().get(0).type());
+    }
+
+    @Test
+    public void layoutCheckUsesTheActualTableAllocationAfterWeighting() {
+        var warnings = layoutWarnings("""
+                styles {
+                    @tight { columns-weight: [1, 7] }
+                }
+                page {
+                    table(role: tight, at: center, font-size: 16px,
+                          header-data: ["ID", "Check"],
+                          data: [text("Identifier", name: "label", width: 140px), "Passed"])
+                }
+                """);
+        String report = String.join("\n", warnings);
+        assertTrue(report.contains("table cell (row 2, column 1)") && report.contains("label")
+                && report.contains("@tight"), report);
+    }
+
+    @Test
     public void layoutCheckSkipsHiddenTextAndAllowsDecorativeLayers() {
         var warnings = layoutWarnings("""
                 page {
@@ -144,6 +185,32 @@ public class TestRenderBackends {
                 }
                 """);
         assertTrue(warnings.isEmpty(), warnings.toString());
+    }
+
+    @Test
+    public void layoutCheckExcludesIntentionalOverlaysAndIgnoresBlankCornersBetweenLines() {
+        var warnings = layoutWarnings("""
+                styles { @overlay { layout: none } }
+                page {
+                    text("Long heading\\nX", name: "paragraph", position:(10, 10), origin:top-left,
+                        width:210px, font-size:20px)
+                    text("OK", name:"beside", position:(23, 16), origin:top-left, font-size:14px)
+                    text("Overlay", name:"overlay", role:overlay, position:(10, 10), origin:top-left, font-size:18px)
+                }
+                """);
+        assertTrue(warnings.isEmpty(), warnings.toString());
+    }
+
+    @Test
+    public void layoutCheckIdentifiesOnePairEvenWhenSeveralLinesOverlap() {
+        var warnings = layoutWarnings("""
+                page {
+                    text("First\\nsecond", position:(20,20), origin:top-left, font-size:18px)
+                    text("Upper\\nlower", position:(20,20), origin:top-left, font-size:18px)
+                }
+                """);
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains("overlaps"));
     }
 
     private static java.util.List<String> layoutWarnings(String source) {

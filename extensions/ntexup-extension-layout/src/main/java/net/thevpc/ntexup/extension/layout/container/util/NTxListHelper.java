@@ -3,12 +3,15 @@ package net.thevpc.ntexup.extension.layout.container.util;
 import net.thevpc.ntexup.api.document.NTxDocumentFactory;
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
 import net.thevpc.ntexup.api.document.elem2d.NTxMargin;
+import net.thevpc.ntexup.api.document.elem2d.NTxDouble2;
+import net.thevpc.ntexup.api.renderer.text.NTxTextDimensions;
 import net.thevpc.ntexup.api.document.node.NTxItem;
 import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.node.NTxNodeType;
 import net.thevpc.ntexup.api.document.style.DefaultNTxNodeSelector;
 import net.thevpc.ntexup.api.document.style.NTxProp;
 import net.thevpc.ntexup.api.document.style.NTxPropName;
+import net.thevpc.ntexup.api.document.style.NTxProperties;
 import net.thevpc.ntexup.api.document.style.NTxStyleRule;
 import net.thevpc.ntexup.api.document.style.NTxStyleRuleSelectorItem;
 import net.thevpc.ntexup.api.engine.NTxEngine;
@@ -211,6 +214,20 @@ public class NTxListHelper {
     // tree flattening
     // ------------------------------------------------------------------------
 
+    // Pass only typography to items and generated markers. Dimensions and padding belong to the list box.
+    public static NTxRendererContext withItemDefaults(NTxRendererContext ctx) {
+        NTxProperties defaults = new NTxProperties();
+        for (String name : List.of(NTxPropName.FONT_SIZE, NTxPropName.FONT_FAMILY, NTxPropName.FONT_BOLD,
+                NTxPropName.FONT_ITALIC, NTxPropName.FONT_UNDERLINED, NTxPropName.FONT_STRIKE,
+                NTxPropName.LETTER_SPACING, NTxPropName.COLOR, NTxPropName.TEXT_ALIGN, NTxPropName.TEXT_WRAP)) {
+            NElement value = ctx.computePropertyValue(name).orNull();
+            if (value != null) {
+                defaults.set(name, value);
+            }
+        }
+        return ctx.withDefaultStyles(defaults);
+    }
+
     public static List<NodeWithIndent> build(NTxNode p, boolean ordered, NTxRendererContext ctx) {
         List<NodeWithIndent> all = new ArrayList<>();
         if (p == null) {
@@ -289,6 +306,8 @@ public class NTxListHelper {
         NTxNode bullet;
         if (ordered) {
             bullet = f.ofText(ns.eval(parentString, userIndex, ns.includeParent, indent));
+            // The marker is measured in a wide probe box. Item alignment would inflate its natural width.
+            bullet.setProperty(NTxProp.ofString(NTxPropName.TEXT_ALIGN, "left"));
         } else {
             BulletSpec spec = resolveSpec(ctx, level);
             z.spec = spec;
@@ -632,6 +651,11 @@ public class NTxListHelper {
         double rootWidth = sizeRef.getRootWidth();
         double rootHeight = sizeRef.getRootHeight();
         NTxBounds2D box = ctx.defaultSelfBounds2D();
+        NTxTextDimensions dimensions = NTxTextDimensions.resolve(ctx);
+        if (dimensions.width().isPresent() || dimensions.height().isPresent()) {
+            box = ctx.selfBounds2D(new NTxDouble2(dimensions.width().orElse(box.widthX()),
+                    dimensions.height().orElse(box.widthY())), null);
+        }
         NTxMargin padding = NTxValueByName.getPadding(ctx);
         if (padding != null && !padding.isZero()) {
             box = NTxBounds2D.ofWidth(

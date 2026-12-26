@@ -33,7 +33,9 @@ public class NTxTextRendererBase extends NTxTextBaseRenderer {
             f = context.engine().textRendererFlavor("text").get();
         }
         NTxNode node = context.node();
-        context = context.withDefaultStyles(defaultStyles);
+        if (defaultStyles.size() > 0) {
+            context = context.withDefaultStyles(defaultStyles);
+        }
         String text = resolveStringOrFileOr(node.getPropertyValue(NTxPropName.VALUE).orNull(), node.getPropertyValue(NTxPropName.FILE).orNull(), "", context);
 
         Paint fg = NTxValueByName.getForegroundColor(context, true);

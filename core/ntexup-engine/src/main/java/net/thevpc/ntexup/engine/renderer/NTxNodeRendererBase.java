@@ -209,8 +209,10 @@ public abstract class NTxNodeRendererBase implements NTxNodeRenderer {
                     paintContext.withinClip(clipShape, paintContent);
                 }
             }
-        } catch (Exception ex){
-            rendererContext.engine().log().log(NMsg.ofC("unable to render %s : %s",node.type(),ex).asFineFail(ex));
+        } catch (Exception ex) {
+            rendererContext.engine().log().log(NMsg.ofC("unable to render %s on page %s: %s",
+                    node.type(), rendererContext.compiledPage() == null ? "?" : rendererContext.compiledPage().index() + 1,
+                    ex).asError(), node.source());
         } finally {
             if (entered) {
                 gi.exit(node);

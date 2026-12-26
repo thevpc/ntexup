@@ -190,7 +190,7 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
         NTxMargin margin = NTxValueByName.getMargin(ctx);
         double marW = margin == null ? 0 : (margin.getLeft() + margin.getRight());
 
-        TextDimensions dimensions = TextDimensions.resolve(ctx);
+        NTxTextDimensions dimensions = NTxTextDimensions.resolve(ctx);
         double availableWidth = dimensions.width().orElse(-1.0) - padW;
         NTxTextPath tp0 = parseNTxTextPath(ctx.computePropertyValue("text-path").orNull());
         if (tp0 != null && dimensions.width().isEmpty() && tp0.curves.length > 0) {
@@ -294,7 +294,8 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
 
         bounds = new Rectangle2D.Double(0, 0, 0, 0);
         double maxxY = 0;
-        FontMetrics defaultFm = g.getFontMetrics(oldFont);
+        textOptions.defaultFont = fontInfo;
+        FontMetrics defaultFm = g.getFontMetrics(textOptions.resolveFont(g));
         double defaultLineH = defaultFm.getAscent() + defaultFm.getDescent();
 
         for (int i = 0; i < rows.size(); i++) {
@@ -416,23 +417,25 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
         double top = padding == null ? 0 : padding.getTop();
         double right = padding == null ? 0 : padding.getRight();
         double bottom = padding == null ? 0 : padding.getBottom();
-        double minX = Double.POSITIVE_INFINITY;
-        double maxX = 0;
-        double height = 0;
+        NTxBounds2D inner = NTxBounds2D.ofWidth(box.minX() + left, box.minY() + top,
+                Math.max(0, box.widthX() - left - right), Math.max(0, box.widthY() - top - bottom));
+        List<NTxBounds2D> lines = new ArrayList<>();
         for (NTxRichTextRow row : rows) {
+            double minX = Double.POSITIVE_INFINITY;
+            double maxX = Double.NEGATIVE_INFINITY;
             for (NTxRichTextToken token : row.tokens) {
                 if (!token.isWhitespace()) {
                     minX = Math.min(minX, token.xOffset);
                     maxX = Math.max(maxX, token.xOffset + token.bounds.getWidth());
-                    height = Math.max(height, row.yOffset + row.textBounds.getHeight());
                 }
             }
+            if (maxX > minX) {
+                lines.add(NTxBounds2D.ofWidth(inner.minX() + minX, inner.minY() + row.yOffset,
+                        maxX - minX, row.textBounds.getHeight()));
+            }
         }
-        if (Double.isFinite(minX)) {
-            NTxBounds2D inner = NTxBounds2D.ofWidth(box.minX() + left, box.minY() + top,
-                    Math.max(0, box.widthX() - left - right), Math.max(0, box.widthY() - top - bottom));
-            probe.text(node, NTxBounds2D.ofWidth(inner.minX() + minX, inner.minY(),
-                    maxX - minX, height), inner);
+        if (!lines.isEmpty()) {
+            probe.text(node, lines, inner);
         }
     }
 

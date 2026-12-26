@@ -20,7 +20,6 @@ import java.util.List;
  * @author vpc
  */
 public class NTxUnorderedListBuilder implements NTxNodeBuilder {
-    NTxProperties defaultStyles = new NTxProperties();
 
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
@@ -34,7 +33,7 @@ public class NTxUnorderedListBuilder implements NTxNodeBuilder {
 
     public NTxBounds2D selfBounds(NTxRendererContext rendererContext) {
         NTxNode node = rendererContext.node();
-        rendererContext = rendererContext.withDefaultStyles(defaultStyles);
+        rendererContext = NTxListHelper.withItemDefaults(rendererContext);
         List<NTxListHelper.NodeWithIndent> all = NTxListHelper.build(node, false, rendererContext);
         NTxBounds2D expectedBounds = null;
         for (NTxListHelper.NodeWithIndent a : all) {
@@ -60,7 +59,7 @@ public class NTxUnorderedListBuilder implements NTxNodeBuilder {
     }
 
     public void renderMain(NTxRendererContext rendererContext) {
-        rendererContext = rendererContext.withDefaultStyles(defaultStyles);
+        rendererContext = NTxListHelper.withItemDefaults(rendererContext);
         NTxBounds2D selfBounds = rendererContext.selfBounds2D();
         if (!rendererContext.isDry()) {
             rendererContext.paintBackground(selfBounds);

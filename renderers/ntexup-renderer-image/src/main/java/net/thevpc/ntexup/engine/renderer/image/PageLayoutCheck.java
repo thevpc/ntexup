@@ -7,21 +7,24 @@ import net.thevpc.ntexup.api.engine.NTxEngine;
 import net.thevpc.ntexup.api.renderer.NTxLayoutProbe;
 import net.thevpc.ntexup.api.renderer.NTxPlaced;
 import net.thevpc.ntexup.api.source.NTxSource;
+import net.thevpc.nuts.elem.NElement;
 
 import java.awt.Shape;
 import java.awt.geom.Area;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.function.Consumer;
 
 /** Measurements collected during final painting of one selected page. */
 final class PageLayoutCheck implements NTxLayoutProbe {
-    private record TextBox(NTxBounds2D ink, NTxBounds2D available) {}
+    private record TextBox(List<NTxBounds2D> lines, NTxBounds2D ink, NTxBounds2D available) {}
     private record Cell(NTxNode owner, int row, int column, NTxBounds2D allocation) {}
     private record Label(NTxPlaced placed, Shape shape, Rectangle2D rect) {}
 
@@ -37,8 +40,15 @@ final class PageLayoutCheck implements NTxLayoutProbe {
     }
 
     @Override
-    public void text(NTxNode node, NTxBounds2D ink, NTxBounds2D available) {
-        texts.put(node, new TextBox(ink, available));
+    public void text(NTxNode node, List<NTxBounds2D> lines, NTxBounds2D available) {
+        if (lines.isEmpty()) {
+            return;
+        }
+        NTxBounds2D ink = lines.get(0);
+        for (int i = 1; i < lines.size(); i++) {
+            ink = ink.expand(lines.get(i));
+        }
+        texts.put(node, new TextBox(lines, ink, available));
     }
 
     @Override
@@ -56,7 +66,10 @@ final class PageLayoutCheck implements NTxLayoutProbe {
             TextBox text = texts.get(node);
             Cell cell = cells.get(node);
             Rectangle2D outline = placed.outline().getBounds2D();
-            if (!page.contains(outline)) {
+            if (outline.isEmpty() && text == null) {
+                continue;
+            }
+            if (!outline.isEmpty() && !page.contains(outline)) {
                 warn.accept(label(placed) + " crosses page edge " + box(outline) + styles(node,
                         "position", "origin", "at", "size", "width", "height", "rotation"));
             }
@@ -67,9 +80,11 @@ final class PageLayoutCheck implements NTxLayoutProbe {
                             + " (available " + size(text.available) + ")" + styles(node,
                             "width", "height", "size", "font-size", "padding", "text-wrap", "wrap"));
                 }
-                if (placed.obstacle) {
-                    Shape shape = placed.toRoot.createTransformedShape(rect(text.ink));
-                    labels.add(new Label(placed, shape, shape.getBounds2D()));
+                if (placed.obstacle && !isOverlay(node)) {
+                    for (NTxBounds2D line : text.lines) {
+                        Shape shape = placed.toRoot.createTransformedShape(rect(line));
+                        labels.add(new Label(placed, shape, shape.getBounds2D()));
+                    }
                 }
             }
             if (cell != null) {
@@ -86,7 +101,13 @@ final class PageLayoutCheck implements NTxLayoutProbe {
         checkOverlaps(labels);
     }
 
+    private boolean isOverlay(NTxNode node) {
+        var layout = engine.<NElement>computePropertyValue(node, "layout").orNull();
+        return layout != null && "none".equalsIgnoreCase(layout.asStringValue().orElse(""));
+    }
+
     private void checkOverlaps(List<Label> labels) {
+        Map<NTxNode, Set<NTxNode>> reported = new IdentityHashMap<>();
         // Sweep in x so a page of disjoint labels avoids all-pairs shape intersections.
         labels.sort(Comparator.comparingDouble(l -> l.rect.getMinX()));
         for (int i = 0; i < labels.size(); i++) {
@@ -97,13 +118,18 @@ final class PageLayoutCheck implements NTxLayoutProbe {
                     break;
                 }
                 if (a.placed.node == b.placed.node || parent(a.placed) != parent(b.placed)
-                        || !a.rect.intersects(b.rect)) {
+                        || !a.rect.intersects(b.rect)
+                        || reported.getOrDefault(a.placed.node, Set.of()).contains(b.placed.node)) {
                     continue;
                 }
                 Area overlap = new Area(a.shape);
                 overlap.intersect(new Area(b.shape));
                 Rectangle2D common = overlap.getBounds2D();
                 if (common.getWidth() > TOLERANCE && common.getHeight() > TOLERANCE) {
+                    reported.computeIfAbsent(a.placed.node, k -> Collections.newSetFromMap(new IdentityHashMap<>()))
+                            .add(b.placed.node);
+                    reported.computeIfAbsent(b.placed.node, k -> Collections.newSetFromMap(new IdentityHashMap<>()))
+                            .add(a.placed.node);
                     warn.accept(label(a.placed) + " overlaps " + label(b.placed) + " by "
                             + Math.round(common.getWidth()) + " x " + Math.round(common.getHeight()) + " px"
                             + styles(a.placed.node, "position", "at", "font-size", "size")
@@ -160,10 +186,8 @@ final class PageLayoutCheck implements NTxLayoutProbe {
     }
 
     private static String sourceName(NTxSource source) {
-        if (source == null || source.shortName() == null || source.shortName().contains("InputStream@")) {
-            return null;
-        }
-        return source.shortName();
+        String name = source == null ? null : source.shortName();
+        return name == null || name.contains("InputStream@") ? null : name;
     }
 
     private String styles(NTxNode node, String... keys) {
@@ -173,7 +197,10 @@ final class PageLayoutCheck implements NTxLayoutProbe {
             NTxStyleRule rule = origins.get(key);
             if (rule != null) {
                 String file = sourceName(rule.source());
-                properties.add(key + " from " + rule.selector() + (file == null ? "" : " in " + file));
+                String selector = rule.selector().toString();
+                if (file != null || !selector.equals("(*)")) {
+                    properties.add(key + " from " + selector + (file == null ? "" : " in " + file));
+                }
             } else if (node.getProperty(key).isPresent()) {
                 properties.add(key + " inline");
             }

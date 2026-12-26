@@ -122,7 +122,7 @@ Except for ```sh new```, these commands are not chained with rendering commands.
 - ```sh --strict``` : warnings also give exit code 1
 - ```sh --diagnostics <file>``` : write the error/warning report as json
 
-- ```sh --check-layout``` : warn when a visible component crosses a page edge during ```sh check```
+- ```sh --check-layout``` : warn about page and cell overflow, text that exceeds its box and overlapping sibling labels during ```sh check```
 - ```sh --dump-styles``` : include winning properties, their selectors and source files in the layout of a render dump, for example ```sh pdf --dump-styles --pages=1 -o layout.tson```
 
 ##) CHAINING
