@@ -20,6 +20,8 @@ import net.thevpc.ntexup.api.renderer.text.NTxTextRendererBuilder;
 import net.thevpc.ntexup.api.source.NTxSourceMonitor;
 import net.thevpc.ntexup.api.util.NTxUtils;
 import net.thevpc.ntexup.api.renderer.NTxGraphics;
+import net.thevpc.ntexup.api.renderer.NtxPageLifecycle;
+import net.thevpc.ntexup.api.renderer.NtxRevealSteps;
 import net.thevpc.ntexup.api.renderer.NTxRenderSession;
 import net.thevpc.ntexup.api.renderer.NTxRenderSessionNoOp;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
@@ -92,6 +94,14 @@ public class DefaultNTxRendererContext extends NTxResolutionContextImpl implemen
         // without any dedicated filter property.
         setVar("animated", () -> NElement.ofBoolean(isAnimate()));
         setVar("static", () -> NElement.ofBoolean(!isAnimate()));
+        // Simulation clock (CLOCK-01): seconds since the page was shown, and since the current click group began.
+        // Both are 0 in static output, so an exported frame never depends on timing.
+        setVar("clock", () -> NElement.ofDouble(isAnimate() ? pageElapsedSeconds() : 0.0));
+        setVar("stepClock", () -> {
+            NtxPageLifecycle l = pageLifecycle().orNull();
+            NtxRevealSteps st = l == null ? null : l.revealSteps();
+            return NElement.ofDouble(!isAnimate() || st == null || !l.isShowing() ? 0.0 : st.currentElapsedMillis(l.showElapsedMillis()) / 1000.0);
+        });
         setVar("print", () -> NElement.ofBoolean(isPrint()));
         setVar("screen", () -> NElement.ofBoolean(!isPrint()));
         // Page numbering (1-based), e.g. a theme footer: text("${pageNumber} / ${pageCount}")

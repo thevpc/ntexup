@@ -23,7 +23,15 @@ import java.util.List;
 
 public class NTxLabelDecorator {
     public static void draw(NTxRendererContext rendererContext, NTxGraphics g, NTxRoutedPath path) {
+        draw(rendererContext, g, path, null);
+    }
+
+    /** @param fallbackLabel label to use when the node declares none (derived labels, e.g. protocol and port) */
+    public static void draw(NTxRendererContext rendererContext, NTxGraphics g, NTxRoutedPath path, NElement fallbackLabel) {
         NElement labelElem = rendererContext.computePropertyValue("label", "text").orNull();
+        if (labelElem == null) {
+            labelElem = fallbackLabel;
+        }
         if (labelElem == null) {
             return;
         }

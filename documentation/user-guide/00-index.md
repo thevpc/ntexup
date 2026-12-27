@@ -51,3 +51,5 @@ ntexup is an open-source, text-based document and presentation generator for aca
 28. [Extension Development](28-extension-development.md) — Building custom extensions
 29. [Troubleshooting](29-troubleshooting.md) — Common issues and fixes
 30. [Glossary](30-glossary.md) — Terminology
+31. [Architecture diagrams](31-architecture-diagrams.md) — nodes, zones, links, scenarios
+32. [Electric circuits](32-circuits.md) — schematic, solver, scope, Bode

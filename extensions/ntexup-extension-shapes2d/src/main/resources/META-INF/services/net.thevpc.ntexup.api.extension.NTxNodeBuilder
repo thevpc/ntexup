@@ -31,3 +31,6 @@ net.thevpc.ntexup.extension.shapes2d.line.NTxConnectorBuilder
 
 
 net.thevpc.ntexup.extension.shapes2d.graph.NTxGraphBuilder
+net.thevpc.ntexup.extension.shapes2d.graph.NTxZoneBuilder
+net.thevpc.ntexup.extension.shapes2d.graph.NTxTraceBuilder
+net.thevpc.ntexup.extension.shapes2d.graph.NTxHopBuilder

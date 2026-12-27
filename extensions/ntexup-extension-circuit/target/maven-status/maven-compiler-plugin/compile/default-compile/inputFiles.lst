@@ -1,0 +1,13 @@
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/CircuitPainter.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/sim/CircuitIO.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/sim/Solution.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/sim/Simulator.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/Part.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/CircuitRun.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/Symbols.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/CircuitModel.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/NTxCircuitBuilder.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/sim/Waveform.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/sim/Element.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/NTxScopeBuilder.java
+/home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/sim/Circuit.java

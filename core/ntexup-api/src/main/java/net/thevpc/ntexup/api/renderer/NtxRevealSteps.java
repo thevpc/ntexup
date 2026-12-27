@@ -101,6 +101,11 @@ public final class NtxRevealSteps {
         return group < current || completed ? Long.MAX_VALUE : Math.max(0, now - enteredAt);
     }
 
+    /** Milliseconds since the click group now showing became active; 0 while nothing has been entered. */
+    public synchronized long currentElapsedMillis(long now) {
+        return current <= 0 ? 0 : Math.max(0, now - enteredAt);
+    }
+
     public synchronized boolean next(long now) {
         if (!sealed) {
             pending++;

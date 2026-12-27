@@ -21,6 +21,8 @@ import net.thevpc.ntexup.api.engine.NTxNodeBuilderContext;
 import net.thevpc.ntexup.api.eval.NTxValue;
 import net.thevpc.ntexup.api.extension.NTxNodeBuilder;
 import net.thevpc.ntexup.api.renderer.NTxRendererContext;
+import net.thevpc.ntexup.api.renderer.NTxReveal;
+import net.thevpc.ntexup.lib.geometry3d.NTxMatrix3D;
 import net.thevpc.ntexup.lib.geometry3d.impl.DefaultNTx3DMesh;
 import net.thevpc.ntexup.lib.geometry3d.impl.NTx3DUtils;
 import net.thevpc.ntexup.lib.geometry3d.impl.NTxCamera3DImpl;
@@ -44,6 +46,18 @@ public class NTxScene3dBuilder implements NTxNodeBuilder {
                 .parseParam().matchesNamedPair(
                         "camera",
                         "light-orientation",
+                        "renderer",
+                        "quality",
+                        "ambient",
+                        "shading",
+                        "fov",
+                        "light-point",
+                        "light-point-intensity",
+                        "specular",
+                        "shininess",
+                        "edges",
+                        "spin",
+                        "spin-axis",
                         "transform",
                         "rotate",
                         "translate",
@@ -214,7 +228,21 @@ public class NTxScene3dBuilder implements NTxNodeBuilder {
                 }
             });
         }
-        g.setTransform(NtxShapes3dUtils.resolveStyledTransform(rendererContext, bounds2D));
+        NTxMatrix3D sceneTransform = NtxShapes3dUtils.resolveStyledTransform(rendererContext, bounds2D);
+        double spin = NTxValue.of(rendererContext.computePropertyValue("spin").orNull()).asDoubleOrNumber().orElse(0.0);
+        if (spin != 0 && rendererContext.isAnimate() && NTxReveal.motion(rendererContext) == NTxReveal.Motion.FULL) {
+            // degrees per second around the vertical axis (or spin-axis), turning the centred scene
+            double angle = Math.toRadians(spin * rendererContext.pageElapsedSeconds());
+            String axis = NTxValue.of(rendererContext.computePropertyValue("spin-axis").orNull()).asStringOrName().orElse("y").toLowerCase();
+            NTxMatrix3D rot = switch (axis) {
+                case "x" -> NTxMatrix3D.identity().rotateX(angle);
+                case "z" -> NTxMatrix3D.identity().rotateZ(angle);
+                default -> NTxMatrix3D.identity().rotateY(angle);
+            };
+            sceneTransform = rot.multiply(sceneTransform);
+            rendererContext.requestAnimationFrame(true);
+        }
+        g.setTransform(sceneTransform);
         NtxGraphics3DImpl g3 = new NtxGraphics3DImpl(rendererContext.graphics(), rendererContext);
         g3.setMesh(new DefaultNTx3DMesh().configureScene(node, rendererContext));
         g3.setCamera(camera);
@@ -224,7 +252,54 @@ public class NTxScene3dBuilder implements NTxNodeBuilder {
                 && bounds2D.maxX() != null && bounds2D.maxY() != null) {
             g3.setViewportSize(bounds2D.maxX() - bounds2D.minX(), bounds2D.maxY() - bounds2D.minY());
         }
+        configureRaster(rendererContext, g3, bounds2D);
         g3.draw3D(g, new NTxPoint2D(originX, originY));
+    }
+
+    /** {@code renderer: raster} and its options: quality, ambient, shading, fov, light-orientation, light-point, specular, shininess. */
+    private void configureRaster(NTxRendererContext ctx, NtxGraphics3DImpl g3, NTxBounds2D bounds2D) {
+        String renderer = NTxValue.of(ctx.computePropertyValue("renderer").orNull()).asStringOrName().orElse("vector");
+        if (!"raster".equalsIgnoreCase(renderer)) {
+            return;
+        }
+        NElement q = ctx.computePropertyValue("quality").orNull();
+        int quality = 2;
+        if (q != null) {
+            String qs = NTxValue.of(q).asStringOrName().orNull();
+            if ("draft".equalsIgnoreCase(qs)) {
+                quality = 1;
+            } else if ("high".equalsIgnoreCase(qs)) {
+                quality = 3;
+            } else if (!"normal".equalsIgnoreCase(qs)) {
+                quality = (int) (double) NTxValue.of(q).asDoubleOrNumber().orElse(2.0);
+            }
+        }
+        double ambient = NTxValue.of(ctx.computePropertyValue("ambient").orNull()).asDoubleOrNumber().orElse(0.42);
+        boolean edges = NTxValue.of(ctx.computePropertyValue("edges").orNull()).asBoolean().orElse(NTxValue.of(ctx.computePropertyValue("draw-contour").orNull()).asBoolean().orElse(false));
+        boolean smooth = "smooth".equalsIgnoreCase(NTxValue.of(ctx.computePropertyValue("shading").orNull()).asStringOrName().orElse("flat"));
+        double fov = NTxValue.of(ctx.computePropertyValue("fov").orNull()).asDoubleOrNumber().orElse(0.0);
+        NTxVector3D lightWorld = null;
+        NElement lo = ctx.computePropertyValue("light-orientation").orNull();
+        if (lo != null) {
+            NTxNumberElement3 v = NTx3DUtils.asNumberElement3(NTxValue.of(lo), ctx).orNull();
+            if (v != null) {
+                lightWorld = new NTxVector3D(num(v.x), num(v.y), num(v.z));
+            }
+        }
+        NTxPoint3D pointLight = null;
+        NElement lp = ctx.computePropertyValue("light-point").orNull();
+        if (lp != null) {
+            // a position like any other in the scene, so it is converted with the same units as the solids
+            pointLight = NtxShapes3dUtils.resolvePosition3DAny(NTxValue.of(lp), ctx, bounds2D).orNull();
+        }
+        double pointIntensity = NTxValue.of(ctx.computePropertyValue("light-point-intensity").orNull()).asDoubleOrNumber().orElse(0.6);
+        double specular = NTxValue.of(ctx.computePropertyValue("specular").orNull()).asDoubleOrNumber().orElse(0.25);
+        double shininess = NTxValue.of(ctx.computePropertyValue("shininess").orNull()).asDoubleOrNumber().orElse(32.0);
+        g3.setRaster(true).configureRaster(quality, ambient, smooth, fov, lightWorld, pointLight, pointIntensity, specular, shininess, edges);
+    }
+
+    private static double num(NElement e) {
+        return NTxValue.of(e).asDoubleOrNumber().orElse(0.0);
     }
 
     private NtxElement3D toNtxElement3D(NTxRendererContext rendererContext, NTxBounds2D b, RealToRelativeMapper mapper, NtxElement3DNodeParserFactory parserFactory) {

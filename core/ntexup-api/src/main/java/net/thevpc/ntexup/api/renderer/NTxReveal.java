@@ -170,6 +170,54 @@ public final class NTxReveal {
         return -1;
     }
 
+    /**
+     * Seconds since the click group of this component became active: {@code -1} while it is still hidden,
+     * {@link Double#POSITIVE_INFINITY} once that group is over, and also for static output (the printable frame).
+     * Components that play once per click (a packet crossing a link) read this instead of the page clock.
+     */
+    public static double localSeconds(NTxRendererContext ctx) {
+        if (!ctx.isAnimate()) {
+            return Double.POSITIVE_INFINITY;
+        }
+        NtxPageLifecycle clock = ctx.pageLifecycle().orNull();
+        if (clock == null || !clock.isShowing()) {
+            return Double.POSITIVE_INFINITY;
+        }
+        NtxRevealSteps steps = clock.revealSteps();
+        Timing timing = timing(ctx);
+        if (steps == null || timing.group() <= 0) {
+            return clock.showElapsedSeconds() - timing.delay();
+        }
+        long local = steps.elapsedMillis(timing.group(), clock.showElapsedMillis());
+        if (local < 0) {
+            return -1;
+        }
+        if (local == Long.MAX_VALUE) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return local / 1000.0 - timing.delay();
+    }
+
+    /**
+     * True once click group {@code group} has been reached (also when it is still entering). Static output and
+     * pages that are not being shown give true: the printable frame is the last state. Asking registers the
+     * group, so a component that only changes state at that step still gets its click.
+     */
+    public static boolean reached(NTxRendererContext ctx, int group) {
+        if (group <= 0 || !ctx.isAnimate()) {
+            return true;
+        }
+        NtxPageLifecycle clock = ctx.pageLifecycle().orNull();
+        if (clock == null || !clock.isShowing()) {
+            return true;
+        }
+        NtxRevealSteps steps = clock.revealSteps();
+        if (steps == null) {
+            return true;
+        }
+        return steps.elapsedMillis(group, clock.showElapsedMillis()) >= 0;
+    }
+
     public static Timing timing(NTxRendererContext ctx) {
         NTxNode node = ctx.node();
         boolean ownStep = declares(ctx, NTxPropName.REVEAL_STEP);

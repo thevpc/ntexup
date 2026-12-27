@@ -92,6 +92,7 @@ public class NTxStyleParser {
                 NTxPropName.OVERFLOW_MARGIN,
                 NTxPropName.OVERFLOW_FADE,
                 NTxPropName.REVEAL_STEP,
+                NTxPropName.ZONE,
                 NTxPropName.REVEAL_AFTER,
                 NTxPropName.WIPE_DURATION,
                 NTxPropName.MOTION,

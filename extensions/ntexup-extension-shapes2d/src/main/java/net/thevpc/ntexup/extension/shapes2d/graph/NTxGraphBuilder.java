@@ -73,9 +73,15 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
         }
         List<NTxNode> vertices = new ArrayList<>();
         List<NTxNode> edges = new ArrayList<>();
+        List<NTxNode> zoneDefs = new ArrayList<>();
+        List<NTxNode> traces = new ArrayList<>();
         for (NTxNode c : node.children()) {
             if (NTxNodeType.CONNECTOR.equals(c.type())) {
                 edges.add(c);
+            } else if (NTxZoneBuilder.ZONE.equals(c.type())) {
+                zoneDefs.add(c);
+            } else if (NTxTraceBuilder.TRACE.equals(c.type())) {
+                traces.add(c);
             } else if (ctx.resolveNode(c, bounds).isVisible()) {
                 vertices.add(c);
             }
@@ -98,6 +104,17 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
             if (a != null && b != null) {
                 laidOut.add(e);
                 ends.add(new int[]{a, b});
+            }
+        }
+        for (NTxNode t : traces) {
+            String label = t.name() != null ? t.name() : null;
+            NElement le = ctx.engine().<NElement>computePropertyValue(t, "label").orNull();
+            String l = le == null ? null : NTxValue.of(le).asStringOrName().orNull();
+            net.thevpc.ntexup.api.renderer.NTxPageScratch.put(ctx.session(), "trace:" + (l != null ? l : label), t);
+        }
+        for (NTxNode v : vertices) {
+            if (v.name() != null) {
+                net.thevpc.ntexup.api.renderer.NTxPageScratch.put(ctx.session(), "vertex:" + v.name(), v);
             }
         }
         NTxGraphLayout.Mode mode = NTxGraphLayout.Mode.parse(str(ctx, GRAPH_LAYOUT));
@@ -123,18 +140,33 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
             from[i] = ends.get(i)[0];
             to[i] = ends.get(i)[1];
         }
+        // vertices that declare `zone: "name"` stay side by side in their layer
+        String[] zoneOf = new String[vertices.size()];
+        int[] group = new int[vertices.size()];
+        Map<String, Integer> groupIds = new HashMap<>();
+        for (int i = 0; i < vertices.size(); i++) {
+            NElement z = ctx.engine().<NElement>computePropertyValue(vertices.get(i), "zone").orNull();
+            zoneOf[i] = z == null ? null : NTxValue.of(z).asStringOrName().orNull();
+            group[i] = zoneOf[i] == null ? -1 : groupIds.computeIfAbsent(zoneOf[i], k -> groupIds.size());
+        }
         NTxGraphLayout.Result r = NTxGraphLayout.layout(vertices.size(), from, to, mode, dir, nodeW, nodeH,
-                number(ctx, NODE_GAP, 6), number(ctx, LAYER_GAP, 10));
+                number(ctx, NODE_GAP, 6), number(ctx, LAYER_GAP, 10), group);
         double s = r.fit(100, 2);
         double w = nodeW * s;
         double h = nodeH * s;
+        NTxBounds2D[] boxes = new NTxBounds2D[vertices.size()];
         for (int i = 0; i < vertices.size(); i++) {
             double cx = bounds.minX() + bounds.widthX() * r.x[i] / 100;
             double cy = bounds.minY() + bounds.widthY() * r.y[i] / 100;
             double bw = bounds.widthX() * w / 100;
             double bh = bounds.widthY() * h / 100;
-            NTxBounds2D box = NTxBounds2D.ofWidth(cx - bw / 2, cy - bh / 2, bw, bh);
-            ctx.resolveNode(vertices.get(i), box).render();
+            boxes[i] = NTxBounds2D.ofWidth(cx - bw / 2, cy - bh / 2, bw, bh);
+        }
+        if (!ctx.isDry()) {
+            NTxZones.paint(ctx, zoneDefs, zoneOf, boxes, bounds);
+        }
+        for (int i = 0; i < vertices.size(); i++) {
+            ctx.resolveNode(vertices.get(i), boxes[i]).render();
         }
         boolean avoid = "avoid".equalsIgnoreCase(str(ctx, EDGE_ROUTING));
         boolean rounded = "rounded".equalsIgnoreCase(str(ctx, EDGE_ROUTING));
@@ -158,6 +190,9 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
         }
         for (NTxNode e : edges) {
             ctx.resolveNode(e, bounds).render();
+        }
+        for (NTxNode hop : NTxTraces.hops(ctx, traces, edges)) {
+            ctx.resolveNode(hop, bounds).render();
         }
         dump(ctx, vertices, laidOut, r, mode, dir, w, h);
         ctx.drawContour();

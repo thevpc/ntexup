@@ -119,3 +119,58 @@ grid(2, 2, draw-contour, background: white) {
 - Use `line-color` and `stroke` on the plot or its class to supply defaults for its series.
   Each series can override these with its own `color` and `stroke`. Without a plot-wide line color,
   series without an explicit color keep their distinct palette entries.
+
+# The `chart` node
+
+`chart` draws data charts from engine primitives (no external library), so they follow the theme, classes, reveal cues and layout checks like any other node, and render identically on every machine. `plot2d` now draws through the same layer (`engine: jfreechart` keeps the old drawing).
+
+```tson
+chart(title: "Monthly visitors", categories: ["Jan", "Feb", "Mar"], y-label: "thousands") {
+    line(name: "2025", values: [12, 18, 15])
+    bar(name: "target", values: [15, 15, 20], color: "#dc2626")
+}
+```
+
+## Series
+
+Children are series: `line`, `step`, `smooth`, `area`, `bar`, `scatter`, `box`, `candle`, or `series(type: ...)`. Series mix freely (bars with a line on a second axis).
+
+| Property | Meaning |
+|---|---|
+| `name` | legend label (also the first string parameter) |
+| `values` or `y` | the values; `x` gives x positions (numbers, or dates on a time axis) |
+| `f(x): expr` with `range: [lo, hi]`, `samples:` | a function sampled over a range |
+| `color`, `width`, `dash` (`solid`, `dashed`, `dotted`), `opacity`, `marker` (`circle`, `square`, `diamond`, `triangle`, `cross`, `none`) | look |
+| `axis: "right"` | plot on the second value axis |
+| `group` | series with the same group stack together |
+| `error` | symmetric error bars; `size` bubble sizes; `color-values` colour by value with the chart's `color-map` |
+| `labels` | text for each point |
+| `median`, `q1`, `q3`, `low`, `high` | box plot; `open`, `high`, `low`, `close` candlestick |
+
+Data may also come from CSV: `csv: "x,a,b\n1,2,3"` or `csv-file: "data.csv"` (first column is the x axis or the categories, other columns are series; `columns: [...]` picks some).
+
+## Chart properties
+
+`type` (default series type or a whole-chart type), `title`, `categories`, `legend` (`top`, `bottom`, `right`, `none`), `stack` (`stack` or `percent`), `horizontal`, `data-labels`, `label-format` (printf, e.g. `"%.1f"`), `bar-gap`, `palette`, `color-map` (`viridis`, `plasma`, `magma`, `inferno`, `coolwarm`, `rdbu`, `turbo`, `gray`, `heat`), `chart-font-size`, `grid-color`, `axis-color`, `text-color`, `chart-background`, `grow-duration` (marks grow after the chart's click group, seconds).
+
+Axes `x`, `y`, `y2` take `-label`, `-min`, `-max`, `-scale` (`linear`, `log`, `time`), `-grid`, `-ticks`, `-zero`, `-reverse`; for example `y-scale: "log"`, `x-label: "hours"`.
+
+## Whole-chart types
+
+`type: "pie" | "donut" | "radar" | "polar" | "heatmap" | "treemap" | "funnel" | "gauge" | "sparkline" | "histogram" | "waterfall"`.
+
+- pie, donut (`hole:`), treemap, funnel, gauge (`gauge-min`, `gauge-max`), sparkline: `categories` and `values`.
+- radar, heat map: one `series` per polygon or row, `categories` for the spokes or columns.
+- polar: `series(x: [degrees], y: [radius])`.
+- histogram: raw samples, `bins:`; waterfall: deltas, `totals: [indexes]` marks the bars that are totals.
+
+## Annotations
+
+`hline(at:, text:, color:)`, `vline`, `hband(from:, to:)`, `vband`, `label(x:, y:, text:)` (callout to a point), `trend(series: 0)` (least squares line with its equation and R²), `moving-average(series: 0, window: 3)`.
+
+## Limits
+
+Do not name a page variable like a chart property (`values`, `categories`, `title`, `rows`...): the variable is substituted into the call and the chart reports an invalid argument.
+
+
+Classes cannot yet style the parts of a chart separately (use the colour properties above); value morphs between two data states and axis tick formats other than the automatic ones are not available; the Smith chart stays in the `rf` extension.

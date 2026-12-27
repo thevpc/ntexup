@@ -1,0 +1,4 @@
+net.thevpc.ntexup.extension.architecture.NTxArchNodeBuilder
+net.thevpc.ntexup.extension.architecture.NTxSequenceBuilder
+net.thevpc.ntexup.extension.architecture.NTxTopologyBuilder
+net.thevpc.ntexup.extension.architecture.NTxRulesBuilder

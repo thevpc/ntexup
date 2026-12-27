@@ -654,6 +654,9 @@ public class DefaultNTxEngine implements NTxEngine {
                         "net.thevpc.ntexup:ntexup-extension-shapes2d:" + NTxEngine.CURRENT_VERSION,
                         "net.thevpc.ntexup:ntexup-extension-shapes3d:" + NTxEngine.CURRENT_VERSION,
                         "net.thevpc.ntexup:ntexup-extension-plot2d:" + NTxEngine.CURRENT_VERSION,
+                        "net.thevpc.ntexup:ntexup-extension-chart:" + NTxEngine.CURRENT_VERSION,
+                        "net.thevpc.ntexup:ntexup-extension-architecture:" + NTxEngine.CURRENT_VERSION,
+                        "net.thevpc.ntexup:ntexup-extension-circuit:" + NTxEngine.CURRENT_VERSION,
                         "net.thevpc.ntexup:ntexup-extension-presenters:" + NTxEngine.CURRENT_VERSION,
                         "net.thevpc.ntexup:ntexup-extension-latex:" + NTxEngine.CURRENT_VERSION
                 }

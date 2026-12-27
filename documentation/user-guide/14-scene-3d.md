@@ -179,3 +179,39 @@ content-slide(title: "3D Primitives", variant: 4) {
     }
 }
 ```
+# The raster renderer
+
+`scene3d(renderer: "raster")` draws the scene on the CPU with a z-buffer instead of the painter's order: faces that cut each other are drawn right, shading is per pixel, nothing needs a GPU and the same scene gives the same pixels everywhere. The default (`vector`) is unchanged, so existing decks and the PDF output of crisp edges keep working.
+
+| Property | Meaning |
+|---|---|
+| `renderer` | `vector` (default) or `raster` |
+| `quality` | `draft`, `normal` (default) or `high` (supersampling 1, 2, 3 per pixel axis) |
+| `shading` | `flat` (default) or `smooth` (normals interpolated between faces that meet at less than 40°, so sharp edges stay sharp) |
+| `ambient` | share of light that reaches every face, default 0.42 |
+| `light-orientation` | direction toward the light in world coordinates (default: up, left and toward the viewer) |
+| `light-point` | a second light at that position, with `light-point-intensity` (default 0.6) |
+| `specular`, `shininess` | highlight strength (0.25) and sharpness (32) |
+| `fov` | perspective camera, field of view in degrees; absent means orthographic |
+| `edges` | outline faces whose element asks for a contour (default: the scene's `draw-contour`) |
+| `spin`, `spin-axis` | degrees per second the scene turns, around `y` (default), `x` or `z`; static output shows the first pose, reduced motion does not turn |
+
+Translucent solids (`opacity`) blend over what is behind them. A solid's `background` is its colour.
+
+## More solids
+
+`cylinder3d(radius:, radius-top:, height:, segments:)`, `cone(radius:, height:)`, `torus(radius:, tube:)`, `plane3d(size:, divisions:)`, `icosphere(radius:, subdivisions:)`, `capsule(radius:, height:)`, `ring3d(inner:, outer:)`, `extrude(outline: [(x, z), ...], depth:)`, `lathe(profile: [(radius, y), ...], segments:)`. `position` is the centre of the solid (the base for `extrude`); y is up. Names that already mean a 2D shape or a 2D region operation carry a `3d` suffix.
+
+`mesh(file: "model.obj" | "model.stl", size: 40, scale:, position:)` imports Wavefront OBJ and STL (ascii or binary); `size` fits the largest side.
+
+## Boolean operations
+
+`union3d`, `subtract3d`, `intersect3d` combine their children into one solid (the first child minus the others for `subtract3d`). Children may be `box`, `sphere`, `cylinder3d`, `cone`, `torus`, `icosphere`, `capsule`, `extrude`, `lathe`, `mesh`, with their own position and `rotate`/`scale`. The result takes the colour of the container or, if it has none, of the face each piece came from. Keep each operand below a few thousand triangles.
+
+## Helpers
+
+`axes(size:, position:)` draws the three axes; `grid3d(size:, divisions:, position:)` a floor grid.
+
+## Animation
+
+Any property accepts the `clock` variable (seconds since the page was shown, 0 in static output): `rotate(to: (0, 1, 0), angle: clock * 30)`. `spin` is the short form for a turntable.

@@ -1,0 +1,117 @@
+package net.thevpc.ntexup.test;
+
+import net.thevpc.ntexup.api.engine.NTxEngine;
+import net.thevpc.ntexup.api.renderer.NTxDocumentStreamRendererConfig;
+import net.thevpc.ntexup.engine.impl.DefaultNTxEngine;
+import net.thevpc.ntexup.engine.renderer.image.ImageDocumentRenderer;
+import net.thevpc.nuts.Nuts;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** CHART-01..09: the {@code chart} node draws every type without warnings and the same way every time. */
+class TestChartDeck {
+    @BeforeAll
+    static void init() {
+        System.setProperty("java.awt.headless", "true");
+        Nuts.require();
+    }
+
+    private static BufferedImage render(String page, List<String> warnings) {
+        NTxEngine engine = new DefaultNTxEngine();
+        var doc = engine.loadDocument(new ByteArrayInputStream(page.getBytes(StandardCharsets.UTF_8)));
+        var renderer = (ImageDocumentRenderer) engine.newImageRenderer().get();
+        renderer.setStreamRendererConfig(new NTxDocumentStreamRendererConfig().setPageWidth(600).setPageHeight(400).setDpi(72)
+                .setShowDate(false).setShowFileName(false).setShowPageNumber(false));
+        if (warnings != null) {
+            renderer.setLayoutIssueListener((p, i) -> warnings.add(i.text()));
+        }
+        try {
+            return javax.imageio.ImageIO.read(new ByteArrayInputStream(renderer.renderImages(doc).get(0)));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static int distinctColors(BufferedImage img) {
+        Set<Integer> s = new HashSet<>();
+        for (int y = 0; y < img.getHeight(); y += 2) {
+            for (int x = 0; x < img.getWidth(); x += 2) {
+                s.add(img.getRGB(x, y));
+            }
+        }
+        return s.size();
+    }
+
+    private static String chart(String props, String body) {
+        return "page { chart(position: (2, 2), size: (96, 96), " + props + ") { " + body + " } }";
+    }
+
+    @Test
+    void everyTypeDrawsSomethingAndIsRepeatable() {
+        String[][] cases = {
+                {"categories: [\"a\",\"b\",\"c\"]", "line(name:\"x\", values:[1,3,2])"},
+                {"categories: [\"a\",\"b\",\"c\"]", "bar(name:\"x\", values:[1,3,2]) bar(name:\"y\", values:[2,1,4])"},
+                {"categories: [\"a\",\"b\",\"c\"], stack:\"stack\"", "area(name:\"x\", values:[1,3,2]) area(name:\"y\", values:[2,1,4])"},
+                {"", "scatter(x:[1,2,3,4], y:[2,3,1,5], size:[1,2,3,4])"},
+                {"y-scale:\"log\"", "line(x:[1,2,3], y:[1,10,100])"},
+                {"x-scale:\"time\"", "line(x:[\"2026-01-01\",\"2026-06-01\",\"2026-12-01\"], y:[1,3,2])"},
+                {"type:\"pie\", categories:[\"a\",\"b\"], values:[1,3]", ""},
+                {"type:\"donut\", categories:[\"a\",\"b\"], values:[1,3]", ""},
+                {"type:\"radar\", categories:[\"a\",\"b\",\"c\"]", "series(name:\"s\", values:[1,3,2])"},
+                {"type:\"polar\"", "series(name:\"s\", x:[0,90,180,270,360], y:[1,2,1,2,1])"},
+                {"type:\"heatmap\", categories:[\"a\",\"b\"]", "series(name:\"r1\", values:[1,2]) series(name:\"r2\", values:[3,4])"},
+                {"type:\"treemap\", categories:[\"a\",\"b\",\"c\"], values:[3,2,1]", ""},
+                {"type:\"funnel\", categories:[\"a\",\"b\",\"c\"], values:[30,20,5]", ""},
+                {"type:\"gauge\", values:[40]", ""},
+                {"type:\"sparkline\", values:[1,3,2,5,4]", ""},
+                {"type:\"histogram\", bins:3", "series(values:[1,2,2,3,3,3,4,5])"},
+                {"type:\"waterfall\", categories:[\"s\",\"u\",\"d\"], totals:[0]", "series(values:[10,5,-3])"},
+                {"categories:[\"a\",\"b\"]", "box(median:[5,6], q1:[4,5], q3:[7,8], low:[2,3], high:[9,10])"},
+                {"categories:[\"a\",\"b\"]", "candle(open:[1,2], high:[3,4], low:[0,1], close:[2,1])"},
+                {"csv: \"x,a,b\\n1,2,3\\n2,3,1\\n3,5,2\"", ""},
+        };
+        BufferedImage blank = render("page { }", null);
+        int blankColors = distinctColors(blank);
+        for (String[] c : cases) {
+            String deck = chart(c[0], c[1]);
+            List<String> warnings = new ArrayList<>();
+            BufferedImage a = render(deck, warnings);
+            BufferedImage b = render(deck, null);
+            assertTrue(distinctColors(a) > blankColors + 3, "draws something: " + deck);
+            assertArrayEquals(a.getRGB(0, 0, 600, 400, null, 0, 600), b.getRGB(0, 0, 600, 400, null, 0, 600), "repeatable: " + deck);
+            assertTrue(warnings.isEmpty(), deck + " -> " + warnings);
+        }
+    }
+
+    @Test
+    void functionSeriesAreSampledOverTheirRange() {
+        BufferedImage with = render(chart("", "line(f(x): \"x*x\", range:[-2,2], samples: 30)"), null);
+        BufferedImage none = render(chart("", ""), null);
+        assertTrue(distinctColors(with) > distinctColors(none));
+    }
+
+    @Test
+    void plot2dStillWorksThroughTheChartLayerAndKeepsItsJFreeChartOption() {
+        String deck = "page { plot2d(position: (2,2), size: (96,96), x: dtimes(-3, 3, 50)) { curve { f(x): sin(x) title: 'sin' } } }";
+        String old = "page { plot2d(position: (2,2), size: (96,96), engine: \"jfreechart\", x: dtimes(-3, 3, 50)) { curve { f(x): sin(x) title: 'sin' } } }";
+        BufferedImage a = render(deck, null);
+        BufferedImage b = render(old, null);
+        int blank = distinctColors(render("page { }", null));
+        assertTrue(distinctColors(a) > blank + 3);
+        assertTrue(distinctColors(b) > blank + 3);
+        assertFalse(java.util.Arrays.equals(a.getRGB(0, 0, 600, 400, null, 0, 600), b.getRGB(0, 0, 600, 400, null, 0, 600)), "the two engines draw differently");
+    }
+}

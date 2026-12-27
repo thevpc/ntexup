@@ -51,7 +51,8 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
         builderContext.id(NTxNodeType.CONNECTOR)
                 .parseParam().matchesAnyNonPair().storeFirstMissingName(NTxPropName.FROM, NTxPropName.TO).then()
                 .parseParam().matchesNamedPair(NTxPropName.FROM, NTxPropName.TO, "via", "bend-radius",
-                        NTxPropName.START_ARROW, NTxPropName.END_ARROW, "arrow", "label", "flow", "route", "edge-gap", "avoid-gap").then()
+                        NTxPropName.START_ARROW, NTxPropName.END_ARROW, "arrow", "label", "flow", "route", "edge-gap", "avoid-gap",
+                        "protocol", "port", "bandwidth", "encrypted", "bidirectional", "state").then()
                 .initializeNodeAction((node, bctx) -> node.setProperty(NTxPropName.LAYOUT, NElement.ofString("none")))
                 .renderComponent(this::renderMain);
     }
@@ -109,7 +110,8 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
         List<NTxPoint2D> pts = NTxConnectorRouting.route(route, anchors, bendRadius);
 
         NTxGraphics g = ctx.graphics();
-        Paint linePaint = ctx.getLineColor(true);
+        java.awt.Color sugarColor = NTxLinkSugar.color(ctx);
+        Paint linePaint = sugarColor != null ? sugarColor : ctx.getLineColor(true);
         NtxElement2DPrimitive primitive;
         if (pts.size() > 2) {
             NtxElement2DPolyline polyline = (NtxElement2DPolyline) NTxElement2DFactory.polyline(pts.toArray(new NTxPoint2D[0]));
@@ -121,13 +123,19 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
             primitive = line;
         }
         g.draw2D(primitive
-                .setLineStroke(g.createStroke(ctx.getStroke()))
+                .setLineStroke(linkStroke(ctx, g))
                 .setLinePaint(linePaint));
 
         NTxRoutedPath path = new NTxPolylineRoutedPath(pts);
-        NTxLabelDecorator.draw(ctx, g, path);
+        NTxLabelDecorator.draw(ctx, g, path, NTxLinkSugar.fits(ctx, path) ? NTxLinkSugar.label(ctx) : null);
+        if (path.length() > ctx.sizeRef().getRootHeight() * 0.04) {
+            NTxLinkSugar.drawLock(ctx, g, path, linePaint instanceof java.awt.Color lc ? lc : null);
+        }
         NTxFlow flow = NTxFlow.resolve(ctx);
         if (flow != null) {
+            if (flow.color == null && sugarColor != null) {
+                flow.color = sugarColor;
+            }
             NTxFlowDecorator.draw(ctx, g, path, flow);
         }
         dumpConnector(ctx, from, to, fromAnchor, toAnchor, anchors, route, pts, flow);
@@ -393,6 +401,13 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
         return new NTxPoint2D(q.getX(), q.getY());
     }
 
+    private static java.awt.Stroke linkStroke(NTxRendererContext ctx, NTxGraphics g) {
+        if (NTxLinkSugar.dashed(ctx)) {
+            return g.createStroke(NElement.ofString("dashed(width:1.6)"));
+        }
+        return g.createStroke(ctx.getStroke());
+    }
+
     private void applyArrows(NTxRendererContext ctx, NtxElement2DPolyline polyline) {
         NTxArrow[] arrows = resolveArrows(ctx);
         polyline.setStartArrow(arrows[0]);
@@ -416,6 +431,9 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
             if (end == null) {
                 end = arrow;
             }
+        }
+        if (end != null && start == null && NTxLinkSugar.bidirectional(ctx)) {
+            start = end;
         }
         return new NTxArrow[]{start, end};
     }

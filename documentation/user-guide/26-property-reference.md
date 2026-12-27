@@ -198,3 +198,15 @@ A plot waiting on a solver shows this label by itself. In `show`, a corner badge
 | `documentLine` | line color |
 | `documentTitle` / `documentSubtitle` / `documentAuthor` / `documentDate` / `documentVersion` | cover metadata |
 | `documentShowRunningTasks` | `false` hides the running-tasks badge in `show` |
+
+## Architecture and network properties
+
+| Property | On | Meaning |
+|---|---|---|
+| `zone` | any graph vertex | name of the zone box the vertex belongs to |
+| `kind`, `state`, `then-state`, `then-step`, `badge`, `sublabel`, `encrypted`, `accent` | `node` | stencil, state ring and decorations |
+| `protocol`, `port`, `bandwidth`, `encrypted`, `bidirectional`, `state` | `connector` | link vocabulary (label, colour, padlock, arrows, dashed when down) |
+| `shape`, `once` | `flow` | marker shape (`packet`, `square`, `diamond`, `arrow`, `circle`); one crossing per click |
+| `graph-layout: star` | `graph` | hub-and-spoke layout |
+
+See [Architecture and network diagrams](31-architecture-diagrams.md).

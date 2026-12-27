@@ -60,6 +60,7 @@
 
     <dependencies>
         <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-api</artifactId><version>1.2.0.0</version></dependency>
+        <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-extension-chart</artifactId><version>1.2.0.0</version></dependency>
         <dependency><groupId>org.jfree</groupId><artifactId>jfreechart</artifactId><version>1.5.5</version></dependency>
     </dependencies>
     <build>

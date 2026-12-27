@@ -24,6 +24,8 @@ public class NTxFlow {
     public Paint color = null;
     public String shape = "circle";
     public boolean staticHide = false;
+    /** Plays once per click group (a packet crossing a link) instead of looping. */
+    public boolean once = false;
 
     static NTxFlow resolve(NTxRendererContext ctx) {
         // The expression environment also defines a variable named "static".
@@ -66,6 +68,8 @@ public class NTxFlow {
                         f.color = NTxValue.of(val).asPaint().orNull();
                     } else if ("shape".equals(key)) {
                         f.shape = val.asStringValue().orNull();
+                    } else if ("once".equals(key)) {
+                        f.once = val.isBoolean() ? val.asBooleanValue().orElse(true) : true;
                     } else if ("static".equals(key)) {
                         String s = val.asStringValue().orNull();
                         if ("hide".equalsIgnoreCase(s)) {
@@ -78,7 +82,9 @@ public class NTxFlow {
                     }
                 } else if (ce.isAnyString()) {
                     String s = ce.asStringValue().orNull();
-                    if ("reverse".equalsIgnoreCase(s)) {
+                    if ("once".equalsIgnoreCase(s)) {
+                        f.once = true;
+                    } else if ("reverse".equalsIgnoreCase(s)) {
                         f.reverse = true;
                     } else if ("static-hide".equalsIgnoreCase(s)) {
                         f.staticHide = true;
@@ -110,6 +116,9 @@ public class NTxFlow {
         }
         if (color != null) {
             ob.add("color", NElement.of(colorString(color)));
+        }
+        if (once) {
+            ob.add("once", NElement.of(true));
         }
         if (staticHide) {
             ob.add("staticHide", NElement.of(true));

@@ -64,6 +64,9 @@
         <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-extension-shapes2d</artifactId><version>1.2.0.0</version></dependency>
         <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-extension-shapes3d</artifactId><version>1.2.0.0</version></dependency>
         <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-extension-plot2d</artifactId><version>1.2.0.0</version></dependency>
+        <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-extension-chart</artifactId><version>1.2.0.0</version></dependency>
+        <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-extension-architecture</artifactId><version>1.2.0.0</version></dependency>
+        <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-extension-circuit</artifactId><version>1.2.0.0</version></dependency>
         <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-extension-scoreboard</artifactId><version>1.2.0.0</version></dependency>
         <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-extension-latex</artifactId><version>1.2.0.0</version></dependency>
         <dependency><groupId>net.thevpc.ntexup</groupId><artifactId>ntexup-extension-text</artifactId><version>1.2.0.0</version></dependency>

@@ -19,7 +19,7 @@ import java.util.Locale;
  */
 public final class NTxGraphLayout {
     public enum Mode {
-        HIERARCHICAL, ORTHOGONAL, CIRCULAR;
+        HIERARCHICAL, ORTHOGONAL, CIRCULAR, STAR;
 
         public static Mode parse(String s) {
             if (s == null) {
@@ -33,6 +33,10 @@ public final class NTxGraphLayout {
                 case "cycle":
                 case "circle":
                     return CIRCULAR;
+                case "star":
+                case "hub":
+                case "hub-and-spoke":
+                    return STAR;
                 case "hierarchical":
                 case "layered":
                 case "":
@@ -127,6 +131,14 @@ public final class NTxGraphLayout {
      */
     public static Result layout(int n, int[] from, int[] to, Mode mode, Direction dir,
                                 double nodeW, double nodeH, double gapX, double gapY) {
+        return layout(n, from, to, mode, dir, nodeW, nodeH, gapX, gapY, null);
+    }
+
+    /**
+     * @param group per vertex a group id (members of a group end up side by side in their layer) or -1; may be null
+     */
+    public static Result layout(int n, int[] from, int[] to, Mode mode, Direction dir,
+                                double nodeW, double nodeH, double gapX, double gapY, int[] group) {
         int m = from.length;
         // direction RIGHT/LEFT is DOWN/UP on swapped axes
         boolean horizontal = dir == Direction.RIGHT || dir == Direction.LEFT;
@@ -142,7 +154,16 @@ public final class NTxGraphLayout {
             circular(r, n, from, to, nodeW, nodeH, Math.max(gapX, gapY));
             return r;
         }
+        if (mode == Mode.STAR) {
+            star(r, n, from, to, nodeW, nodeH, Math.max(gapX, gapY));
+            return r;
+        }
         List<List<Integer>> layers = layers(n, from, to);
+        if (group != null) {
+            for (List<Integer> layer : layers) {
+                clusterByGroup(layer, group);
+            }
+        }
         double maxCount = 0;
         for (List<Integer> l : layers) {
             maxCount = Math.max(maxCount, l.size());
@@ -150,14 +171,29 @@ public final class NTxGraphLayout {
         double rowWidth = maxCount * w + (maxCount - 1) * gx;
         double[] px = new double[n];
         double[] py = new double[n];
-        for (int li = 0; li < layers.size(); li++) {
-            List<Integer> layer = layers.get(li);
-            double lw = layer.size() * w + (layer.size() - 1) * gx;
-            double start = (rowWidth - lw) / 2;
-            for (int k = 0; k < layer.size(); k++) {
-                int v = layer.get(k);
-                px[v] = start + k * (w + gx) + w / 2;
-                py[v] = li * (h + gy) + h / 2;
+        boolean banded = false;
+        if (group != null) {
+            for (int gv : group) {
+                banded |= gv >= 0;
+            }
+        }
+        if (banded) {
+            rowWidth = placeInBands(layers, group, w, gx, px);
+            for (int li = 0; li < layers.size(); li++) {
+                for (int v : layers.get(li)) {
+                    py[v] = li * (h + gy) + h / 2;
+                }
+            }
+        } else {
+            for (int li = 0; li < layers.size(); li++) {
+                List<Integer> layer = layers.get(li);
+                double lw = layer.size() * w + (layer.size() - 1) * gx;
+                double start = (rowWidth - lw) / 2;
+                for (int k = 0; k < layer.size(); k++) {
+                    int v = layer.get(k);
+                    px[v] = start + k * (w + gx) + w / 2;
+                    py[v] = li * (h + gy) + h / 2;
+                }
             }
         }
         double totalW = rowWidth;
@@ -229,6 +265,117 @@ public final class NTxGraphLayout {
         }
         r.width = 2 * radius + nodeW;
         r.height = 2 * radius + nodeH;
+    }
+
+    /**
+     * Gives every zone its own band across the layers, so a zone box never covers a vertex of another zone. Bands are
+     * ordered by the average position of their members; the vertices without a zone share one band. Returns the width.
+     */
+    private static double placeInBands(List<List<Integer>> layers, int[] group, double w, double gx, double[] px) {
+        int bandCount = 0;
+        for (int gv : group) {
+            bandCount = Math.max(bandCount, gv + 1);
+        }
+        int none = bandCount;
+        bandCount++;
+        double[] sum = new double[bandCount];
+        int[] cnt = new int[bandCount];
+        int[] width = new int[bandCount];
+        for (List<Integer> layer : layers) {
+            int[] inLayer = new int[bandCount];
+            for (int k = 0; k < layer.size(); k++) {
+                int v = layer.get(k);
+                int b = group[v] >= 0 ? group[v] : none;
+                sum[b] += (double) k / Math.max(1, layer.size() - 1);
+                cnt[b]++;
+                inLayer[b]++;
+            }
+            for (int b = 0; b < bandCount; b++) {
+                width[b] = Math.max(width[b], inLayer[b]);
+            }
+        }
+        Integer[] order = new Integer[bandCount];
+        for (int b = 0; b < bandCount; b++) {
+            order[b] = b;
+        }
+        java.util.Arrays.sort(order, (a, b) -> Double.compare(cnt[a] == 0 ? 1e9 : sum[a] / cnt[a], cnt[b] == 0 ? 1e9 : sum[b] / cnt[b]));
+        double[] start = new double[bandCount];
+        double x = 0;
+        for (int b : order) {
+            if (width[b] == 0) {
+                continue;
+            }
+            start[b] = x;
+            x += width[b] * (w + gx);
+        }
+        for (List<Integer> layer : layers) {
+            int[] used = new int[bandCount];
+            for (int v : layer) {
+                int b = group[v] >= 0 ? group[v] : none;
+                px[v] = start[b] + used[b] * (w + gx) + w / 2;
+                used[b]++;
+            }
+        }
+        return Math.max(w, x - gx);
+    }
+
+    /** Hub (the vertex with most edges, first on ties) in the middle, the others on a circle in declaration order. */
+    private static void star(Result r, int n, int[] from, int[] to, double nodeW, double nodeH, double gap) {
+        int[] degree = new int[n];
+        for (int e = 0; e < from.length; e++) {
+            degree[from[e]]++;
+            degree[to[e]]++;
+        }
+        int hub = 0;
+        for (int v = 1; v < n; v++) {
+            if (degree[v] > degree[hub]) {
+                hub = v;
+            }
+        }
+        int others = n - 1;
+        double chord = Math.hypot(nodeW, nodeH) + gap;
+        double radius = others == 0 ? 0 : Math.max(chord / (2 * Math.sin(Math.PI / Math.max(3, others))), Math.max(nodeW, nodeH) * 1.4);
+        double cx = radius + nodeW / 2;
+        double cy = radius + nodeH / 2;
+        r.x[hub] = cx;
+        r.y[hub] = cy;
+        int k = 0;
+        for (int v = 0; v < n; v++) {
+            if (v == hub) {
+                continue;
+            }
+            double angle = -Math.PI / 2 + 2 * Math.PI * k / Math.max(1, others);
+            r.x[v] = cx + radius * Math.cos(angle);
+            r.y[v] = cy + radius * Math.sin(angle);
+            k++;
+        }
+        r.width = 2 * radius + nodeW;
+        r.height = 2 * radius + nodeH;
+    }
+
+    /** Makes the members of each group contiguous in the layer, keeping the order of first appearance. */
+    private static void clusterByGroup(List<Integer> layer, int[] group) {
+        List<Integer> out = new ArrayList<>();
+        boolean[] taken = new boolean[layer.size()];
+        for (int i = 0; i < layer.size(); i++) {
+            if (taken[i]) {
+                continue;
+            }
+            int g = group[layer.get(i)];
+            out.add(layer.get(i));
+            taken[i] = true;
+            if (g < 0) {
+                continue;
+            }
+            for (int j = i + 1; j < layer.size(); j++) {
+                if (!taken[j] && group[layer.get(j)] == g) {
+                    out.add(layer.get(j));
+                    taken[j] = true;
+                }
+            }
+        }
+        layer.clear();
+        layer.addAll(out);
     }
 
     /** Vertices in depth first order from each unvisited vertex in declaration order, following edge order. */

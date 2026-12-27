@@ -56,7 +56,12 @@ public class NTxPlot2DBuilder implements NTxNodeBuilder {
             //model itself would be lost in a dump: contribute it explicitly
             renderDump.dump(rendererContext, "model", toDumpElement(drawContext));
         }
-        NTxJFreeChartHelper.drawCurves(node, rendererContext, drawContext);
+        String engine = net.thevpc.ntexup.api.eval.NTxValue.of(rendererContext.computePropertyValue("engine").orNull()).asStringOrName().orElse("native");
+        if ("jfreechart".equalsIgnoreCase(engine)) {
+            NTxJFreeChartHelper.drawCurves(node, rendererContext, drawContext);
+        } else {
+            NTxChartBridge.draw(rendererContext, drawContext);
+        }
     }
 
     static NElement toDumpElement(NTxDrawContext dc) {

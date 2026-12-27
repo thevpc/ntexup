@@ -22,7 +22,9 @@ public class NtxGraphics3DImpl implements NtxGraphics3D {
     private final NTxGraphics graphics;
     private final NTxRendererContext rendererContext;
     private NTxMatrix3D transform3D = NTxMatrix3D.identity();
-    private final NTxLight3DImpl light3D = new NTxLight3DImpl();
+    private NTxLight3D light3D = new NTxLight3DImpl();
+    private boolean raster;
+    private final RasterPass.Options rasterOptions = new RasterPass.Options();
     private NTxCamera3D camera = NTxCamera3DImpl.defaultCamera();
     private NTx3DMesh mesh = new DefaultNTx3DMesh();
     private double viewportWidth = -1;
@@ -535,6 +537,11 @@ public class NtxGraphics3DImpl implements NtxGraphics3D {
                 list.add(c);
             }
         }
+        if (raster && viewportWidth > 0 && viewportHeight > 0) {
+            drawRaster(list, origin);
+            setMesh(oldMesh);
+            return;
+        }
         DrawCommand[] commands = DepthSorter.sort(list);
         computeProjection(ext[0], ext[1], ext[2], ext[3]);
         for (DrawCommand cmd : commands) {
@@ -568,6 +575,29 @@ public class NtxGraphics3DImpl implements NtxGraphics3D {
         projectionCenterY = oldCenterY;
     }
 
+
+    private void drawRaster(java.util.List<DrawCommand> list, NTxPoint2D origin) {
+        Graphics2D g2 = graphics.graphics2D();
+        java.awt.geom.AffineTransform at = g2.getTransform();
+        double devScale = Math.sqrt(Math.abs(at.getDeterminant()));
+        if (!(devScale > 0) || !Double.isFinite(devScale)) {
+            devScale = 1;
+        }
+        RasterPass pass = new RasterPass(rasterOptions, camera, (cmd, pts) -> applyTransform(pts, cmd));
+        RasterPass.Output out = pass.render(list, origin, viewportWidth, viewportHeight, devScale, graphics);
+        if (out == null) {
+            return;
+        }
+        java.awt.geom.AffineTransform place = new java.awt.geom.AffineTransform();
+        place.translate(out.x(), out.y());
+        place.scale(out.w() / out.image().getWidth(), out.h() / out.image().getHeight());
+        Object oldInterp = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2.drawImage(out.image(), place, null);
+        if (oldInterp != null) {
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldInterp);
+        }
+    }
 
     public NTxMatrix3D getTransform3D() {
         return transform3D;
@@ -1016,6 +1046,36 @@ public class NtxGraphics3DImpl implements NtxGraphics3D {
 
     @Override
     public NTxLight3D setLight3D(NTxLight3D light3D) {
-        return light3D;
+        this.light3D = light3D == null ? new NTxLight3DImpl() : light3D;
+        return this.light3D;
+    }
+
+    /** Switches between the vector painter (default) and the z-buffer rasterizer. */
+    public NtxGraphics3DImpl setRaster(boolean raster) {
+        this.raster = raster;
+        return this;
+    }
+
+    public boolean isRaster() {
+        return raster;
+    }
+
+    /** Rasterizer options: quality (1 draft .. 3 high), ambient light, smooth shading, field of view, lights, highlights. */
+    public NtxGraphics3DImpl configureRaster(int quality, double ambient, boolean smooth, double fovDegrees, NTxVector3D lightWorld,
+                                             NTxPoint3D pointLight, double pointIntensity, double specular, double shininess, boolean edges) {
+        if (lightWorld != null) {
+            setLight3D(new NTxLight3DImpl().setOrientation(lightWorld));
+        }
+        rasterOptions.edges = edges;
+        rasterOptions.quality = quality;
+        rasterOptions.ambient = Math.max(0, Math.min(1, ambient));
+        rasterOptions.smooth = smooth;
+        rasterOptions.fovDegrees = fovDegrees;
+        rasterOptions.lightWorld = lightWorld;
+        rasterOptions.pointLight = pointLight;
+        rasterOptions.pointIntensity = pointIntensity;
+        rasterOptions.specular = specular;
+        rasterOptions.shininess = Math.max(1, shininess);
+        return this;
     }
 }

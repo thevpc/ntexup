@@ -100,6 +100,9 @@
         <module>extensions/ntexup-extension-shapes2d</module>
         <module>extensions/ntexup-extension-shapes3d</module>
         <module>extensions/ntexup-extension-plot2d</module>
+        <module>extensions/ntexup-extension-chart</module>
+        <module>extensions/ntexup-extension-architecture</module>
+        <module>extensions/ntexup-extension-circuit</module>
         <module>extensions/ntexup-extension-latex</module>
         <module>extensions/ntexup-extension-presenters</module>
         <module>extensions/ntexup-extension-progress</module>

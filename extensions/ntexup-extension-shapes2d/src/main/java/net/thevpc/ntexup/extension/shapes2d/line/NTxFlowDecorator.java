@@ -125,6 +125,17 @@ public class NTxFlowDecorator {
         double period = traversalPeriod(flow.period, flow.speed,
                 lengthInPageUnits(path, pixelsPerUnitX(ctx), pixelsPerUnitY(ctx)));
         double elapsed = computeElapsedSeconds(ctx);
+        double local = 0;
+        // one-shot packets play only at full motion; reduced motion and static output show them mid-flight
+        if (anim && flow.once && net.thevpc.ntexup.api.renderer.NTxReveal.motion(ctx) != net.thevpc.ntexup.api.renderer.NTxReveal.Motion.FULL) {
+            anim = false;
+        }
+        if (flow.once && anim) {
+            local = net.thevpc.ntexup.api.renderer.NTxReveal.localSeconds(ctx);
+            if (local < 0) {
+                return;
+            }
+        }
         int count = Math.max(1, flow.count);
         Paint paint = flow.color != null ? flow.color : ctx.getLineColor(true);
         Color baseColor = paint instanceof Color ? (Color) paint : Color.BLACK;
@@ -146,7 +157,18 @@ public class NTxFlowDecorator {
         Color oldColor = g.getColor();
         for (int i = 0; i < count; i++) {
             double u = phase(elapsed, period, i, count, flow.reverse);
-            if (!anim) {
+            if (flow.once) {
+                // one crossing per click: the packets leave one after the other and are gone at the far end
+                double t = anim ? local / period - (double) i / count : (0.5 + i) / count;
+                if (!anim) {
+                    u = flow.reverse ? 1.0 - t : t;
+                } else {
+                    if (t < 0 || t >= 1) {
+                        continue;
+                    }
+                    u = flow.reverse ? 1.0 - t : t;
+                }
+            } else if (!anim) {
                 //A static frame shows the train mid-flight rather than one dot parked
                 //at each anchor, so a PDF export keeps all `count` particles visible.
                 u = (u + 0.5 / count) % 1.0;
@@ -157,10 +179,10 @@ public class NTxFlowDecorator {
             }
             int a = (int) Math.max(0, Math.min(255, Math.round(baseColor.getAlpha() * alpha)));
             drawParticle(g, path, len, inset + u * span, travel, size,
-                    new Color(baseColor.getRed(), baseColor.getGreen(), baseColor.getBlue(), a));
+                    new Color(baseColor.getRed(), baseColor.getGreen(), baseColor.getBlue(), a), flow.shape);
         }
         g.setColor(oldColor);
-        if (anim) {
+        if (anim && (!flow.once || local < period * (1 + (double) (count - 1) / count))) {
             ctx.requestAnimationFrame(true);
         }
     }
@@ -178,9 +200,13 @@ public class NTxFlowDecorator {
      * a single fill so the overlapping shapes cannot band where their alpha stacks.
      */
     private static void drawParticle(NTxGraphics g, NTxRoutedPath path, double len,
-                                     double head, double travel, double size, Color color) {
+                                     double head, double travel, double size, Color color, String shape) {
         g.setColor(color);
         NTxPoint2D p = path.pointAt(head);
+        if (shape != null && !"circle".equals(shape) && !"dot".equals(shape)) {
+            fillMarker(g, path, head, travel, size, shape, p);
+            return;
+        }
         //fill(Shape) rather than fillOval: the oval primitive truncates to whole pixels,
         //so a moving dot snapped between integer positions and sat up to a pixel off the
         //line it rides on.
@@ -218,5 +244,58 @@ public class NTxFlowDecorator {
         }
         ribbon.closePath();
         g.fill(ribbon);
+    }
+
+    /**
+     * Non-round markers: {@code square}, {@code diamond}, {@code packet} (rounded square, a little larger),
+     * {@code arrow} (points along the direction of travel). They carry no trail.
+     */
+    static void fillMarker(NTxGraphics g, NTxRoutedPath path, double head, double travel, double size, String shape, NTxPoint2D p) {
+        java.awt.Shape marker;
+        switch (shape) {
+            case "square":
+                marker = new java.awt.geom.Rectangle2D.Double(p.x - size, p.y - size, size * 2, size * 2);
+                break;
+            case "packet": {
+                double h = size * 1.3;
+                marker = new java.awt.geom.RoundRectangle2D.Double(p.x - h, p.y - h * 0.8, h * 2, h * 1.6, h * 0.6, h * 0.6);
+                break;
+            }
+            case "diamond": {
+                Path2D.Double d = new Path2D.Double();
+                d.moveTo(p.x, p.y - size * 1.3);
+                d.lineTo(p.x + size * 1.3, p.y);
+                d.lineTo(p.x, p.y + size * 1.3);
+                d.lineTo(p.x - size * 1.3, p.y);
+                d.closePath();
+                marker = d;
+                break;
+            }
+            case "arrow": {
+                NTxPoint2D ahead = path.pointAt(Math.min(path.length(), head + travel * size));
+                NTxPoint2D behind = path.pointAt(Math.max(0, head - travel * size));
+                double dx = ahead.x - behind.x;
+                double dy = ahead.y - behind.y;
+                double n = Math.hypot(dx, dy);
+                if (n < 1e-9) {
+                    dx = travel;
+                    dy = 0;
+                    n = 1;
+                }
+                dx /= n;
+                dy /= n;
+                Path2D.Double a = new Path2D.Double();
+                a.moveTo(p.x + dx * size * 1.6, p.y + dy * size * 1.6);
+                a.lineTo(p.x - dx * size - dy * size, p.y - dy * size + dx * size);
+                a.lineTo(p.x - dx * size * 0.4, p.y - dy * size * 0.4);
+                a.lineTo(p.x - dx * size + dy * size, p.y - dy * size - dx * size);
+                a.closePath();
+                marker = a;
+                break;
+            }
+            default:
+                marker = new Ellipse2D.Double(p.x - size, p.y - size, size * 2, size * 2);
+        }
+        g.fill(marker);
     }
 }

@@ -277,6 +277,8 @@ public class NTxPropName {
     public static final String LAYOUT = "layout";
     /** Positive group number advanced by the presentation's Next action. */
     public static final String REVEAL_STEP = "reveal-step";
+    /** Name of the architecture zone a graph vertex belongs to. */
+    public static final String ZONE = "zone";
     /** Seconds after page entry or the activation of a reveal group. */
     public static final String REVEAL_AFTER = "reveal-after";
     /** Seconds over which the component is uncovered from left to right. */
