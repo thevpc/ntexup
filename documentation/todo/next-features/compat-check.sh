@@ -12,7 +12,8 @@ REF="$HERE/compat-reference.md5"
 
 echo "== engine"; (cd "$ENGINE" && mvn -o -q install -DskipTests)
 echo "== extensions"; (cd "$EXT" && mvn -o -q install -DskipTests)
-rm -rf "$HOME"/.cache/nuts/ws/default-workspace/repos/maven/*/id/net/thevpc/ntexup
+rm -rf "$HOME"/.cache/nuts/ws/default-workspace/repos/maven/*/id/net/thevpc/ntexup "$HOME"/.local/share/nuts/lib/ws/default-workspace/id/net/thevpc/ntexup
+nuts -y install net.thevpc.ntexup:ntexup#1.2.0.0 </dev/null >/dev/null 2>&1 || { echo "cannot install ntexup from ~/.m2"; exit 3; }
 # Baseline findings (2026-12-27, not caused by engine work):
 #  - importing an extension by full id before shapes3d breaks scene3d (NoClassDefFoundError), so the copy
 #    below injects import("shapes3d") first;
