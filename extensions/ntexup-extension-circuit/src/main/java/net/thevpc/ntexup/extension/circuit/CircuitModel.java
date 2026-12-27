@@ -224,6 +224,12 @@ final class CircuitModel {
             p.closed = e.closed;
             p.toggles = e.toggles;
         }
+        double thenAt = num(ctx, d, "then-at", Double.NaN);
+        if (!Double.isNaN(thenAt) && d.props.containsKey("then-value")) {
+            e.changeTimes = new double[]{thenAt};
+            e.changeValues = new double[]{num(ctx, d, "then-value", e.value)};
+            p.valueText = (p.valueText == null ? Circuit.format(e.value) : p.valueText) + " → " + Circuit.format(e.changeValues[0]) + " @" + Circuit.format(thenAt) + "s";
+        }
         e.wave = wave(ctx, d, e.value);
         e.acMag = num(ctx, d, "ac", 0);
         for (String key : new String[]{"is", "n", "vz", "bf", "br", "k", "vth", "lambda", "gain", "vsat", "ron", "roff"}) {

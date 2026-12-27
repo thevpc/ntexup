@@ -23,6 +23,20 @@ public final class Element {
     /** switches: times at which the state flips, starting from {@code closed} */
     public boolean closed;
     public double[] toggles = new double[0];
+    /** what-if: from each time on, the element has the paired value (resistors, sources, potentiometers, lamps) */
+    public double[] changeTimes = new double[0];
+    public double[] changeValues = new double[0];
+
+    /** The element's value at time {@code t}, after any what-if change. */
+    public double valueAt(double t) {
+        double v = value;
+        for (int i = 0; i < changeTimes.length; i++) {
+            if (t >= changeTimes[i]) {
+                v = changeValues[i];
+            }
+        }
+        return v;
+    }
 
     public Element(String name, Type type, int... pins) {
         this.name = name;

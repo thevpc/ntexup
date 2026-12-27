@@ -188,8 +188,7 @@ public final class Simulator {
             Element e = c.elements.get(k);
             int p = e.pins[0], q = e.pins.length > 1 ? e.pins[1] : 0;
             switch (e.type) {
-                case RESISTOR, LAMP -> cond(a, p, q, 1.0 / Math.max(1e-9, e.value));
-                case POT -> cond(a, p, q, 1.0 / Math.max(1e-9, e.value));
+                case RESISTOR, LAMP, POT -> cond(a, p, q, 1.0 / Math.max(1e-9, e.valueAt(t)));
                 case CAPACITOR -> {
                     if (prev != null && prev.dc) {
                         // start from zero: hold the capacitor at 0 V for the first point
@@ -206,7 +205,7 @@ public final class Simulator {
                 }
                 case SWITCH -> cond(a, p, q, e.closedAt(t) ? 1.0 / e.param("ron", 1e-3) : 1.0 / e.param("roff", 1e9));
                 case ISOURCE -> {
-                    double i = e.wave == null ? e.value : e.wave.at(t);
+                    double i = e.wave == null ? e.valueAt(t) : e.wave.at(t);
                     cur(b, p, -i);
                     cur(b, q, i);
                 }
@@ -216,7 +215,7 @@ public final class Simulator {
                     g(a, q, br, -1);
                     g(a, br, p, 1);
                     g(a, br, q, -1);
-                    b[br - 1] += e.wave == null ? e.value : e.wave.at(t);
+                    b[br - 1] += e.wave == null ? e.valueAt(t) : e.wave.at(t);
                 }
                 case INDUCTOR -> {
                     int br = branchOf[k] + 1;
@@ -601,7 +600,7 @@ public final class Simulator {
                 double va = volt(x, p), vb = volt(x, q);
                 double[] ip = new double[e.pins.length];
                 switch (e.type) {
-                    case RESISTOR, LAMP, POT -> ip[0] = (va - vb) / Math.max(1e-9, e.value);
+                    case RESISTOR, LAMP, POT -> ip[0] = (va - vb) / Math.max(1e-9, e.valueAt(t));
                     case SWITCH -> ip[0] = (va - vb) * (e.closedAt(t) ? 1.0 / e.param("ron", 1e-3) : 1.0 / e.param("roff", 1e9));
                     case CAPACITOR -> {
                         if (s > 0) {
@@ -612,7 +611,7 @@ public final class Simulator {
                         ip[0] = carry.i[k];
                     }
                     case INDUCTOR, VSOURCE -> ip[0] = x[branchOf[k]];
-                    case ISOURCE -> ip[0] = e.wave == null ? e.value : e.wave.at(t);
+                    case ISOURCE -> ip[0] = e.wave == null ? e.valueAt(t) : e.wave.at(t);
                     case DIODE, LED, ZENER -> {
                         double is = e.param("is", e.type == Element.Type.LED ? 1e-18 : 1e-14), n = e.param("n", e.type == Element.Type.LED ? 2.0 : 1.0);
                         double vd = va - vb;

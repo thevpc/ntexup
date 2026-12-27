@@ -147,7 +147,7 @@ Children are series: `line`, `step`, `smooth`, `area`, `bar`, `scatter`, `box`, 
 | `labels` | text for each point |
 | `median`, `q1`, `q3`, `low`, `high` | box plot; `open`, `high`, `low`, `close` candlestick |
 
-Data may also come from `json: "[{x: 'a', u: 1, v: 3}, ...]"` or `json-file:` (an array of objects: the first key is the x axis or the categories, the other keys are series), from `table: [["x", "u"], ["a", 1], ...]` (first row is the header) or from CSV: `csv: "x,a,b\n1,2,3"` or `csv-file: "data.csv"` (first column is the x axis or the categories, other columns are series; `columns: [...]` picks some).
+Data may also come from `json: "[{x: 'a', u: 1, v: 3}, ...]"` or `json-file:` (an array of objects: the first key is the x axis or the categories, the other keys are series), from `table: [["x", "u"], ["a", 1], ...]` (first row is the header) or from a file or text of any of those kinds in one property: `file:`, `source:` (also `csv:`, `json:`, `table:`) take the data itself or the path of a file relative to the document, and the format comes from the extension (`.json`, `.csv`, `.tsv`, `.txt`) or the content. `scatter3d(data: "points.txt")` reads one `x y z` point per line. Or from CSV: `csv: "x,a,b\n1,2,3"` or `csv-file: "data.csv"` (first column is the x axis or the categories, other columns are series; `columns: [...]` picks some).
 
 ## Chart properties
 

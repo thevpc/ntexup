@@ -98,4 +98,19 @@ class TestCircuitDeck {
         BufferedImage blank = render("page { }", null);
         assertFalse(Arrays.equals(px(blank), px(img)));
     }
+
+    @Test
+    void highlightedNetsShowKirchhoffAndWhatIfChangesTheRun() {
+        int[] plain = px(render("page { " + rc("") + " }", null));
+        int[] lit = px(render("page { " + rc(", highlight: [\"in\"]") + " }", null));
+        assertFalse(Arrays.equals(plain, lit), "the highlighted net is drawn with its currents");
+        String base = "circuit(position:(2,2), size:(96,90), tstop: 4ms, static-at: 0.9) { vsource(name:\"V1\", value:10, at:(1,3), rot:90, nodes:(\"in\",\"0\"))"
+                + " resistor(name:\"R1\", value:\"1k\", at:(4,2), nodes:(\"in\",\"out\")) resistor(name:\"R2\", value:\"1k\"%s, at:(7,3), rot:90, nodes:(\"out\",\"0\")) ground(at:(4,4), nodes:(\"0\")) }";
+        int[] before = px(render("page { " + String.format(base, "") + " }", null));
+        int[] after = px(render("page { " + String.format(base, ", then-at: 1ms, then-value: \"3k\"") + " }", null));
+        assertFalse(Arrays.equals(before, after), "what-if: R2 changes at 1 ms");
+        List<String> w = new ArrayList<>();
+        render("page { " + rc(", cues: [2ms, 4ms], cue-highlight: [[\"in\"], [\"out\"]]") + " }", w);
+        assertTrue(w.isEmpty(), w.toString());
+    }
 }

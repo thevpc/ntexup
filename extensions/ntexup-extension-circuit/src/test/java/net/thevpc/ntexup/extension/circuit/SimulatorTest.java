@@ -232,4 +232,17 @@ class SimulatorTest {
         assertTrue(id > 3e-3 && id < 15e-3, "a few milliamps: " + id);
         assertTrue(s.v("a", 0) > 1.4 && s.v("a", 0) < 2.6, "LED drop " + s.v("a", 0));
     }
+
+    @Test
+    void aResistorThatChangesAtATimeMovesTheDivider() {
+        Circuit c = new Circuit();
+        source(c, "V1", Waveform.dc(10), "in", "0");
+        add(c, "R1", Type.RESISTOR, 1000, "in", "out");
+        Element r2 = add(c, "R2", Type.RESISTOR, 1000, "out", "0");
+        r2.changeTimes = new double[]{1e-3};
+        r2.changeValues = new double[]{3000};
+        Solution s = new Simulator(c).tran(2e-3, 1e-5, false);
+        assertEquals(5.0, s.v("out", s.indexAt(0.5e-3)), 1e-6);
+        assertEquals(7.5, s.v("out", s.indexAt(1.5e-3)), 1e-6);
+    }
 }

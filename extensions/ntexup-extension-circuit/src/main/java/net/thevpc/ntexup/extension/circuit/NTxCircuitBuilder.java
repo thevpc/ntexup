@@ -92,7 +92,12 @@ public class NTxCircuitBuilder implements NTxNodeBuilder {
         NTxPageScratch.put(ctx.session(), "circuit:", run);
         double clock = ctx.isAnimate() && NTxReveal.motion(ctx) == NTxReveal.Motion.FULL ? ctx.pageElapsedSeconds() : 0;
         boolean animate = ctx.isAnimate() && NTxReveal.motion(ctx) == NTxReveal.Motion.FULL;
-        int step = run.stepAt(clock, animate);
+        double[] cues = times(ctx, "cues");
+        int step = cues.length == 0 ? run.stepAt(clock, animate) : stepWithCues(ctx, run, cues, animate, clock);
+        int clicksReached = 0;
+        for (int i = 1; i <= cues.length && NTxReveal.reached(ctx, i); i++) {
+            clicksReached = i;
+        }
         ctx.renderDump().ifPresent(d -> {
             NObjectElementBuilder ob = NElement.ofObjectBuilder("circuit");
             ob.add("parts", NElement.ofInt(model.parts.size()));
@@ -126,10 +131,83 @@ public class NTxCircuitBuilder implements NTxNodeBuilder {
         look.colorByVoltage = "voltage".equalsIgnoreCase(NTxValue.of(ctx.computePropertyValue("wire-color").orNull()).asStringOrName().orElse("plain"));
         look.dots = flag(ctx, "current", true);
         look.fontScale = dbl(ctx, "font-scale", 1);
+        look.highlight.addAll(strings(ctx, "highlight"));
+        NElement ch = ctx.computePropertyValue("cue-highlight").orNull();
+        if (ch != null && clicksReached > 0) {
+            NElement ev = ctx.evalExpression(ch).orElse(ch);
+            List<NElement> lists = ev.isAnyArray() ? ev.asArray().get().children() : List.of();
+            if (clicksReached <= lists.size()) {
+                NElement one = lists.get(clicksReached - 1);
+                look.highlight.clear();
+                for (NElement n : one.isAnyArray() ? one.asArray().get().children() : List.of(one)) {
+                    look.highlight.add(NTxValue.of(n).asStringOrName().orElse(""));
+                }
+            }
+        }
         new CircuitPainter(model, run, look).paint(ctx.graphics().graphics2D(), new Rectangle2D.Double(b.minX(), b.minY(), b.widthX(), b.widthY()), step, clock, animate);
         if (animate && (run.timed() || true)) {
             ctx.requestAnimationFrame(true);
         }
+    }
+
+    private static List<String> strings(NTxRendererContext ctx, String name) {
+        NElement e = ctx.computePropertyValue(name).orNull();
+        List<String> out = new java.util.ArrayList<>();
+        if (e != null) {
+            NElement ev = ctx.evalExpression(e).orElse(e);
+            for (NElement i : ev.isAnyArray() ? ev.asArray().get().children() : List.of(ev)) {
+                out.add(NTxValue.of(i).asStringOrName().orElse(""));
+            }
+        }
+        return out;
+    }
+
+    private static double[] times(NTxRendererContext ctx, String name) {
+        NElement e = ctx.computePropertyValue(name).orNull();
+        if (e == null) {
+            return new double[0];
+        }
+        NElement ev = ctx.evalExpression(e).orElse(e);
+        List<NElement> items = ev.isAnyArray() ? ev.asArray().get().children() : ev.isAnyTuple() ? ev.asTuple().get().params() : List.of(ev);
+        double[] out = new double[items.size()];
+        for (int i = 0; i < out.length; i++) {
+            try {
+                out[i] = Circuit.parseElement(items.get(i));
+            } catch (RuntimeException ex) {
+                out[i] = 0;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * {@code cues: [2ms, 5ms]}: the run is cut into segments, each played after a click: the first from 0 to 2 ms
+     * (as the page shows), the next on the first click from 2 to 5 ms, then on the second click from 5 ms to {@code tstop}.
+     * Still output shows the busiest instant as usual.
+     */
+    private static int stepWithCues(NTxRendererContext ctx, CircuitRun run, double[] cues, boolean animate, double clock) {
+        if (!animate) {
+            return run.stepAt(0, false);
+        }
+        int n = cues.length;
+        int j = 0;
+        for (int i = 1; i <= n && NTxReveal.reached(ctx, i); i++) {
+            j = i;
+        }
+        double start = j == 0 ? 0 : cues[j - 1];
+        double end = j == n ? run.tstop : cues[j];
+        double segPlay = run.play / (n + 1);
+        double elapsed;
+        var life = ctx.pageLifecycle().orNull();
+        if (j == 0) {
+            elapsed = clock;
+        } else {
+            var steps = life == null ? null : life.revealSteps();
+            long ms = steps == null ? Long.MAX_VALUE : steps.elapsedMillis(j, life.showElapsedMillis());
+            elapsed = ms == Long.MAX_VALUE ? Double.MAX_VALUE : ms / 1000.0;
+        }
+        double t = start + Math.min(1, elapsed / segPlay) * (end - start);
+        return run.solution.indexAt(t);
     }
 
     private static String signature(CircuitModel m, double tstop, double dt, double play, boolean loop, double staticAt, boolean uic) {

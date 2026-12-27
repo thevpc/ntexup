@@ -318,7 +318,10 @@ final class ChartDefs {
 
     /** {@code csv: "text"} or {@code csv-file: "path"}: first column is x (or the categories), the others are series. */
     private static void loadCsv(NTxRendererContext ctx, ChartSpec spec, String defaultType, boolean timeX) {
-        CsvData fromOther = jsonOrTable(ctx);
+        CsvData fromOther = anySource(ctx);
+        if (fromOther == null) {
+            fromOther = jsonOrTable(ctx);
+        }
         String text = null;
         NElement inline = ev(ctx, prop(ctx, "csv"));
         if (inline != null) {
@@ -391,6 +394,55 @@ final class ChartDefs {
      * the other keys are series) or {@code table: [[header...], [row...], ...]}.
      */
     private static CsvData jsonOrTable(NTxRendererContext ctx) {
+        return jsonOrTableImpl(ctx);
+    }
+
+    /**
+     * One property for every source: {@code file:}, {@code source:}, {@code csv:}, {@code json:}, {@code table:} (and the older
+     * {@code csv-file:}, {@code json-file:}) take either the data itself or the path of a file (relative to the document);
+     * the format comes from the key or the extension ({@code .json}, {@code .csv}, {@code .tsv}, {@code .txt}) or the content.
+     */
+    private static CsvData anySource(NTxRendererContext ctx) {
+        for (String key : new String[]{"file", "source", "csv", "json", "table", "csv-file", "json-file", "data-file"}) {
+            NElement e = ev(ctx, prop(ctx, key));
+            if (e == null || !(e.isAnyString() || e.isName())) {
+                continue; // arrays (inline tables) are handled by jsonOrTable
+            }
+            String value = e.asStringValue().orElse("").strip();
+            if (value.isEmpty()) {
+                continue;
+            }
+            String text = value;
+            String name = key;
+            boolean inline = value.indexOf('\n') >= 0 || value.startsWith("[") || value.startsWith("{");
+            if (!inline) {
+                try {
+                    var path = ctx.resolvePath(e);
+                    text = path.readString();
+                    name = path.name().toLowerCase(Locale.ROOT);
+                } catch (Exception ex) {
+                    if (key.equals("csv") || key.equals("json")) {
+                        // a short inline csv such as "a,b" is not a path: fall through to the old readers
+                        continue;
+                    }
+                    ctx.log(NMsg.ofC("chart: cannot read %s: %s", value, ex.getMessage()).asWarning(), ctx.source());
+                    continue;
+                }
+            }
+            boolean json = name.endsWith(".json") || key.startsWith("json") || text.stripLeading().startsWith("[") || text.stripLeading().startsWith("{");
+            if (json) {
+                CsvData d = parseJson(ctx, text);
+                if (d != null) {
+                    return d;
+                }
+            } else {
+                return CsvData.parse(text.replace('\t', ','));
+            }
+        }
+        return null;
+    }
+
+    private static CsvData jsonOrTableImpl(NTxRendererContext ctx) {
         NElement table = ev(ctx, prop(ctx, "table"));
         if (table != null && table.isAnyArray()) {
             CsvData d = new CsvData();
@@ -426,6 +478,10 @@ final class ChartDefs {
         if (text == null) {
             return null;
         }
+        return parseJson(ctx, text);
+    }
+
+    private static CsvData parseJson(NTxRendererContext ctx, String text) {
         try {
             NElement root = net.thevpc.nuts.elem.NElementReader.ofTson().read(text);
             if (!root.isAnyArray()) {

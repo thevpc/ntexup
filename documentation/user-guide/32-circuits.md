@@ -46,12 +46,19 @@ Values accept engineering notation (`4.7k`, `100n`, `2meg`, `6ms`, `1µ`).
 | `static-at` | share of `tstop` shown in still output; by default the busiest instant (most current), so a printed page shows something moving |
 | `style: "iec"` | box resistors |
 | `values: false` | hide the part values |
+| `cues`, `highlight`, `cue-highlight` | see below |
 | `show-voltages` | net voltages next to the wires |
 | `wire-color: "voltage"` | wires coloured by their voltage |
 | `current: false` | no current dots |
 | `color`, `font-scale` | colour of the dots, size of the labels |
 
 Reduced motion and static output draw the still instant: direction arrows on the wires show the current direction there too.
+
+## What if, and one click at a time
+
+- `then-at: 1ms, then-value: "3k"` on a resistor, source or lamp changes its value during the run; the label shows `1k → 3k @1ms`.
+- `cues: [2ms, 5ms]` on the circuit cuts the run into segments, each played after a click (the first plays on its own). Without `cues` the whole run loops.
+- `highlight: ["out"]` draws a net emphasised with what each pin takes from it and the sum (Kirchhoff's current law); `cue-highlight: [["in"], ["out"]]` changes the highlighted nets at each click.
 
 ## Reading the results
 

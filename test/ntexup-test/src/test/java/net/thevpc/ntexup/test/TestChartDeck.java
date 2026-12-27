@@ -132,4 +132,25 @@ class TestChartDeck {
         // the log goes to the engine log; the layout listener sees only layout issues, so check that nothing throws and the page draws
         render("page { chart(position:(2,2), size:(8,8), categories:[\"a\"]) { line(values:[1]) } }", logs);
     }
+
+    @Test
+    void everySourceAcceptsAFileOrTheDataItself() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("chartsrc");
+        java.nio.file.Path csv = dir.resolve("d.csv"), json = dir.resolve("d.json"), tsv = dir.resolve("d.tsv"), pts = dir.resolve("p.txt");
+        java.nio.file.Files.writeString(csv, "x,u,v\na,1,3\nb,2,1\n");
+        java.nio.file.Files.writeString(json, "[{x:'a', u:1, v:3}, {x:'b', u:2, v:1}]");
+        java.nio.file.Files.writeString(tsv, "x\tu\tv\na\t1\t3\nb\t2\t1\n");
+        java.nio.file.Files.writeString(pts, "x y z\n1 2 3\n4 5 6\n");
+        BufferedImage inline = render(chart("categories:[\"a\",\"b\"]", "line(name:\"u\", values:[1,2]) line(name:\"v\", values:[3,1])"), null);
+        int[] want = inline.getRGB(0, 0, 600, 400, null, 0, 600);
+        for (String prop : new String[]{"file", "source", "csv", "csv-file", "data-file"}) {
+            assertArrayEquals(want, render(chart(prop + ": \"" + csv.toString().replace("\\", "/") + "\"", ""), null).getRGB(0, 0, 600, 400, null, 0, 600), prop + " with a csv file");
+        }
+        for (String prop : new String[]{"file", "json", "json-file"}) {
+            assertArrayEquals(want, render(chart(prop + ": \"" + json.toString().replace("\\", "/") + "\"", ""), null).getRGB(0, 0, 600, 400, null, 0, 600), prop + " with a json file");
+        }
+        assertArrayEquals(want, render(chart("file: \"" + tsv.toString().replace("\\", "/") + "\"", ""), null).getRGB(0, 0, 600, 400, null, 0, 600), "tsv");
+        BufferedImage scatter = render("page { scene3d(position:(5,5), size:(90,90), renderer:\"raster\") { scatter3d(size:(40,30,40), x-range:[0,10], y-range:[0,10], z-range:[0,10], data: \"" + pts.toString().replace("\\", "/") + "\") } }", null);
+        assertTrue(distinctColors(scatter) > distinctColors(render("page { }", null)) + 3, "scatter3d reads a file");
+    }
 }

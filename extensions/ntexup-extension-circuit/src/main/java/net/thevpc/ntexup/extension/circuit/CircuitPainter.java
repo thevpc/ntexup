@@ -32,6 +32,8 @@ final class CircuitPainter {
         boolean showVoltages;
         boolean colorByVoltage;
         boolean dots = true;
+        /** nets drawn emphasised, with the currents of their pins (Kirchhoff's current law) */
+        final java.util.Set<String> highlight = new java.util.HashSet<>();
         double fontScale = 1;
     }
 
@@ -216,6 +218,22 @@ final class CircuitPainter {
             Solution s = run.solution;
             step = Math.max(0, Math.min(step, s.steps() - 1));
             float wireW = (float) Math.max(1.2, u * 0.07);
+            // highlighted nets sit under the wires
+            for (Wire w : wires) {
+                if (look.highlight.contains(w.net)) {
+                    g.setColor(new Color(look.accent.getRed(), look.accent.getGreen(), look.accent.getBlue(), 70));
+                    g.setStroke(new BasicStroke(wireW * 4.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    Path2D.Double halo = new Path2D.Double();
+                    for (int i = 0; i < w.xs.length; i++) {
+                        if (i == 0) {
+                            halo.moveTo(ox + w.xs[i] * u, oy + w.ys[i] * u);
+                        } else {
+                            halo.lineTo(ox + w.xs[i] * u, oy + w.ys[i] * u);
+                        }
+                    }
+                    g.draw(halo);
+                }
+            }
             // wires
             for (Wire w : wires) {
                 Color c = look.ink;
@@ -261,6 +279,9 @@ final class CircuitPainter {
                 for (Wire w : wires) {
                     paintCurrent(g, w, ox, oy, u, step, animate);
                 }
+            }
+            for (String net : look.highlight) {
+                paintKcl(g, net, ox, oy, u, step, s);
             }
             if (look.showVoltages) {
                 paintVoltages(g, ox, oy, u, step, s);
@@ -403,6 +424,50 @@ final class CircuitPainter {
                 ty = cy - u * (reach + 0.12) + i * fm.getHeight();
             }
             g.drawString(t, (float) tx, (float) ty);
+        }
+    }
+
+    /** Beside a highlighted net: what each pin takes from it, and that it adds up to zero. */
+    private void paintKcl(Graphics2D g, String net, double ox, double oy, double u, int step, Solution s) {
+        List<String> lines = new ArrayList<>();
+        double x = 0, y = 0;
+        double sum = 0;
+        boolean found = false;
+        for (Part p : model.parts) {
+            if (p.element < 0) {
+                continue;
+            }
+            double[][] pins = p.pins();
+            for (int k = 0; k < p.nets.length; k++) {
+                if (netKey(p.nets[k]).equals(netKey(net))) {
+                    double i = s.pinCurrent[p.element][k][step];
+                    sum += i;
+                    lines.add(p.name + " " + (i >= 0 ? "+" : "-") + Circuit.format(Math.abs(i)) + "A");
+                    if (!found) {
+                        x = pins[k][0];
+                        y = pins[k][1];
+                        found = true;
+                    }
+                }
+            }
+        }
+        if (!found) {
+            return;
+        }
+        Font f = g.getFont().deriveFont(Font.BOLD, (float) Math.max(7, u * 0.3 * look.fontScale));
+        g.setFont(f);
+        FontMetrics fm = g.getFontMetrics();
+        lines.add("ΣI = " + (Math.abs(sum) < 1e-9 ? "0" : Circuit.format(sum) + "A"));
+        double bx = ox + x * u + u * 0.3, by = oy + y * u + u * 0.5;
+        double w = 0;
+        for (String l : lines) {
+            w = Math.max(w, fm.stringWidth(l));
+        }
+        g.setColor(new Color(255, 255, 255, 220));
+        g.fill(new Rectangle2D.Double(bx - 3, by - fm.getAscent(), w + 8, fm.getHeight() * lines.size() + 4));
+        g.setColor(look.accent.darker());
+        for (int i = 0; i < lines.size(); i++) {
+            g.drawString(lines.get(i), (float) bx, (float) (by + i * fm.getHeight()));
         }
     }
 

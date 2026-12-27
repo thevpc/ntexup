@@ -246,7 +246,29 @@ public abstract class Element3DPlotsBuilder implements NtxElement3DNodeParser, N
         }
         pe = ctx.evalExpression(pe).orElse(pe);
         List<double[]> pts = new ArrayList<>();
-        if (pe.isAnyArray()) {
+        if (pe.isAnyString()) {
+            // a file (relative to the document) or the text itself: one point per line, x y z separated by commas, semicolons, tabs or spaces
+            String value = pe.asStringValue().orElse("");
+            String text = value;
+            if (value.indexOf('\n') < 0) {
+                try {
+                    text = ctx.resolvePath(pe).readString();
+                } catch (Exception ex) {
+                    ctx.log(NMsg.ofC("scatter3d: cannot read %s: %s", value, ex.getMessage()).asWarning(), ctx.source());
+                    return g;
+                }
+            }
+            for (String line : text.split("\\R")) {
+                String[] t = line.strip().split("[,;\\s]+");
+                if (t.length >= 3) {
+                    try {
+                        pts.add(new double[]{Double.parseDouble(t[0]), Double.parseDouble(t[1]), Double.parseDouble(t[2])});
+                    } catch (NumberFormatException header) {
+                        // a header line
+                    }
+                }
+            }
+        } else if (pe.isAnyArray()) {
             for (NElement item : pe.asArray().get().children()) {
                 List<NElement> xyz = item.isAnyTuple() ? item.asTuple().get().params() : item.isAnyArray() ? item.asArray().get().children() : List.of();
                 if (xyz.size() >= 3) {
