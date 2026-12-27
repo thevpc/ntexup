@@ -253,7 +253,7 @@ Rules of thumb:
 1. Use the same computed value when measuring and when painting, otherwise bounds and pixels disagree.
 2. A parameter that is both data and decoration needs one raw read and one computed read under different names.
 3. Do not cache computed values on the node across renders. They depend on the render context.
-4. Every renderer family has a pixel test comparing direct properties, a class, a role and an inline override (`TestShapeStyles`). Copy that pattern for a new node.
+4. Every renderer family has a pixel test comparing direct properties, a class and an inline override (`TestShapeStyles`). Copy that pattern for a new node.
 
 `TestStyleDirectReads` fails the build when production code gains a direct read (`getPropertyValue`, `getProperty`, `ofProp`) that has not been reviewed. If the new read is raw content as described above, accept it by running the test with `-Dntexup.updateStyleReads=true` and committing `style-direct-reads.txt`. See `documentation/todo/presentation-engine/style-coverage.md` for the per-family coverage list.
 

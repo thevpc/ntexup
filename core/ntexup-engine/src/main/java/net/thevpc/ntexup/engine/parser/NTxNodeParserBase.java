@@ -81,6 +81,13 @@ public abstract class NTxNodeParserBase implements NTxNodeParser {
             if (e.isNamedPair()) {
                 NPairElement p = e.asPair().get();
                 String sid = NTxUtils.uid(p.key().asStringValue().get());
+                if ("role".equals(sid) && !NTxParserUtils.isCommonStyleProperty(sid)) {
+                    // role was removed: a class does the same, and is written before the component
+                    String name = NTxValue.of(p.value()).asStringOrName().orElse("name");
+                    info.parseContext().log(NMsg.ofC("`role: %s` is no longer supported; write `@%s` before the component instead", name, name).asSevere(), info.source());
+                    info.read();
+                    return true;
+                }
                 if (NTxParserUtils.isCommonStyleProperty(sid)) {
                     info.node().setProperty(sid, NTxUtils.addCompilerDeclarationPath(p.value(), info.source()));
                     info.read();

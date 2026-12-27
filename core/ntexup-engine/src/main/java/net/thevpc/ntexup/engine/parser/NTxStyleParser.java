@@ -74,7 +74,6 @@ public class NTxStyleParser {
                 NTxPropName.THREED,
                 NTxPropName.DRAW_CONTOUR,
                 NTxPropName.CLASS,
-                NTxPropName.ROLE,
                 NTxPropName.AT,
                 NTxPropName.COMPONENT_NAME,
                 NTxPropName.CONTENT_ORIGIN,

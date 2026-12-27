@@ -111,7 +111,7 @@ class TestLayoutOverlaps {
     @Test
     void aClassOrRoleCanDeclareTheOverlayOnceForManyComponents() {
         var source = "styles { @layer { allow-overlap: true } }\n"
-                + "page { " + pair(", role: layer", ", role: layer") + " rectangle(name: \"r3\", position: (60, 60), size: (20, 20)) "
+                + "page { " + pair(", class: layer", ", class: layer") + " rectangle(name: \"r3\", position: (60, 60), size: (20, 20)) "
                 + "rectangle(name: \"r4\", position: (70, 70), size: (20, 20)) }";
         var found = overlaps(check(source));
         assertEquals(1, found.size(), "only the pair without the role is reported: " + describe(found));

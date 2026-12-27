@@ -69,8 +69,8 @@ class TestPlacementOrder {
         return placed.stream().filter(p -> name.equals(p.name)).findFirst().orElseThrow(() -> new AssertionError("no " + name)).outline().getBounds2D();
     }
 
-    private static final String GRID = "grid(columns: 3, rows: 2, position: (0, 0), size: (100, 100), origin: top-left, role: g) { "
-            + "rectangle(name: \"a\", role: wide) rectangle(name: \"b\") rectangle(name: \"c\") rectangle(name: \"d\") rectangle(name: \"e\") rectangle(name: \"f\") }";
+    private static final String GRID = "grid(columns: 3, rows: 2, position: (0, 0), size: (100, 100), origin: top-left, class: g) { "
+            + "rectangle(name: \"a\", class: wide) rectangle(name: \"b\") rectangle(name: \"c\") rectangle(name: \"d\") rectangle(name: \"e\") rectangle(name: \"f\") }";
 
     @Test
     void spansFromARoleAreResolvedBeforePlacement() {

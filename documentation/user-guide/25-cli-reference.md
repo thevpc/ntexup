@@ -285,7 +285,7 @@ styles {
     @caption { font-size: 19px; text-wrap: wrap }
     @small(caption) { size: (92px, 16px) }
 }
-page { text("A long caption for two lines", name: "caption", role: small) }
+page { text("A long caption for two lines", name: "caption", class: small) }
 ```
 
 Run `nuts ntexup -i slides.ntx check --check-layout --strict --diagnostics=layout.json`.
@@ -351,7 +351,7 @@ The layout check (`check`) and the HTML bundle are not affected by the option; t
 
 ### Text overflow policies
 
-The default is to draw text as written and report it when it leaves its box (`text overflow`). Two opt-in policies change what happens before the report; both can be set inline, on a class or on a role:
+The default is to draw text as written and report it when it leaves its box (`text overflow`). Two opt-in policies change what happens before the report; both can be set inline or on a class:
 
 | Policy | Effect |
 |---|---|
@@ -381,7 +381,7 @@ Two kinds of overlap are reported, between components that sit in the same conta
   and connectors, which have no layout of their own, never count. Boxes are bounding boxes in the page frame, so
   two circles whose corners overlap diagonally are reported although the circles do not touch.
 
-A deliberate overlay is declared with `allow-overlap`, on the component, on a class or role, or on a container:
+A deliberate overlay is declared with `allow-overlap`, on the component, on a class, or on a container:
 
 ```tson
 styles { @highlight { allow-overlap } }
@@ -390,7 +390,7 @@ page {
         rectangle(name: "photo", size: (40, 30))
         rectangle(name: "caption-bar", position: (0, 25), size: (40, 10))
     }
-    rectangle(name: "marker", role: highlight, ...)   // this one may overlap anything
+    @highlight rectangle(name: "marker", ...)   // this one may overlap anything
 }
 ```
 
@@ -466,7 +466,7 @@ Each entry also says where the winner comes from and what it beat:
 
 | Field | Meaning |
 |---|---|
-| `kind` | `inline` (on the node), `class` (a class or role, including a base class), `rule` (a selector rule in a `styles` block) or `default` (built into the engine) |
+| `kind` | `inline` (on the node), `class` (a class, including a base class), `rule` (a selector rule in a `styles` block) or `default` (built into the engine) |
 | `scope` | `self` for inline values, otherwise the declaring node as `type` or `type:name`, or `default` |
 | `overridden` | the other declarations that applied to this property, best first, each with its `value`, `origin`, `kind`, `scope` and `source` |
 

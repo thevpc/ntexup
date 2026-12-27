@@ -386,13 +386,13 @@ public class TestConnectorDeck {
         assertNotNull(direct, "inline flow should be dumped");
         assertEquals(3, intField(direct, "count"));
         assertEquals(30.0, doubleField(direct, "speed"), 0.001);
-        assertEquals(direct.toString(), flowOf(deck.formatted(theme, "role:pulse")).toString());
+        assertEquals(direct.toString(), flowOf(deck.formatted(theme, "class: pulse")).toString());
         assertEquals(direct.toString(), flowOf(deck.formatted(theme, "class:pulse")).toString());
-        NElement override = flowOf(deck.formatted(theme, "role:pulse, flow:dots(count:1, period:5)"));
+        NElement override = flowOf(deck.formatted(theme, "class: pulse, flow:dots(count:1, period:5)"));
         assertEquals(1, intField(override, "count"));
         assertEquals(5.0, doubleField(override, "period"), 0.001);
         assertNull(flowOf(deck.formatted("", "")), "an unstyled connector has no flow");
-        NElement a = connectorDump(dumpOf(deck.formatted(theme, "role:pulse")));
+        NElement a = connectorDump(dumpOf(deck.formatted(theme, "class: pulse")));
         NElement b = connectorDump(dumpOf(deck.formatted("", flow)));
         assertEquals(field(field(a, "data"), "points").toString(), field(field(b, "data"), "points").toString());
     }

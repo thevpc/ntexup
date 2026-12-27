@@ -2,7 +2,7 @@
 
 [Presentation roadmap](README.md) · STYLE-06
 
-Which component families resolve their appearance through the style cascade, and the test that proves it. Each test renders the same content with direct properties, a class, a role and an inline override. It asserts that the first three match and that the override changes the result. [style-reads.md](style-reads.md) explains which direct reads are deliberate.
+Which component families resolve their appearance through the style cascade, and the test that proves it. Each test renders the same content with direct properties, a class and an inline override. It asserts that the first two match and that the override changes the result. [style-reads.md](style-reads.md) explains which direct reads are deliberate.
 
 | Family | Nodes | Cascaded properties checked | Test |
 |---|---|---|---|

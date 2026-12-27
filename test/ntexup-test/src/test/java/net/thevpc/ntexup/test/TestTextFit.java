@@ -113,7 +113,7 @@ class TestTextFit {
     @Test
     void aStyleRuleOptsInForManyTexts() {
         String source = "styles { @fitted { text-fit: shrink; min-font-size: 1 } }\n"
-                + "page { " + text("20, 6", ", role: fitted") + " }";
+                + "page { " + text("20, 6", ", class: fitted") + " }";
         assertEquals(0, check(source).stream().filter(i -> i.kind() == NTxLayoutIssue.Kind.TEXT_OVERFLOW).count());
     }
 

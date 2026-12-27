@@ -52,7 +52,7 @@ class TestPositionSelectors {
         return new TreeSet<>(List.of(names));
     }
 
-    private static final String GRID8 = "grid(columns: 3, role: g) { "
+    private static final String GRID8 = "grid(columns: 3, class: g) { "
             + "text(\"c1\") text(\"c2\") text(\"c3\") text(\"c4\") text(\"c5\") text(\"c6\") text(\"c7\") text(\"c8\") }";
 
     private TreeSet<String> grid(String selector) {
@@ -80,7 +80,7 @@ class TestPositionSelectors {
 
     @Test
     void spanningCellUsesItsStartingPosition() {
-        String content = "grid(columns: 3, role: g) { text(\"c1\", colspan: 2) text(\"c2\") text(\"c3\") text(\"c4\") text(\"c5\") }";
+        String content = "grid(columns: 3, class: g) { text(\"c1\", colspan: 2) text(\"c2\") text(\"c3\") text(\"c4\") text(\"c5\") }";
         String s = "styles { @g { grid-cell(col: 2) { color: red } } }";
         // c1 covers columns 1-2 but starts in column 1; c4 is the only cell starting in column 2
         // (c1 and c2 fill row 1, c3 and c4 start row 2)
@@ -91,12 +91,12 @@ class TestPositionSelectors {
 
     @Test
     void rowSpanStartingEarlierDoesNotMatchTheLastRow() {
-        String content = "grid(columns: 2, role: g) { text(\"c1\", rowspan: 2) text(\"c2\") text(\"c3\") }";
+        String content = "grid(columns: 2, class: g) { text(\"c1\", rowspan: 2) text(\"c2\") text(\"c3\") }";
         assertEquals(set("c3"), reds("styles { @g { grid-cell(row: last) { color: red } } }", content));
         assertEquals(set("c1", "c2"), reds("styles { @g { grid-cell(row: first) { color: red } } }", content));
     }
 
-    private static final String TABLE = "table(role: t, header-data: [\"h1\", \"h2\", \"h3\"], "
+    private static final String TABLE = "table(class: t, header-data: [\"h1\", \"h2\", \"h3\"], "
             + "data: [\"a1\", \"a2\", \"a3\", \"b1\", \"b2\", \"b3\", \"c1\", \"c2\", \"c3\", \"d1\", \"d2\", \"d3\"], "
             + "footer-data: [[\"f1\", \"f2\", \"f3\"]])";
 
@@ -139,7 +139,7 @@ class TestPositionSelectors {
 
     @Test
     void nestedGridsIndexTheirOwnChildren() {
-        String content = "grid(columns: 2, role: g) { grid(columns: 2, role: g) { text(\"t1\") text(\"t2\") text(\"t3\") } text(\"o2\") }";
+        String content = "grid(columns: 2, class: g) { grid(columns: 2, class: g) { text(\"t1\") text(\"t2\") text(\"t3\") } text(\"o2\") }";
         // each grid counts only its own layout children, so both have a last column and a last row
         assertEquals(set("o2", "t2"), reds("styles { @g { grid-cell(col: last) { color: red } } }", content));
         assertEquals(set("t3"), reds("styles { @g { grid-cell(row: last, col: first) { color: red } } }", content));

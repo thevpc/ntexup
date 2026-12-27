@@ -263,8 +263,8 @@ rounded modes only transform the supplied waypoints. Unsupported route names (fo
 
 ### Set routing and animation in a theme
 
-Keep the endpoint names on the connector. A role can supply the waypoints,
-routing, corner radius, label and flow. Reuse the role for links that share
+Keep the endpoint names on the connector. A class can supply the waypoints,
+routing, corner radius, label and flow. Reuse the class for links that share
 the same path through a diagram.
 
 ```tson
@@ -278,7 +278,7 @@ styles {
 page {
     rectangle(name: "api", at: (15,30), size: (15,12), draw-contour)
     rectangle(name: "db", at: (85,62), size: (15,12), draw-contour)
-    connector("api@right", "db@left", role: traffic, label: "request")
+    @traffic connector("api@right", "db@left", label: "request")
 }
 ```
 
@@ -300,7 +300,7 @@ Note: the arc element uses `from`/`to` for the **angles** (start/end degrees).
 
 `graph` places its vertices for you. A vertex is any child with a `name` that is not a `connector`; an edge is a
 `connector` child, so edges keep everything connectors have (`label`, `end-arrow`, `flow`, `route`, `bend-radius`,
-styles, roles and classes).
+styles and classes).
 
 ```tson
 graph(graph-layout: hierarchical, direction: down) {

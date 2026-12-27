@@ -50,7 +50,7 @@ class TestCascadeAnimation {
         int[] direct = renderPixels(engine, loadPage(engine, content.formatted(routing)), 600, 400, false);
         int[] plain = renderPixels(engine, loadPage(engine, content.formatted("route: sharp")), 600, 400, false);
         assertFalse(Arrays.equals(plain, direct));
-        for (String property : new String[]{"role: link", "class: link"}) {
+        for (String property : new String[]{"class: link"}) {
             var page = loadPage(engine, theme + content.formatted(property));
             assertArrayEquals(direct, renderPixels(engine, page, 600, 400, false), property);
         }
@@ -58,7 +58,7 @@ class TestCascadeAnimation {
                 routing.replace("rounded", "sharp"))), 600, 400, false);
         assertFalse(Arrays.equals(sharp, direct));
         assertArrayEquals(sharp, renderPixels(engine, loadPage(engine,
-                theme + content.formatted("role: link, route: sharp")), 600, 400, false));
+                theme + content.formatted("class: link, route: sharp")), 600, 400, false));
     }
 
     @Test
@@ -75,7 +75,7 @@ class TestCascadeAnimation {
         }) {
             String deck = "page { " + path + " }";
             var direct = loadPage(engine, deck.formatted("flow: " + flow));
-            var themed = loadPage(engine, theme + deck.formatted("role: signal"));
+            var themed = loadPage(engine, theme + deck.formatted("class: signal"));
             var clock = new TestLifecycle();
             var config = new NTxNodeRendererConfig(600, 400).withAnimate(true).withPrint(true)
                     .setCapability(NtxPageLifecycle.CAPABILITY_PAGE_LIFECYCLE, clock);
@@ -89,7 +89,7 @@ class TestCascadeAnimation {
             assertArrayEquals(pixels(engine.renderImage(direct, config)), later, path);
             var override = loadPage(engine, theme + deck.formatted("class: signal, flow:dots(color:blue)"));
             assertEquals(0, countRedPixels(pixels(engine.renderImage(override, config))), path);
-            var still = loadPage(engine, theme + deck.formatted("role: signal, flow:false"));
+            var still = loadPage(engine, theme + deck.formatted("class: signal, flow:false"));
             int[] printed = renderPixels(engine, themed, 600, 400, false);
             assertArrayEquals(printed, pixels(engine.renderImage(still, config)), path);
             assertEquals(0, countRedPixels(printed), path);
@@ -105,7 +105,7 @@ class TestCascadeAnimation {
         String theme = "styles { @pointed { " + props + " } }\n";
         int[] direct = renderPixels(engine, loadPage(engine, deck.formatted(props)), 600, 400, false);
         assertTrue(countRedPixels(direct) > 100);
-        assertArrayEquals(direct, renderPixels(engine, loadPage(engine, theme + deck.formatted("role: pointed")),
+        assertArrayEquals(direct, renderPixels(engine, loadPage(engine, theme + deck.formatted("class: pointed")),
                 600, 400, false));
         int[] override = renderPixels(engine, loadPage(engine, theme + deck.formatted("class: pointed, base: 28")),
                 600, 400, false);
@@ -180,9 +180,9 @@ class TestCascadeAnimation {
                     @reason { reveal-step: 9, reveal-after: 0.2, wipe-duration: 0.4 }
                 }
                 page(background-color: white) {
-                    rectangle(role: answer, size: (100px, 40px), background-color: "#ff0000")
-                    rectangle(role: answer, position: (50, 35), size: (100px, 40px), background-color: "#ff0000")
-                    rectangle(role: reason, position: (50, 70), size: (100px, 40px), background-color: "#ff0000")
+                    rectangle(class: answer, size: (100px, 40px), background-color: "#ff0000")
+                    rectangle(class: answer, position: (50, 35), size: (100px, 40px), background-color: "#ff0000")
+                    rectangle(class: reason, position: (50, 70), size: (100px, 40px), background-color: "#ff0000")
                 }
                 """);
         var clock = new TestLifecycle();
@@ -233,7 +233,7 @@ class TestCascadeAnimation {
                 """.formatted(layout, question, answer);
         var inline = loadPage(engine, content.formatted(layout, question, answer));
         var classes = loadPage(engine, theme + content.formatted("class: quiz", "class: question", "class: answer"));
-        var roles = loadPage(engine, theme + content.formatted("role: quiz", "role: question", "role: answer"));
+        var roles = loadPage(engine, theme + content.formatted("class: quiz", "class: question", "class: answer"));
         TestLifecycle clock = new TestLifecycle();
         var config = new NTxNodeRendererConfig(600, 400).withAnimate(true).withPrint(true)
                 .setCapability(NtxPageLifecycle.CAPABILITY_PAGE_LIFECYCLE, clock);

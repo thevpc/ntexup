@@ -4,6 +4,8 @@
 
 This checklist tracks the working tree. Mark an item `[x]` when its acceptance check passes. Add the test name, example or command that proves it on the same line. Keep partial work open and record the specific remaining case. When a decision rules out an optional feature, record the decision and retire its conditional task. Update this file in the same change as the work.
 
+**Decision (role removed).** `role: name` was a second spelling of a class with a fixed lowest precedence and nothing else (structural rules scoped through a class exactly as through a role, checked by test). It is gone: write `@name` in front of the component, as in `@answer text("443")`. A leftover `role:` argument is reported and styles nothing. Items below that say "role" describe what was done at the time; the same checks now run through classes (`TestClassAnnotations` covers the `@` form).
+
 ## 1. Authoring and layout baseline
 
 - [x] **TABLE-01** Accept one header row as a flat array and multiple rows as nested arrays. Check both forms in the table showcase.
@@ -15,7 +17,7 @@ This checklist tracks the working tree. Mark an item `[x]` when its acceptance c
 - [x] **STYLE-00** Resolve roles, ordered classes, scoped rules and inline overrides. Check precedence in `TestStyleSystem` and `0166-style-classes.ntx`.
 - [x] **SELECT-01** Select individual, odd and even rows and columns in grids and tables. Check body striping separately from headers in `0168-stripes.ntx` and `0070-style-stripes.ntx`.
 - [x] **DEBUG-01** Show which rule supplied a computed property with `--dump-styles`. See `0169-style-winners.ntx`.
-- [x] **THEME-01** Render shared content with handout, projection and presenter styles. See `examples/role-themes/` and `0171-theme-switch.ntx`.
+- [x] **THEME-01** Render shared content with handout, projection and presenter styles. See `examples/class-themes/` and `0171-theme-switch.ntx`.
 - [x] **CHECK-01** Detect page overflow, text overflow and overlapping line boxes with `--check-layout`. Verify strict mode and JSON diagnostics with `TestRenderBackends` and `0170-layout-check.ntx`.
 - [x] **MOTION-01** Group reveals by step, support timed reveals and wipes, and reserve space for hidden content. See `TestCascadeAnimation` and `0172-click-groups.ntx`.
 - [x] **PLAY-01** Open source decks and packaged `.ntxp` presentations through the show, play and open commands. See the [CLI reference](../../user-guide/25-cli-reference.md) and `TestNtxpContainer`.
@@ -24,7 +26,7 @@ This checklist tracks the working tree. Mark an item `[x]` when its acceptance c
 
 ## 2. Make appearance controllable from styles
 
-Completion test for each component family — render the same content with direct properties, a class and a role. Compare geometry and pixels, then check that an inline override wins and that an unstyled deck keeps its defaults.
+Completion test for each component family — render the same content with direct properties and a class. Compare geometry and pixels, then check that an inline override wins and that an unstyled deck keeps its defaults.
 
 - [x] **STYLE-01** Resolve cylinder, donut and pie appearance through the cascade. `TestShapeStyles` passed three pixel comparisons covering classes, roles, inline overrides and weighted slices. A one-page PDF smoke test rendered with zero engine errors and warnings.
 - [x] **STYLE-02** Inventory direct property reads in the engine and extensions. See the [renderer audit](style-reads.md) for content, early layout inputs, remaining presentation work and the command to repeat the scan.
@@ -60,7 +62,7 @@ Completion test for each component family — render the same content with direc
 
 ## 5. Author motion through themes
 
-Use one shared lesson to test every effect through a role, a class and a direct override. Require deterministic forward, backward and replay behavior.
+Use one shared lesson to test every effect through a class and a direct override. Require deterministic forward, backward and replay behavior.
 
 - [x] **MOTION-02** Timeline for enter, emphasis and exit effects, specified in [motion-timeline.md](motion-timeline.md): a frame is a pure function of (active click group, seconds since its activation); delay, duration (0 is an instant jump), five easings, a pulse for emphasis, visibility per step, the initial frame (only effect-free content shows, space reserved), the printable frame (enters complete, exits not applied) and back navigation (the earlier group's settled frame). Implemented as `NTxMotionTimeline` (api); the enter wipe now runs through it and takes the new property `reveal-easing` (cascade-aware). Emphasis and exit are in the model and tested but their properties stay unregistered until MOTION-03 and MOTION-04 honour them. `TestMotionTimeline` (11 tests): easing values, delay and duration, instant jump, initial and printable frames, group clocks, exit, emphasis pulse, composition, purity and monotonic progress, and a rendered lesson where a class sets `ease-in` and an inline `linear` overrides it (about 3000 red pixels at the midpoint instead of 4000, 0 initially, 8000 settled and printed). `TestCascadeAnimation` unchanged and green. Whole `ntexup-test` module passes (310 run, 3 skipped as before).
 - [x] **MOTION-03** Fade and directional movement with a stable layout. New properties `reveal-effect` (`wipe` default, `fade`, `slide-up|down|left|right`) and `reveal-distance` (percent of the component's own width or height, default 25), both cascade-aware and sharing `reveal-after`, `wipe-duration`, `reveal-step` and `reveal-easing`. Fade and slide are an opacity (`SRC_OVER` alpha = enter progress) and, for slides, a translation of `(1 - p) x distance` on a copy of the graphics, so the node's box, the geometry index and the printable frame are the final layout. `TestRevealMotion` (8 tests): start, midpoint and end pixels for fade (nothing painted outside the final box) and for slide-right, with the other three directions on their own axes and extents, distance and easing from the style, an inline override of a class effect, the printed frame equal to the settled frame for every effect, and the HTML player data (page json at 250 ms: background only, then alpha 0.25, 0.5, 0.75 with translations -18.75, -12.5, -6.25, then the plain rectangle; a fade has no transform). Documented in the property reference and in motion-timeline.md. Limits: opacity is per painted primitive (overlapping children of a fading group show through each other); the HTML player's javascript was not run in a browser here, only the data it receives was checked. Whole `ntexup-test` module passes (318 run, 3 skipped as before).

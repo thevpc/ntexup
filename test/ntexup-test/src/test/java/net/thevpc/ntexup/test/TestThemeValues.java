@@ -38,7 +38,7 @@ class TestThemeValues {
             + " @question { color: token(\"ink\"), font-size: token(\"body-size\"), padding: token(\"gap\") }"
             + " @answer { color: token(\"accent\"), font-size: token(\"body-size\"), reveal-after: token(\"reveal\") }"
             + " }";
-    private static final String LESSON = "grid(role: quiz) { text(\"Which port does HTTPS use?\", role: question) text(\"443\", role: answer) }";
+    private static final String LESSON = "grid(class: quiz) { text(\"Which port does HTTPS use?\", class: question) text(\"443\", class: answer) }";
 
     private static final String HANDOUT = "ink = \"#334155\"\naccent = \"#075985\"\nbody-size = 2.5%P\ngap = 2%P\nreveal = 0\n";
     private static final String PROJECTION = "ink = white\naccent = \"#77e4c3\"\nbody-size = 5%P\ngap = 4%P\nreveal = 1\n";
@@ -131,13 +131,13 @@ class TestThemeValues {
         String source = HANDOUT
                 + "page(background-color: white, size: (320px, 240px)) {\n"
                 + "  styles { @answer { color: token(\"accent\") } }\n"
-                + "  text(\"outer\", role: answer)\n"
+                + "  text(\"outer\", class: answer)\n"
                 + "  group {\n"
                 + "    accent = \"#aa0000\"\n"
                 + "    styles { @answer { color: token(\"accent\") } }\n"
-                + "    text(\"inner\", role: answer)\n"
+                + "    text(\"inner\", class: answer)\n"
                 + "  }\n"
-                + "  text(\"after\", role: answer)\n"
+                + "  text(\"after\", class: answer)\n"
                 + "}";
         Map<String, String> r = compute(source, "color");
         assertEquals("#075985", r.get("outer color"));

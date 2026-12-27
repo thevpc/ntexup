@@ -36,9 +36,9 @@ class TestContainerStyles {
             int[] direct = render("", template.formatted("font-size: 22px, color: red, font-bold"));
             assertTrue(count(direct, 0xffff0000) > 20, "missing inherited red in " + template);
             assertTrue(count(direct, 0xff0000ff) > 20, "missing local blue in " + template);
-            assertArrayEquals(direct, render(theme, template.formatted("role: report")), template);
             assertArrayEquals(direct, render(theme, template.formatted("class: report")), template);
-            assertFalse(Arrays.equals(direct, render(theme, template.formatted("role: report, font-size: 12px"))), template);
+            assertArrayEquals(direct, render(theme, template.formatted("class: report")), template);
+            assertFalse(Arrays.equals(direct, render(theme, template.formatted("class: report, font-size: 12px"))), template);
         }
     }
 
@@ -53,7 +53,7 @@ class TestContainerStyles {
                     }
                 }
                 """;
-        int[] image = render(rules, "table(role: report, columns: 3) { \"Alpha\" text(\"Beta\") text(\"Gamma\", color: \"#ff00ff\") }");
+        int[] image = render(rules, "table(class: report, columns: 3) { \"Alpha\" text(\"Beta\") text(\"Gamma\", color: \"#ff00ff\") }");
         for (int color : new int[]{0xffff0000, 0xff0000ff, 0xffff00ff}) {
             assertTrue(count(image, color) > 15, Integer.toHexString(color) + " " + count(image, color));
         }
@@ -69,7 +69,7 @@ class TestContainerStyles {
                     }
                 }
                 """;
-        String grid = "grid(2, 1, role: outer) { grid(1, 1) { text(\"Nested\") } text(\"Local\", color: green) }";
+        String grid = "grid(2, 1, class: outer) { grid(1, 1) { text(\"Nested\") } text(\"Local\", color: green) }";
         int[] image = render(rules, grid);
         assertTrue(count(image, 0xffff0000) > 25);
         assertEquals(0, count(image, 0xff0000ff));
@@ -87,10 +87,10 @@ class TestContainerStyles {
                 .filter(pixel -> (pixel >> 16 & 255) > 190 && (pixel >> 8 & 255) < 85)
                 .count();
         assertTrue(red > 100, "the first palette color should be visible");
-        assertArrayEquals(direct, render(theme, board.formatted("role: ranking")));
+        assertArrayEquals(direct, render(theme, board.formatted("class: ranking")));
         assertArrayEquals(direct, render(theme, board.formatted("class: ranking")));
         assertArrayEquals(render("", board.formatted(props.replace("light", "dark"))),
-                render(theme, board.formatted("role: ranking, theme: dark")));
+                render(theme, board.formatted("class: ranking, theme: dark")));
         assertFalse(Arrays.equals(direct, render("", board.formatted("theme: dark"))));
     }
 
@@ -102,7 +102,7 @@ class TestContainerStyles {
         int[] bar = render("", view.formatted("skin: bar"));
         assertFalse(Arrays.equals(knob, bar));
         assertFalse(Arrays.equals(bar, render("", view.replace("0.65", "0.15").formatted("skin: bar"))));
-        assertArrayEquals(knob, render(theme, view.formatted("role: meter")));
+        assertArrayEquals(knob, render(theme, view.formatted("class: meter")));
         assertArrayEquals(bar, render(theme, view.formatted("class: meter, skin: bar")));
     }
 

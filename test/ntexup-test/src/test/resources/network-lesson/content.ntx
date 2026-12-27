@@ -1,19 +1,19 @@
 page(size: (320px, 240px)) {
-    text("Design a branch network", role: title)
-    text("Goal: 50 hosts, one guest VLAN, one uplink", role: goal)
+    @title text("Design a branch network")
+    @goal text("Goal: 50 hosts, one guest VLAN, one uplink")
 }
 page(size: (320px, 240px)) {
-    grid(role: quiz) {
-        text("Which prefix fits 50 hosts?", role: question)
-        text("/26", role: answer)
-        text("Which port does HTTPS use?", role: question)
-        text("443", role: answer)
+    @quiz grid {
+        @question text("Which prefix fits 50 hosts?")
+        @answer text("/26")
+        @question text("Which port does HTTPS use?")
+        @answer text("443")
     }
 }
 page(size: (320px, 240px)) {
-    grid(role: checklist) {
-        text("Separate guest traffic", role: item)
-        text("Document every VLAN", role: item)
-        text("Plan for growth", role: item)
+    @checklist grid {
+        @item text("Separate guest traffic")
+        @item text("Document every VLAN")
+        @item text("Plan for growth")
     }
 }

@@ -107,7 +107,7 @@ styles {
     }
 }
 page {
-    grid(class: tasks) {
+    @tasks grid {
         "Owner"
         "Task"
         "Due"

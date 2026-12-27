@@ -232,7 +232,7 @@ test); baseline vector hashes unchanged.
       with depth bias (or as vector overlay) — decide and document. Ensure
       `draw-contour` still produces visible outlines on both paths.
 - [ ] **3D-03f** Style cascade tests: extend `TestShapeStyles` with raster
-      scenes covering class/role/inline override for `background`, `shading`,
+      scenes covering class/inline override for `background`, `shading`,
       `opacity`, `contour-color`.
 
 **Gate 3:** `Test3DLighting` pixel-probe tests (known normals → expected
@@ -492,7 +492,7 @@ scene3d(
 ```
 
 Rules: every colour/visibility/stroke-like property goes through the existing
-style cascade so `styles:{}`, classes and roles keep working (see STYLE-05 in
+style cascade so `styles:{}`, classes keep working (see STYLE-05 in
 `documentation/todo/presentation-engine/README.md`). Raster-only features do not
 change the vector path's output when unused.
 

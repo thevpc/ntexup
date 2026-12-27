@@ -58,7 +58,7 @@ class TestShapeStyles {
         String theme = "styles { @badge { preserve-aspect-ratio: false } }";
         int[] stretched = render("", "hexagon", props + ", preserve-aspect-ratio: false");
         assertFalse(Arrays.equals(stretched, render("", "hexagon", props)));
-        assertArrayEquals(stretched, render(theme, "hexagon", props + ", role: badge"));
+        assertArrayEquals(stretched, render(theme, "hexagon", props + ", class: badge"));
     }
 
     @Test
@@ -75,11 +75,10 @@ class TestShapeStyles {
         String theme = "styles { @view { " + camera + " } @solid { " + appearance + " } }";
         int[] direct = renderDeck(scene.formatted(camera, appearance));
         assertTrue(Arrays.stream(direct).anyMatch(p -> (p & 0xffffff) == 0xff0000));
-        assertArrayEquals(direct, renderDeck(theme + scene.formatted("role: view", "class: solid")));
-        assertArrayEquals(direct, renderDeck(theme + scene.formatted("class: view", "role: solid")));
+        assertArrayEquals(direct, renderDeck(theme + scene.formatted("class: view", "class: solid")));
         int[] reset = renderDeck(scene.formatted(camera, appearance.replace("(15,0,25)", "(0,0,0)")));
         assertFalse(Arrays.equals(direct, reset));
-        assertArrayEquals(reset, renderDeck(theme + scene.formatted("role: view", "role: solid, rotate:(0,0,0)")));
+        assertArrayEquals(reset, renderDeck(theme + scene.formatted("class: view", "class: solid, rotate:(0,0,0)")));
         assertFalse(Arrays.equals(direct, renderDeck(scene.formatted("camera: isometric", appearance))));
     }
 
@@ -91,7 +90,7 @@ class TestShapeStyles {
         String series = plot.replace("curve {", "curve { color: red, stroke: 3,");
         String theme = "styles { @blue { line-color: blue, stroke: 1 } }";
         assertArrayEquals(red, renderDeck(theme + "\npage(background-color: white) { "
-                + series.formatted("size:(185px,145px), role:blue") + " }"));
+                + series.formatted("size:(185px,145px), class: blue") + " }"));
         assertStyledBox("uml(\"Client -> Server : hello\", %s)",
                 "size:(210px,125px), background-color: \"#ecfeff\"", "size:(115px,100px)");
     }
@@ -108,9 +107,9 @@ class TestShapeStyles {
             int[] direct = renderDeck(scene.formatted("line-color: red, stroke: 4"));
             String theme = "styles { @ink { line-color: red, stroke: 4 } }";
             assertTrue(Arrays.stream(direct).anyMatch(p -> (p & 0xffffff) == 0xff0000), line);
-            assertArrayEquals(direct, renderDeck(theme + scene.formatted("role: ink")), line);
             assertArrayEquals(direct, renderDeck(theme + scene.formatted("class: ink")), line);
-            assertFalse(Arrays.equals(direct, renderDeck(theme + scene.formatted("role: ink, line-color: blue"))), line);
+            assertArrayEquals(direct, renderDeck(theme + scene.formatted("class: ink")), line);
+            assertFalse(Arrays.equals(direct, renderDeck(theme + scene.formatted("class: ink, line-color: blue"))), line);
         }
     }
 
@@ -168,9 +167,9 @@ class TestShapeStyles {
         int[] direct = renderDeck(deck.formatted(props));
         assertTrue(Arrays.stream(direct).anyMatch(p -> (p & 0xffffff) == 0xff0000));
         assertFalse(Arrays.equals(direct, renderDeck(deck.formatted("route: \"straight\", " + props.replace("route: \"orthogonal\", ", "")))));
-        assertArrayEquals(direct, renderDeck(theme + deck.formatted("role: wire")));
         assertArrayEquals(direct, renderDeck(theme + deck.formatted("class: wire")));
-        assertFalse(Arrays.equals(direct, renderDeck(theme + deck.formatted("role: wire, route: \"straight\""))));
+        assertArrayEquals(direct, renderDeck(theme + deck.formatted("class: wire")));
+        assertFalse(Arrays.equals(direct, renderDeck(theme + deck.formatted("class: wire, route: \"straight\""))));
     }
 
     @Test
@@ -205,9 +204,9 @@ class TestShapeStyles {
             String theme = "styles { @solid { rotate: (15,0,25), scale: (0.8,0.7,0.8) } }";
             int[] direct = renderDeck(scene.formatted("rotate: (15,0,25), scale: (0.8,0.7,0.8)"));
             assertTrue(Arrays.stream(direct).anyMatch(p -> (p & 0xffffff) == 0xff0000), solid);
-            assertArrayEquals(direct, renderDeck(theme + scene.formatted("role: solid")), solid);
             assertArrayEquals(direct, renderDeck(theme + scene.formatted("class: solid")), solid);
-            assertFalse(Arrays.equals(direct, renderDeck(theme + scene.formatted("role: solid, rotate: (0,0,0)"))), solid);
+            assertArrayEquals(direct, renderDeck(theme + scene.formatted("class: solid")), solid);
+            assertFalse(Arrays.equals(direct, renderDeck(theme + scene.formatted("class: solid, rotate: (0,0,0)"))), solid);
         }
     }
 
@@ -245,9 +244,9 @@ class TestShapeStyles {
             int[] direct = renderDeck(scene.formatted("rotate: (15,0,25), scale: (0.8,0.7,0.8)"));
             assertArrayEquals(direct, renderDeck(scene.formatted("rotate: (15,0,25), scale: (0.8,0.7,0.8)")), element);
             assertTrue(Arrays.stream(direct).anyMatch(p -> (p & 0xffffff) == 0xff0000), element);
-            assertArrayEquals(direct, renderDeck(theme + scene.formatted("role: solid")), element);
             assertArrayEquals(direct, renderDeck(theme + scene.formatted("class: solid")), element);
-            assertFalse(Arrays.equals(direct, renderDeck(theme + scene.formatted("role: solid, rotate: (0,0,0)"))), element);
+            assertArrayEquals(direct, renderDeck(theme + scene.formatted("class: solid")), element);
+            assertFalse(Arrays.equals(direct, renderDeck(theme + scene.formatted("class: solid, rotate: (0,0,0)"))), element);
         }
     }
 
@@ -265,9 +264,9 @@ class TestShapeStyles {
         int[] direct = renderDeck(deck.formatted(flow));
         assertTrue(Arrays.stream(direct).anyMatch(p -> (p & 0xffffff) == 0xff0000), "flow dots should paint");
         assertFalse(Arrays.equals(direct, renderDeck(deck.formatted(""))));
-        assertArrayEquals(direct, renderDeck(theme + deck.formatted("role: pulse")));
         assertArrayEquals(direct, renderDeck(theme + deck.formatted("class: pulse")));
-        int[] blue = renderDeck(theme + deck.formatted("role: pulse, flow: dots(count:3, size:5, period:2, color:blue)"));
+        assertArrayEquals(direct, renderDeck(theme + deck.formatted("class: pulse")));
+        int[] blue = renderDeck(theme + deck.formatted("class: pulse, flow: dots(count:3, size:5, period:2, color:blue)"));
         assertFalse(Arrays.equals(direct, blue));
         assertTrue(Arrays.stream(blue).noneMatch(p -> (p & 0xffffff) == 0xff0000));
     }
@@ -277,9 +276,9 @@ class TestShapeStyles {
         String page = "\npage(background-color: white) { " + component + " }";
         int[] direct = renderDeck(page.formatted(props));
         assertArrayEquals(direct, renderDeck(page.formatted(props)), "nondeterministic: " + component);
-        assertArrayEquals(direct, renderDeck(theme + page.formatted("role: demo")), component);
         assertArrayEquals(direct, renderDeck(theme + page.formatted("class: demo")), component);
-        int[] changed = renderDeck(theme + page.formatted("role: demo, " + override));
+        assertArrayEquals(direct, renderDeck(theme + page.formatted("class: demo")), component);
+        int[] changed = renderDeck(theme + page.formatted("class: demo, " + override));
         assertFalse(Arrays.equals(direct, changed), component);
         return direct;
     }
@@ -289,8 +288,8 @@ class TestShapeStyles {
         int[] direct = render("", shape, properties);
         assertFalse(Arrays.equals(render("", shape, ""), direct), shape);
         assertArrayEquals(direct, render(styles, shape, "class: sample"), shape);
-        assertArrayEquals(direct, render(styles, shape, "role: sample"), shape);
-        int[] changed = render(styles, shape, "role: sample, " + override);
+        assertArrayEquals(direct, render(styles, shape, "class: sample"), shape);
+        int[] changed = render(styles, shape, "class: sample, " + override);
         assertFalse(Arrays.equals(direct, changed), override);
         assertArrayEquals(render(styles, shape, "class: sample, " + override), changed);
     }

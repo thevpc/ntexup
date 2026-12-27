@@ -35,10 +35,11 @@ Selectors:
 | `table(class: my-item)` | tables carrying the class `my-item` |
 
 Legacy dot selectors (`.H1`) and `class-*` declarations are no longer supported;
-declare `@H1` in a `styles` block and apply it with `@(H1)` or `class: H1`.
+declare `@H1` in a `styles` block and apply it with `@H1` in front of the component.
 
-Nodes can carry multiple classes. Use repeated annotations, an annotation list,
-or the `class` property:
+Nodes can carry multiple classes. Write them in front of the component, as repeated
+annotations or an annotation list. The `class` property is the same thing written
+as an argument and is kept for generated content:
 
 ```tson
 @card @important text("Hello")
@@ -54,17 +55,16 @@ like one virtual rule at the usage site. Inline node properties always win, and
 an explicit type selector (e.g. `text { ... }`) beats a class at the same
 distance.
 
-## Switch themes with content roles
+## Switch themes with classes
 
-A role names the job a component does. Write it once in the content file.
-A theme defines a class with that name. Here both themes use the same
-`content.ntx` file.
+Name what a component is once, in the content file, with `@` before it. A theme
+defines a class with that name. Here both themes use the same `content.ntx` file.
 
 ```tson
 page {
-    grid(role: quiz) {
-        text("Which port does HTTPS use?", role: question)
-        text("443", role: answer)
+    @quiz grid {
+        @question text("Which port does HTTPS use?")
+        @answer text("443")
     }
 }
 ```
@@ -101,16 +101,16 @@ styles {
 include("content.ntx")
 ```
 
-A node has one `role`. Its name is looked up like a base class in the
-nearest style scope. An undefined role contributes no properties. Explicit
-classes are applied after the role, in their authored order. Inline properties
-override both. A role also scopes structural rules such as
+Classes are applied in the order they are written, the later one winning when
+two set the same property. Inline properties override all of them. An undefined
+class contributes no properties. A class also scopes structural rules such as
 `@quiz { grid-cell(row: 2) { font-bold } }` and
 `@ledger { cell(row: odd) { background-color: "#e4effc" } }`.
 
-The role belongs to the content. Declare it on the node. Changing a class
-can then adjust presentation while retaining the role. Inspect the result with
-`pdf --dump-styles` and look for the corresponding `@answer` declaration.
+There is no separate "role": a class named after what the component is does the
+same job, and `@name` in front of the component is the way to write it.
+Inspect the result with `pdf --dump-styles` and look for the corresponding
+`@answer` declaration.
 
 ## Grid cell styles
 
@@ -128,7 +128,7 @@ styles {
     }
 }
 page {
-    grid(class: form) {
+    @form grid {
         "Owner"
         "Sam"
         "Task"
@@ -219,7 +219,7 @@ How positions are counted:
 
 A grid works in this order, so a rule can only use what is already known:
 
-1. **Spans.** `colspan` and `rowspan` are read from the cascade (inline value, class, role, type rule) for every
+1. **Spans.** `colspan` and `rowspan` are read from the cascade (inline value, class, type rule) for every
    child, then every child is placed. Positions and the grid extent now exist.
 2. **Coordinates.** `grid-cell`, `table-cell`, `table-row`, `table-header` and `table-footer` rules are matched
    with those positions. They can change weights, fit, color, font and so on.
@@ -227,7 +227,7 @@ A grid works in this order, so a rule can only use what is already known:
 A coordinate rule therefore cannot set a span: its selector needs the position, and the position needs the span.
 Such a rule is ignored for placement and reported once as a warning, for example
 `circular placement request: colspan of child 1 (rectangle "a") is 2 once the cell has a position ... 1 is kept`.
-To widen a cell, set `colspan` on the child, its class or its role.
+To widen a cell, set `colspan` on the child or its class.
 
 ## Click-driven reveals
 
@@ -244,9 +244,9 @@ styles {
 page {
     column {
         "Which build can ship?"
-        text("Build 42", role: result)
-        text("All checks passed", role: result)
-        text("Build 41 failed the integration test.", role: reason)
+        @result text("Build 42")
+        @result text("All checks passed")
+        @reason text("Build 41 failed the integration test.")
     }
 }
 ```
@@ -276,7 +276,7 @@ styles {
 page {
     column {
         "What is six times seven?"
-        text("42", class: answer)
+        @answer text("42")
     }
 }
 ```
@@ -294,8 +294,8 @@ styles {
     @label { width: 125px; height: 48px; font-size: 18px; padding: 4px }
 }
 page {
-    text("Owner", class: label)
-    text("Due date", class: label, width: 150px, at: bottom-left)
+    @label text("Owner")
+    @label text("Due date", width: 150px, at: bottom-left)
 }
 ```
 
@@ -325,7 +325,7 @@ styles {
     }
 }
 
-table(class: tableStriped, data: [
+@tableStriped table(data: [
     ["Alice", 30],
     ["Bob", 25]
 ])

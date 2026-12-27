@@ -32,11 +32,11 @@ class TestTextStyles {
             String theme = "styles { @sample { " + style + " } }";
             int[] direct = render("", node.formatted(style));
             assertTrue(inkLeft(direct) < WIDTH, node);
-            assertArrayEquals(direct, render(theme, node.formatted("role: sample")), node);
+            assertArrayEquals(direct, render(theme, node.formatted("class: sample")), node);
             assertArrayEquals(direct, render(theme, node.formatted("class: sample")), node);
             int[] small = render("", node.formatted(style.replace("19px", "12px")));
             assertFalse(Arrays.equals(direct, small), node);
-            assertArrayEquals(small, render(theme, node.formatted("role: sample, font-size: 12px")), node);
+            assertArrayEquals(small, render(theme, node.formatted("class: sample, font-size: 12px")), node);
         }
     }
 

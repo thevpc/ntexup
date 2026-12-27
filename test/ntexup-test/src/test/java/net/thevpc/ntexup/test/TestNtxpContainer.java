@@ -165,9 +165,9 @@ public class TestNtxpContainer {
                 }
                 page {
                     text("Question")
-                    text("Answer", role: answer)
-                    text("Units", role: answer)
-                    text("Reason", role: reason)
+                    text("Answer", class: answer)
+                    text("Units", class: answer)
+                    text("Reason", class: reason)
                 }
                 """;
         var doc = engine.loadDocument(new ByteArrayInputStream(deck.getBytes(StandardCharsets.UTF_8)));

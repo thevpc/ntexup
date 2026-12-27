@@ -2,7 +2,7 @@
 
 [Presentation roadmap](README.md) · STYLE-02
 
-A renderer that reads a value directly from the node can miss a role, class or scoped rule. For appearance, use `NTxValue.of(ctx.computePropertyValue(name))` in the renderer. Resolve geometry from the same computed values during measurement and painting. A helper that only receives a node needs the computed values passed in by its caller or access to the appropriate resolution context.
+A renderer that reads a value directly from the node can miss a class or scoped rule. For appearance, use `NTxValue.of(ctx.computePropertyValue(name))` in the renderer. Resolve geometry from the same computed values during measurement and painting. A helper that only receives a node needs the computed values passed in by its caller or access to the appropriate resolution context.
 
 ## How to repeat the audit
 
@@ -33,4 +33,4 @@ The scan covers direct node access and the convenience wrapper in production Jav
 
 ## Regression check
 
-`TestShapeStyles` compares rendered images for direct properties, a class, a role and a local override. It also measures the red and blue areas of a 3-to-1 chart. Use the same comparison for each migration and add a family-specific assertion so an empty or default rendering cannot pass by equality alone.
+`TestShapeStyles` compares rendered images for direct properties, a class and a local override. It also measures the red and blue areas of a 3-to-1 chart. Use the same comparison for each migration and add a family-specific assertion so an empty or default rendering cannot pass by equality alone.

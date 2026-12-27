@@ -342,9 +342,9 @@ public class TestGridWeight {
     public void oneContentTreeReflowsAcrossThemesAndKeepsClassOverrides() {
         String content = """
                 page {
-                    grid(role: quiz, size: (300px, 160px)) {
-                        text("Which port?", name: "question", role: question)
-                        text("443", name: "answer", role: answer, class: emphasis)
+                    grid(class: quiz, size: (300px, 160px)) {
+                        text("Which port?", name: "question", class: question)
+                        text("443", name: "answer", class: [answer, emphasis])
                     }
                 }
                 """;

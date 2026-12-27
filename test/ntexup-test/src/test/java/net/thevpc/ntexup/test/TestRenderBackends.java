@@ -105,11 +105,11 @@ public class TestRenderBackends {
                     @wide { size: (145px, 32px) }
                 }
                 page {
-                    text("A long caption for two lines", name: "caption", role: small, position: (10, 10), origin: top-left)
+                    text("A long caption for two lines", name: "caption", class: small, position: (10, 10), origin: top-left)
                 }
                 page {
                     grid(2, 1, size: (200px, 100px), at: center) {
-                        rectangle(name: "icon", role: wide)
+                        rectangle(name: "icon", class: wide)
                         text("OK")
                     }
                 }
@@ -158,7 +158,7 @@ public class TestRenderBackends {
                     @tight { columns-weight: [1, 7] }
                 }
                 page {
-                    table(role: tight, at: center, font-size: 16px,
+                    table(class: tight, at: center, font-size: 16px,
                           header-data: ["ID", "Check"],
                           data: [text("Identifier", name: "label", width: 140px), "Passed"])
                 }
@@ -195,7 +195,7 @@ public class TestRenderBackends {
                     text("Long heading\\nX", name: "paragraph", position:(10, 10), origin:top-left,
                         width:210px, font-size:20px)
                     text("OK", name:"beside", position:(23, 16), origin:top-left, font-size:14px)
-                    text("Overlay", name:"overlay", role:overlay, position:(10, 10), origin:top-left, font-size:18px)
+                    text("Overlay", name:"overlay", class: overlay, position:(10, 10), origin:top-left, font-size:18px)
                 }
                 """);
         assertTrue(warnings.isEmpty(), warnings.toString());
@@ -443,7 +443,7 @@ public class TestRenderBackends {
         var inline = source.formatted("class: report, columns: 2, font-size: 16px",
                 "rowspan: 2, background-color: \"#bfdbfe\", align: center, padding: 9px",
                 "colspan: 2, font-bold, background-color: \"#fed7aa\"");
-        var roles = source.formatted("role: report", "role: stage", "role: summary");
+        var roles = source.formatted("class: report", "class: stage", "class: summary");
         var expected = engine.loadDocument(new ByteArrayInputStream(inline.getBytes(StandardCharsets.UTF_8)));
         var actual = engine.loadDocument(new ByteArrayInputStream(roles.getBytes(StandardCharsets.UTF_8)));
         byte[] expectedPng = render("image", engine, expected);
@@ -454,7 +454,7 @@ public class TestRenderBackends {
         assertTrue(countColor(image, 0xfffed7aa) > 100, "column span");
         assertArrayEquals(expectedPng, actualPng);
         var classes = engine.loadDocument(new ByteArrayInputStream(
-                roles.replace("role:", "class:").getBytes(StandardCharsets.UTF_8)));
+                roles.replace("class: ", "class:").getBytes(StandardCharsets.UTF_8)));
         assertArrayEquals(expectedPng, render("image", engine, classes));
     }
 

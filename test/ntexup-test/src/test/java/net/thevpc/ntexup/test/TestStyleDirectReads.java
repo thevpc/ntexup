@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Guards against new direct property reads in production code. A renderer that calls
- * {@code node.getPropertyValue(..)} bypasses roles, classes and scoped rules; styleable
+ * {@code node.getPropertyValue(..)} bypasses classes and scoped rules; styleable
  * appearance must go through {@code ctx.computePropertyValue(..)}.
  * <p>
  * The accepted reads (authored content, geometry data, compiler bookkeeping, see
@@ -48,7 +48,7 @@ class TestStyleDirectReads {
             }
         });
         assertTrue(problems.isEmpty(), "New direct property reads found. Styleable appearance must be read with "
-                + "ctx.computePropertyValue(..) so roles, classes and scoped rules apply. If the new read is authored "
+                + "ctx.computePropertyValue(..) so classes and scoped rules apply. If the new read is authored "
                 + "content, geometry data or bookkeeping, accept it by running this test with "
                 + "-Dntexup.updateStyleReads=true and commit " + BASELINE + ".\n" + String.join("\n", problems));
     }

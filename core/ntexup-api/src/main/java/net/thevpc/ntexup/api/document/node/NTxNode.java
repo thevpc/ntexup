@@ -28,29 +28,11 @@ public interface NTxNode extends NTxItem {
     String[] getStyleClasses();
 
     /**
-     * A content role supplies the first class in the cascade. Keep the authored
-     * class list separate so editing or serializing a node preserves its role.
+     * The classes that apply to this node, in the order they cascade: the later wins. They are written before the
+     * component ({@code @answer text("443")}) or with the {@code class} property.
      */
     default String[] getEffectiveStyleClasses() {
-        String[] classes = getStyleClasses();
-        NElement role = getPropertyValue(NTxPropName.ROLE).orNull();
-        if (role == null) {
-            return classes;
-        }
-        String name = NTxValue.of(role).asStringOrName().orElse("").trim();
-        if (name.isEmpty()) {
-            return classes;
-        }
-        String key = NTxUtils.uid(name);
-        for (String c : classes) {
-            if (key.equals(c)) {
-                return classes;
-            }
-        }
-        String[] result = new String[classes.length + 1];
-        result[0] = key;
-        System.arraycopy(classes, 0, result, 1, classes.length);
-        return result;
+        return getStyleClasses();
     }
 
     NTxItem setStyleClasses(String[] classNames);

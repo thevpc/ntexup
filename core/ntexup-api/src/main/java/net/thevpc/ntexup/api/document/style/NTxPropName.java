@@ -198,7 +198,6 @@ public class NTxPropName {
     public static final String ROW_FIT="row-fit";
     public static final String COLUMNS_WEIGHT="columns-weight";
     public static final String CLASS ="class";
-    public static final String ROLE = "role";
     public static final String SECTION="section";
     public static final String SECTION_ROW="section-row";
     public static final String BODY_ROW="body-row";
