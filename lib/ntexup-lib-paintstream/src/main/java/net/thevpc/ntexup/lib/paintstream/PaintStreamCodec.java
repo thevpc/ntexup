@@ -71,6 +71,14 @@ public class PaintStreamCodec {
      * Builds {@code {defs:[...],frames:[{t,ops}|{t,patch,len},...]}}.
      */
     public NElement encodePage(List<Frame> frames) {
+        return encodePage(frames, null, null);
+    }
+
+    /**
+     * Same as {@link #encodePage(List)}, and also carries the page animation loop window so a lazy
+     * page payload (fetched on its own, without a pre-baked manifest entry) can still loop.
+     */
+    public NElement encodePage(List<Frame> frames, Long loopStartMs, Long loopEndMs) {
         List<List<NElement>> encoded = new ArrayList<>();
         for (Frame frame : frames) {
             List<NElement> slots = new ArrayList<>();
@@ -128,6 +136,14 @@ public class PaintStreamCodec {
         NObjectElementBuilder page = NElement.ofObjectBuilder();
         page.add("defs", defs.build());
         page.add("frames", out.build());
+        page.add("durationMs", NElement.of(frames.isEmpty() ? 0L : frames.get(frames.size() - 1).millis()));
+        page.add("animated", NElement.of(frames.size() > 1));
+        if (loopStartMs != null) {
+            page.add("loopStartMs", NElement.of(loopStartMs));
+        }
+        if (loopEndMs != null) {
+            page.add("loopEndMs", NElement.of(loopEndMs));
+        }
         return page.build();
     }
 

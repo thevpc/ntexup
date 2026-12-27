@@ -1,6 +1,7 @@
 package net.thevpc.ntexup.extension.commonfunctions.numbers;
 
 import net.thevpc.nuts.elem.NElement;
+import net.thevpc.nuts.elem.NElementType;
 
 /**
  * claim-text(value, condition, passText, failText, unavailableText).
@@ -35,6 +36,11 @@ public class NTxFunctionClaimText extends NTxNumericFunction {
             case ERROR_TEXT:
                 return NElement.ofString(value.text);
             case UNRESOLVED:
+                // A nested metric call may be compiled before a solver publishes its values.
+                // Preserve this outer call for the render pass, while still rejecting a bare typo.
+                if (c.raw(0).type() == NElementType.NAMED_TUPLE) {
+                    return c.unresolved();
+                }
                 return c.error("unresolved metric: " + value.text);
             default:
                 return c.error("invalid metric: " + value.text);

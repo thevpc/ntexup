@@ -109,7 +109,7 @@ nuts ntexup pdf . -o output.pdf
 ## Render to HTML
 
 ```bash
-nuts ntexup html .        # writes pages into ./dist/html
+nuts ntexup html .        # writes pages into target/html
 ```
 
 The above commands assume your CLI build supports them; if not, use the on-screen viewer:

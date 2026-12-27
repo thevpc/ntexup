@@ -198,6 +198,23 @@ public interface NTxEngine {
 
     NTxEngine setEnv(String env, Object value);
 
+    /**
+     * Defines a document variable before the document starts, as if the document
+     * began with {@code NAME = VALUE} (the command line's {@code --var-NAME=VALUE}).
+     * The document's own {@code NAME = ...} therefore replaces it, a
+     * {@code NAME := ...} keeps it, and a document that never assigns NAME sees it.
+     *
+     * @param name  variable name
+     * @param value the value ; {@code null} removes it
+     */
+    NTxEngine setInitialVar(String name, NElement value);
+
+    /** the value given by {@link #setInitialVar(String, NElement)}, if any */
+    NOptional<NElement> getInitialVar(String name);
+
+    /** all initial variables, in insertion order (read only) */
+    java.util.Map<String, NElement> getInitialVars();
+
 
     void compileNode(NTxNode node, NTxDocument document, NTxCompiledDocument compiledDocument, NTxCompiledPage compiledPage, NTxResolutionContext context, CompileNodeVisitor visitor);
 

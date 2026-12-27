@@ -28,7 +28,19 @@ public class NTxPortabilityTool {
     public static final String DEFAULT_THEMES_FOLDER = "themes";
     public static final String DEFAULT_IMPORTS_FOLDER = "imports";
 
+    /**
+     * How far normalization goes. {@link #BUNDLE} keeps themes that come from a
+     * versioned remote repository (they are expected to be stable and are not
+     * copied) and vendors everything else; {@link #NORMALIZED} vendors themes too.
+     */
+    public enum Mode {
+        BUNDLE,
+        NORMALIZED
+    }
+
     private int lastErrorCount;
+    /** when true, compute what would change but write nothing ({@code nuts --dry}) */
+    private boolean dry;
 
     public static class Issue {
         private final String source;
@@ -144,6 +156,11 @@ public class NTxPortabilityTool {
      * The returned output is the folder that now holds the portable copy.
      */
     public NormalizeResult normalize(NTxEngine engine, NPath path, NPath output) {
+        return normalize(engine, path, output, Mode.NORMALIZED, false);
+    }
+
+    public NormalizeResult normalize(NTxEngine engine, NPath path, NPath output, Mode mode, boolean dry) {
+        this.dry = dry;
         NormalizeResult result = new NormalizeResult();
         NTxCompiledDocumentImpl doc = loadAndRender(engine, path);
         if (doc == null) {
@@ -156,8 +173,10 @@ public class NTxPortabilityTool {
         }
         NPath projectRoot = projectRoot(path);
         NPath destRoot;
+        NPath intendedOutput;
         if (output == null) {
             destRoot = projectRoot;
+            intendedOutput = projectRoot;
         } else {
             if (output.normalize().toAbsolute().equals(projectRoot)
                     || projectRoot.startsWith(output.normalize().toAbsolute())) {
@@ -167,30 +186,42 @@ public class NTxPortabilityTool {
             if (output.exists() && output.isRegularFile()) {
                 throw new IllegalArgumentException("normalize output is not a folder: " + output);
             }
-            destRoot = output.normalize().toAbsolute();
-            if (destRoot.equals(projectRoot) || destRoot.startsWith(projectRoot)) {
+            intendedOutput = output.normalize().toAbsolute();
+            if (intendedOutput.equals(projectRoot) || intendedOutput.startsWith(projectRoot)) {
                 // copying a folder into itself would recurse; the caller chose a path inside the project
-                if (!destRoot.equals(projectRoot)) {
-                    result.warnings().add(new Issue(String.valueOf(destRoot), null, null,
+                if (!intendedOutput.equals(projectRoot)) {
+                    result.warnings().add(new Issue(String.valueOf(intendedOutput), null, null,
                             "output folder is inside the project; it will be skipped while copying", false));
                 }
             }
-            copyProject(projectRoot, destRoot, destRoot);
+            // a dry run analyses the source tree (relative paths are the same) but
+            // writes neither the copy nor the rewritten files
+            destRoot = dry ? projectRoot : intendedOutput;
+            if (!dry) {
+                copyProject(projectRoot, intendedOutput, intendedOutput);
+            }
         }
-        result.output = destRoot;
+        result.output = intendedOutput;
 
         NPath assetsRoot = destRoot.resolve(DEFAULT_ASSETS_FOLDER);
         NPath themesRoot = destRoot.resolve(DEFAULT_THEMES_FOLDER);
         NPath importsRoot = destRoot.resolve(DEFAULT_IMPORTS_FOLDER);
         String localRepositoryName = NTxRepository.deriveName("./" + DEFAULT_THEMES_FOLDER);
 
-        // 1. Vendor every theme under themes/, even when it already lives inside the
+        // 1. Vendor themes under themes/, even when they already live inside the
         // project, so the rewritten id always resolves through the local repository.
+        // BUNDLE keeps themes resolved from a versioned remote repository (expected
+        // to stay stable) and vendors only local/unversioned ones.
         Map<String, NPath> vendoredThemeSources = new LinkedHashMap<>();
         Map<String, String> longThemeIds = new LinkedHashMap<>();
+        Set<String> keptThemeSources = new LinkedHashSet<>();
         for (NTxCompiledDocumentImpl.ThemeUse use : doc.getUsedThemes()) {
             NPath themePath = use.themePath();
             if (themePath == null || !themePath.isDirectory() || use.themeId() == null) {
+                continue;
+            }
+            if (mode == Mode.BUNDLE && keepsTheme(use)) {
+                keptThemeSources.add(themePath.toString());
                 continue;
             }
             String version = inferVersion(themePath, use.themeId());
@@ -202,8 +233,14 @@ public class NTxPortabilityTool {
                     .equals(target.stripParent(destRoot).orNull());
             if (!alreadyThere && !copiedWithProject) {
                 if (!target.exists()) {
-                    copyTree(themePath, target);
+                    if (!dry) {
+                        copyTree(themePath, target);
+                    }
                     result.copied().add(themePath + " -> " + target);
+                    if (mode == Mode.BUNDLE) {
+                        result.warnings().add(new Issue(String.valueOf(themePath), use.declaredId(), target.toString(),
+                                "bundle: local/unversioned theme copied into ./" + DEFAULT_THEMES_FOLDER, false));
+                    }
                 } else {
                     result.warnings().add(new Issue(String.valueOf(themePath), use.declaredId(), target.toString(),
                             "a theme with the same name/version already exists; keeping it", false));
@@ -215,8 +252,10 @@ public class NTxPortabilityTool {
                 NPath metaSource = versionFolder.resolve("ntexup-theme.tson");
                 NPath metaTarget = target.parent().resolve("ntexup-theme.tson");
                 if (metaSource.isRegularFile() && !metaTarget.exists()) {
-                    metaTarget.mkParentDirs();
-                    metaSource.copyTo(metaTarget);
+                    if (!dry) {
+                        metaTarget.mkParentDirs();
+                        metaSource.copyTo(metaTarget);
+                    }
                 }
             }
             vendoredThemeSources.put(themePath.toString(), target);
@@ -285,6 +324,21 @@ public class NTxPortabilityTool {
             String raw = ref.rawPath();
             if (resolved == null || raw == null) {
                 continue;
+            }
+            if (insideAny(resolved, keptThemeSources)) {
+                // the file belongs to a versioned theme that stays external
+                continue;
+            }
+            if (mode == Mode.BUNDLE && isThemeDirectory(resolved)
+                    && !insideAny(resolved, vendoredThemeSources.keySet())) {
+                if (isRemoteReference(raw)) {
+                    keptThemeSources.add(resolved.toString());
+                    continue;
+                }
+                if (vendorThemeDirectory(ref, resolved, raw, projectRoot, destRoot, themesRoot,
+                        vendoredThemeSources, result)) {
+                    continue;
+                }
             }
             boolean absoluteRef = isAbsoluteReference(raw);
             if (resolved.startsWith(projectRoot) && !absoluteRef) {
@@ -389,10 +443,14 @@ public class NTxPortabilityTool {
             }
             if (!copyTarget.exists()) {
                 if (copySource.isDirectory()) {
-                    copyTree(copySource, copyTarget);
+                    if (!dry) {
+                        copyTree(copySource, copyTarget);
+                    }
                 } else if (copySource.isRegularFile()) {
-                    copyTarget.mkParentDirs();
-                    copySource.copyTo(copyTarget);
+                    if (!dry) {
+                        copyTarget.mkParentDirs();
+                        copySource.copyTo(copyTarget);
+                    }
                 } else {
                     result.warnings().add(new Issue(effectiveSource.toString(), raw, resolved.toString(),
                             "resource does not exist", false));
@@ -527,6 +585,186 @@ public class NTxPortabilityTool {
         return p.isDirectory() ? p : p.parent();
     }
 
+    /**
+     * A bundle keeps a theme only when it is fully versioned and resolved from a
+     * remote repository : that is the only case where the declaration is expected
+     * to resolve to the same theme later (a local or unversioned theme would not).
+     */
+    private boolean keepsTheme(NTxCompiledDocumentImpl.ThemeUse use) {
+        if (use.themeId() == null || use.themeId().version() == null) {
+            return false;
+        }
+        String repository = use.repositoryLocation();
+        return repository != null && isRemoteReference(repository);
+    }
+
+    /** A theme folder is a directory named {@code theme} under a version folder. */
+    private boolean isThemeDirectory(NPath path) {
+        if (path == null || !path.isDirectory() || !"theme".equals(path.name())) {
+            return false;
+        }
+        NPath versionFolder = path.parent();
+        if (versionFolder == null) {
+            return false;
+        }
+        String version = versionFolder.name();
+        return (version != null && version.matches("v?\\d+(\\.\\d+)*"))
+                || versionFolder.resolve("ntexup-theme.tson").isRegularFile();
+    }
+
+    /**
+     * BUNDLE copies a local theme include into {@code themes/<name>/v<version>/theme}
+     * and rewrites its literal (including the {@code $HOME}/{@code ~} spelling used
+     * by {@code eitherPath} style includes).
+     */
+    private boolean vendorThemeDirectory(NTxCompiledDocumentImpl.ResourceRef ref, NPath resolved, String raw,
+                                         NPath projectRoot, NPath destRoot, NPath themesRoot,
+                                         Map<String, NPath> vendoredThemeSources, NormalizeResult result) {
+        NPath versionFolder = resolved.parent();
+        String version = themeVersionOf(resolved);
+        String name = themeNameOf(resolved);
+        NPath target = themesRoot.resolve(name).resolve("v" + version).resolve("theme");
+        if (target.normalize().toAbsolute().equals(resolved.normalize().toAbsolute())) {
+            // already the local theme of this project (a second in-place run)
+            return true;
+        }
+        if (!target.exists()) {
+            if (!dry) {
+                copyTree(resolved, target);
+            }
+            result.copied().add(resolved + " -> " + target);
+            result.warnings().add(new Issue(String.valueOf(resolved), raw, target.toString(),
+                    "bundle: local theme copied into ./" + DEFAULT_THEMES_FOLDER, false));
+        }
+        if (versionFolder != null && target.parent() != null) {
+            NPath metaSource = versionFolder.resolve("ntexup-theme.tson");
+            NPath metaTarget = target.parent().resolve("ntexup-theme.tson");
+            if (metaSource.isRegularFile() && !metaTarget.exists()) {
+                if (!dry) {
+                    metaTarget.mkParentDirs();
+                    metaSource.copyTo(metaTarget);
+                }
+            }
+        }
+        vendoredThemeSources.put(resolved.toString(), target);
+        NPath effectiveSource = mapSource(ref.source(), projectRoot, destRoot, vendoredThemeSources);
+        if (effectiveSource == null) {
+            result.warnings().add(new Issue(String.valueOf(resolved), raw, target.toString(),
+                    "theme was copied but its declaration lives outside the project", false));
+            return true;
+        }
+        String newRef = relativePath(effectiveSource.parent(), target);
+        // prefer replacing the whole include argument: for include(eitherPath(...))
+        // the computed expression is evaluated now and written back as one path
+        if (rewriteIncludeExpression(effectiveSource, raw, newRef)) {
+            result.rewritten().add(effectiveSource + " : include -> " + newRef);
+        } else if (rewriteReferenceLiteral(effectiveSource, raw, newRef)) {
+            result.rewritten().add(effectiveSource + " : " + raw + " -> " + newRef);
+        } else {
+            result.warnings().add(new Issue(effectiveSource.toString(), raw, target.toString(),
+                    "theme copied but its declaration could not be rewritten (computed path?)", false));
+        }
+        return true;
+    }
+
+    private String themeVersionOf(NPath themePath) {
+        NPath versionFolder = themePath.parent();
+        if (versionFolder != null) {
+            String n = versionFolder.name();
+            if (n != null && n.matches("v?\\d+(\\.\\d+)*")) {
+                return n.startsWith("v") ? n.substring(1) : n;
+            }
+        }
+        return "1.0";
+    }
+
+    private String themeNameOf(NPath themePath) {
+        NPath versionFolder = themePath.parent();
+        if (versionFolder != null && versionFolder.parent() != null
+                && !versionFolder.parent().name().isEmpty()) {
+            return versionFolder.parent().name();
+        }
+        return themePath.name();
+    }
+
+    /**
+     * Rewrites a path literal, also trying the {@code $HOME}, {@code ${HOME}} and
+     * {@code ~} spellings used when the original declaration was written portably.
+     */
+    private boolean rewriteReferenceLiteral(NPath file, String raw, String newRef) {
+        for (String variant : referenceVariants(raw)) {
+            if (rewriteLiteral(file, variant, newRef)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private List<String> referenceVariants(String raw) {
+        LinkedHashSet<String> variants = new LinkedHashSet<>();
+        variants.add(raw);
+        variants.add(raw.replace('\\', '/'));
+        variants.add(raw.replace('/', '\\'));
+        String home = System.getProperty("user.home");
+        if (home != null && raw.startsWith(home)) {
+            String rest = raw.substring(home.length());
+            variants.add("$HOME" + rest);
+            variants.add("${HOME}" + rest);
+            variants.add("~" + rest);
+        }
+        variants.remove("");
+        return new ArrayList<>(variants);
+    }
+
+    /**
+     * Resolves a computed include at normalization time: when the source writes
+     * {@code include(eitherPath("$HOME/...", "github://..."))} the engine gives us
+     * the chosen folder, and the literal rewrite cannot match the expression. This
+     * replaces the whole argument of the matching {@code include(...)} with the
+     * resolved relative path.
+     */
+    private boolean rewriteIncludeExpression(NPath file, String raw, String newRef) {
+        if (!file.isRegularFile()) {
+            return false;
+        }
+        String text = file.readString(StandardCharsets.UTF_8);
+        List<String> variants = referenceVariants(raw);
+        Matcher m = Pattern.compile("include\\s*\\(").matcher(text);
+        StringBuilder sb = new StringBuilder();
+        int last = 0;
+        boolean changed = false;
+        while (m.find()) {
+            int open = m.end() - 1;
+            int close = matchingParenthesis(text, open);
+            if (close < 0) {
+                break;
+            }
+            String body = text.substring(open + 1, close);
+            boolean matches = false;
+            for (String variant : variants) {
+                if (body.contains("\"" + variant + "\"") || body.contains("'" + variant + "'")) {
+                    matches = true;
+                    break;
+                }
+            }
+            if (!matches) {
+                continue;
+            }
+            sb.append(text, last, open + 1);
+            sb.append('"').append(newRef.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
+            last = close;
+            changed = true;
+        }
+        if (!changed) {
+            return false;
+        }
+        sb.append(text.substring(last));
+        if (!dry) {
+            file.writeString(sb.toString(), StandardCharsets.UTF_8);
+        }
+        return true;
+    }
+
     private boolean isIncludeRef(NTxCompiledDocumentImpl.ResourceRef ref) {
         if (ref == null) {
             return false;
@@ -632,6 +870,9 @@ public class NTxPortabilityTool {
     }
 
     private void copyProject(NPath from, NPath to, NPath skip) {
+        if (dry) {
+            return;
+        }
         if (!from.isDirectory()) {
             if (from.isRegularFile()) {
                 to.mkParentDirs();
@@ -652,6 +893,9 @@ public class NTxPortabilityTool {
     }
 
     private void copyTree(NPath from, NPath to) {
+        if (dry) {
+            return;
+        }
         if (from.isDirectory()) {
             to.mkdirs();
             for (NPath child : from.list()) {
@@ -781,7 +1025,9 @@ public class NTxPortabilityTool {
         if (updated.equals(text)) {
             return false;
         }
-        file.writeString(updated, StandardCharsets.UTF_8);
+        if (!dry) {
+            file.writeString(updated, StandardCharsets.UTF_8);
+        }
         return true;
     }
 
@@ -801,7 +1047,9 @@ public class NTxPortabilityTool {
         if (updated.equals(text)) {
             return false;
         }
-        file.writeString(updated, StandardCharsets.UTF_8);
+        if (!dry) {
+            file.writeString(updated, StandardCharsets.UTF_8);
+        }
         return true;
     }
 
@@ -817,7 +1065,9 @@ public class NTxPortabilityTool {
             String updated = m.replaceAll(mr -> mr.group(1) + mr.group(2)
                     + Matcher.quoteReplacement(longId) + mr.group(2));
             if (!updated.equals(text)) {
-                file.writeString(updated, StandardCharsets.UTF_8);
+                if (!dry) {
+                    file.writeString(updated, StandardCharsets.UTF_8);
+                }
                 return true;
             }
             return false;
@@ -838,7 +1088,9 @@ public class NTxPortabilityTool {
             return false;
         }
         cm.appendTail(sb);
-        file.writeString(sb.toString(), StandardCharsets.UTF_8);
+        if (!dry) {
+            file.writeString(sb.toString(), StandardCharsets.UTF_8);
+        }
         return true;
     }
 
@@ -879,7 +1131,9 @@ public class NTxPortabilityTool {
             return false;
         }
         sb.append(text.substring(last));
-        file.writeString(sb.toString(), StandardCharsets.UTF_8);
+        if (!dry) {
+            file.writeString(sb.toString(), StandardCharsets.UTF_8);
+        }
         return true;
     }
 
@@ -910,7 +1164,9 @@ public class NTxPortabilityTool {
         boolean changed = false;
         if (!text.stripLeading().startsWith("theme-repositories")) {
             text = "theme-repositories(\"" + localPath + "\")\n\n" + text;
-            file.writeString(text, StandardCharsets.UTF_8);
+            if (!dry) {
+                file.writeString(text, StandardCharsets.UTF_8);
+            }
             changed = true;
         }
         changed |= ensureLocalRepositoryInAllCalls(file, localPath);

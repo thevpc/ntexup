@@ -222,6 +222,83 @@ public class HtmlStaticDocumentRenderer extends NTxDocumentStreamRendererBase im
     }
 
     /**
+     * One self-contained HTML file carrying the player, the paint streams and the
+     * image assets: the browser displays the document without fetching a sibling
+     * file, and the CSS canvas player keeps the animation alive.
+     */
+    public byte[] renderStandaloneHtml(NTxCompiledDocument document) {
+        NPath folder = NPath.ofTempFolder();
+        try {
+            return standaloneHtml(bake(document, folder, true)).getBytes(StandardCharsets.UTF_8);
+        } finally {
+            folder.deleteTree();
+        }
+    }
+
+    /**
+     * A manifest that only names the pages, without baking any of them: a lazy
+     * viewer asks for {@code pages/page-NNN.json} one page at a time, so opening
+     * page 1 never compiles or paints the rest of the document.
+     */
+    public NElement lazyManifest(NTxCompiledDocument document) {
+        NTxDocumentStreamRendererConfig rt = engine.tools().validateDocumentStreamRendererConfig(config);
+        int[] points = resolvePageSize(rt);
+        int pixelWidth = resolveWidth(points[0]);
+        int pixelHeight = (int) Math.round(points[1] * (pixelWidth / (double) points[0]));
+        long period = Math.max(1, intProperty(PROP_PERIOD, 40));
+        NArrayElementBuilder pageArray = NElement.ofArrayBuilder();
+        List<NTxCompiledPage> pages = document.pages();
+        for (int i = 0; i < pages.size(); i++) {
+            NObjectElementBuilder pe = NElement.ofObjectBuilder();
+            pe.add("index", NElement.of(i + 1));
+            pe.add("file", NElement.of("pages/page-" + String.format("%03d", i + 1) + ".json"));
+            pageArray.add(pe.build());
+        }
+        NObjectElementBuilder manifest = NElement.ofObjectBuilder();
+        manifest.add("format", NElement.of(PaintStreamCodec.FORMAT_VERSION));
+        manifest.add("width", NElement.of(pixelWidth));
+        manifest.add("height", NElement.of(pixelHeight));
+        manifest.add("periodMs", NElement.of(period));
+        manifest.add("animated", NElement.of(booleanProperty(PROP_ANIMATE, true)));
+        manifest.add("lazy", NElement.of(true));
+        manifest.add("pages", pageArray.build());
+        return manifest.build();
+    }
+
+    /**
+     * Bakes a single page payload, on demand: the returned element carries the
+     * same {@code {defs,frames}} data as a full export plus the loop window, and
+     * the images it painted are recorded into {@code assets}.
+     */
+    public NElement bakePagePayload(NTxCompiledDocument document, int pageIndex,
+                                     PaintStreamImageAssets assets) {
+        NTxDocumentStreamRendererConfig rt = engine.tools().validateDocumentStreamRendererConfig(config);
+        int[] points = resolvePageSize(rt);
+        int pixelWidth = resolveWidth(points[0]);
+        int pixelHeight = (int) Math.round(points[1] * (pixelWidth / (double) points[0]));
+        boolean animate = booleanProperty(PROP_ANIMATE, true);
+        boolean interning = booleanProperty(PROP_DEFS, true);
+        boolean selfcheck = booleanProperty(PROP_SELFCHECK, true);
+        long period = Math.max(1, intProperty(PROP_PERIOD, 40));
+        long maxMillis = Math.max(1, intProperty(PROP_MAX_SECONDS, 8)) * 1000L;
+        int settle = Math.max(2, intProperty(PROP_SETTLE, 2));
+        NTxCompiledPage page = document.page(pageIndex).get();
+        HtmlStaticBaker baker = new HtmlStaticBaker(engine, assets);
+        HtmlStaticBaker.Options options = new HtmlStaticBaker.Options(
+                pixelWidth, pixelHeight, animate, period, maxMillis, settle);
+        HtmlStaticBaker.Result baked = baker.bake(page, pageIndex + 1, options);
+        List<Frame> frames = baked.frames();
+        PaintStreamCodec codec = new PaintStreamCodec(interning);
+        NElement shipped = codec.encodePage(frames,
+                baked.loopStartMillis() < 0 ? null : baked.loopStartMillis(),
+                baked.loopEndMillis() < 0 ? null : baked.loopEndMillis());
+        if (selfcheck) {
+            verify(shipped, frames, pageIndex + 1);
+        }
+        return shipped;
+    }
+
+    /**
      * Bake every page and lay the result out in {@code folder}. When
      * {@code inline}, nothing is written beside the manifest: each page payload
      * and every png is attached to the manifest instead, so one json can carry the
@@ -255,7 +332,9 @@ public class HtmlStaticDocumentRenderer extends NTxDocumentStreamRendererBase im
             HtmlStaticBaker.Result baked = baker.bake(page, i + 1, options);
             List<Frame> frames = baked.frames();
             PaintStreamCodec codec = new PaintStreamCodec(interning);
-            NElement shipped = codec.encodePage(frames);
+            NElement shipped = codec.encodePage(frames,
+                    baked.loopStartMillis() < 0 ? null : baked.loopStartMillis(),
+                    baked.loopEndMillis() < 0 ? null : baked.loopEndMillis());
             byte[] bytes = toJson(shipped);
             if (selfcheck) {
                 verify(shipped, frames, i + 1);

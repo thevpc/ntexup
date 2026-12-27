@@ -444,6 +444,14 @@ public class NTxResolutionContextImpl implements NTxResolutionContext {
                 return pv;
             }
         }
+        if (engine != null && varName != null) {
+            // initial (command line) variables sit below every document scope:
+            // the document's own `x = ...` shadows them, `x := ...` sees them defined
+            NElement initial = engine.getInitialVar(varName).orNull();
+            if (initial != null) {
+                return NOptional.ofNamed(NTxVar.ofEvaluatedExpression(initial), varName);
+            }
+        }
         if (compiledDocument != null) {
             NOptional<NTxObj> go = compiledDocument.getGlobalObject(varName);
             if (go.isPresent()) {

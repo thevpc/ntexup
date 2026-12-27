@@ -805,10 +805,14 @@
 
         function decode(index, meta, json) {
             var frames = expandFrames(json, makeResolver(json.defs || []));
+            var loopStartMs = (json && typeof json.loopStartMs === "number")
+                ? json.loopStartMs : meta.loopStartMs;
+            var loopEndMs = (json && typeof json.loopEndMs === "number")
+                ? json.loopEndMs : meta.loopEndMs;
             var loaded = {
                 meta: meta,
                 frames: frames,
-                loop: loopWindow(frames, meta.loopStartMs, meta.loopEndMs)
+                loop: loopWindow(frames, loopStartMs, loopEndMs)
             };
             cache[index] = loaded;
             return loaded;
@@ -973,8 +977,10 @@
             }
         }
 
+        var useHash = options.hash !== false;
+
         function hashIndex() {
-            var match = /#p=(\d+)/.exec(global.location.hash || "");
+            var match = useHash ? /#p=(\d+)/.exec(global.location.hash || "") : null;
             if (!match || !store) {
                 return 0;
             }
@@ -982,6 +988,9 @@
         }
 
         function writeHash() {
+            if (!useHash) {
+                return;
+            }
             var hash = "#p=" + (index + 1);
             if (global.location.hash !== hash) {
                 try {
@@ -1094,12 +1103,14 @@
             on(canvas, "click", function (event) {
                 navigate(event.shiftKey ? -1 : 1);
             });
-            on(global, "hashchange", function () {
-                var i = hashIndex();
-                if (i !== index) {
-                    show(i);
-                }
-            });
+            if (useHash) {
+                on(global, "hashchange", function () {
+                    var i = hashIndex();
+                    if (i !== index) {
+                        show(i);
+                    }
+                });
+            }
             on(global, "resize", function () {
                 sizeCanvas();
                 render(index);
