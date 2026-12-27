@@ -24,6 +24,11 @@ public class StrokeFactory {
             case "straight": {
                 return createBasic(o);
             }
+            case "hand":
+            case "handdrawn":
+            case "sketch": {
+                return HandStroke.of(e);
+            }
             case "wobble": {
                 return WobbleStroke.of(e);
             }

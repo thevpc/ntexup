@@ -103,6 +103,8 @@ public class SloppyStroke implements Stroke {
     @Override
     public Shape createStrokedShape(Shape shape) {
         GeneralPath result = new GeneralPath();
+        // the same shape is jittered the same way on every render
+        random = new Random(HandStroke.seedOf(shape));
         PathIterator it = new FlatteningPathIterator(shape.getPathIterator(null), 1);
         float points[] = new float[6];
         float moveX = 0, moveY = 0;

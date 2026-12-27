@@ -17,6 +17,7 @@ public class WobbleStroke implements Stroke {
     private float detail = 2;
     private float amplitude = 2;
     private float flatness = 1;
+    private java.util.Random random = new java.util.Random(0);
 
     public static Stroke of(NElement e) {
         NTxValue o = NTxValue.of(e);
@@ -55,6 +56,7 @@ public class WobbleStroke implements Stroke {
 
     public Shape createStrokedShape(Shape shape) {
         GeneralPath result = new GeneralPath();
+        random = new java.util.Random(HandStroke.seedOf(shape));
         shape = new BasicStroke(10).createStrokedShape(shape);
         PathIterator it = new FlatteningPathIterator(shape.getPathIterator(null), flatness);
         float points[] = new float[6];
@@ -110,7 +112,7 @@ public class WobbleStroke implements Stroke {
     }
 
     private float randomize(float x) {
-        return x + (float) Math.random() * amplitude * 2 - 1;
+        return x + random.nextFloat() * amplitude * 2 - 1;
     }
 
 }

@@ -59,7 +59,7 @@ The complete list of node properties observed in ntexup.
 
 | Property | Values | Description |
 |----------|--------|-------------|
-| `stroke` | `dashed` / `basic(width:, dash:, cap:)` / number | stroke style |
+| `stroke` | `dashed` / `basic(width:, dash:, cap:)` / `hand(width:, roughness:, passes:)` / number | stroke style. `hand` traces the outline like a marker (`roughness` 1 calm, 3 shaky; `passes` 1 to 4, default 2). `hand`, `sloppy` and `wobble` are deterministic: the same shape is drawn the same way on every render |
 | `draw-contour` | bare flag | draw outline |
 | `draw-grid` | bare flag | draw grid lines |
 | `dash` | pattern | dash pattern |
