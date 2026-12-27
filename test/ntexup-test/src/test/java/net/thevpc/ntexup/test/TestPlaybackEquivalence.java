@@ -220,6 +220,13 @@ class TestPlaybackEquivalence {
         return engine.renderImage(doc.pages().get(page - 1), at);
     }
 
+    private static void dump(BufferedImage a, BufferedImage b, int i) throws IOException {
+        if (System.getProperty("playback.dump") != null) {
+            ImageIO.write(a, "png", new java.io.File(System.getProperty("playback.dump"), "src-" + i + ".png"));
+            ImageIO.write(b, "png", new java.io.File(System.getProperty("playback.dump"), "html-" + i + ".png"));
+        }
+    }
+
     private static List<Long> clickTimes(Shipped s) {
         List<Long> clicks = new ArrayList<>();
         for (int start : s.stepStarts()) {
@@ -248,8 +255,8 @@ class TestPlaybackEquivalence {
         var doc = engine.loadDocument(new ByteArrayInputStream(deck().getBytes(StandardCharsets.UTF_8)));
         var packaged = ntxp(doc);
         var data = shipped(packaged, 1);
-        assertEquals(3, data.stepStarts().size() + 1 - 1 + 0 == 3 ? 3 : data.stepStarts().size(),
-                "three clicks: the outer sequence, then the nested one's two children... (found " + data.stepStarts() + ")");
+        assertEquals(4, data.stepStarts().size(),
+                "four clicks: the first child, the nested group, and its two children (found " + data.stepStarts() + ")");
         List<Long> clicks = clickTimes(data);
         var pixels = images(packaged);
         int checked = 0;
@@ -257,6 +264,7 @@ class TestPlaybackEquivalence {
             long t = data.times().get(i);
             BufferedImage played = replay(data.frames().get(i), pixels, WIDTH, 450);
             BufferedImage expected = source(doc, 1, t, clicks);
+            dump(expected, played, i);
             TestPaintStreamDecoder.assertLowFrequencyEqual(expected, played, "page 1 at " + t + " ms (frame " + i + ")");
             checked++;
         }
@@ -307,13 +315,23 @@ class TestPlaybackEquivalence {
     }
 
     @Test
-    void fontsAreShippedAsOutlinesSoTheReplayNeedsNone() throws Exception {
+    void textTravelsAsGlyphOutlinesSoNoFontIsNeededToPlayIt() throws Exception {
         var doc = engine.loadDocument(new ByteArrayInputStream(deck().getBytes(StandardCharsets.UTF_8)));
         var html = htmlFolder(doc);
-        String page = new String(html.get("pages/page-001.json"), StandardCharsets.UTF_8);
-        assertFalse(page.contains("\"font\""), "no text operation that names a font family to look up on the viewer's machine");
-        assertFalse(page.toLowerCase().contains("\"family\""), "nor a family attribute");
-        assertFalse(page.contains("Serif"), "the family the deck asked for does not travel: only glyph shapes do");
+        int textOps = 0;
+        for (int page = 1; page <= 2; page++) {
+            for (List<NElement> frame : shipped(html, page).frames()) {
+                for (NElement op : frame) {
+                    NElement kind = field(op, "k");
+                    if (kind != null && "text".equals(kind.asStringValue().orElse(""))) {
+                        textOps++;
+                        assertNotNull(field(op, "outline"), "a text operation without its outline would need the viewer's own font: " + op);
+                    }
+                }
+            }
+        }
+        assertTrue(textOps > 0, "the deck paints text");
+        // the family named in the deck survives only as description beside the outline; the player draws the outline
         String player = new String(html.get("ntexup-player.js"), StandardCharsets.UTF_8);
         assertFalse(player.contains("@font-face"), "the player loads no font file");
     }

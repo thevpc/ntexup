@@ -131,6 +131,18 @@ A transition is how the view moves from one page to the next. It belongs to the 
 
 The desktop view paints the two pages' last images with `NTxPageTransition.paint`; a page whose image is not ready yet is left blank until it is.
 
+## Playback equivalence (EXPORT-03)
+
+One cue, one picture. A **cue** is a position on a page's clock: the click it is in and the time since that click. For the same cue the source render, the replay of the html bundle and the replay of the packaged `.ntxp` agree (`TestPlaybackEquivalence`):
+
+- the bundle and the package ship byte-identical page streams and the same pictures (the package is the bundle's data without the player);
+- replaying a shipped frame with the java decoder, using nothing but the package's own entries, gives the picture the engine draws from the source at that cue, for every frame of a page with four clicks, a nested sequence, a flowing connector, timed wipes and slides, and for the first, middle and last frame of each click;
+- **fonts** are not needed to play: a text operation carries its glyph outlines, drawn by both players, and the family only as description; the player loads no font file;
+- **pictures** travel inside the package under their content hash, every hash a page uses is there, and the standalone html carries them as data urls;
+- the bundle and the player load nothing from the network.
+
+**Defect found by the comparison:** click groups inside a component that has not appeared yet were only found after that component's own click, because a hidden component is not painted. A click made before the repaint, or a step export, did not know the nested steps existed (the step export would have stopped at the outer group). A hidden component now reports the groups of everything inside it (`NTxReveal.discoverInside`), so the first paint knows them all.
+
 ## Not covered here
 
 Fade and movement (MOTION-03), page transitions (MOTION-07).

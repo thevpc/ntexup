@@ -52,6 +52,11 @@ public final class NtxRevealSteps {
         return surplus;
     }
 
+    /** Notes that a click group exists, without touching where the visit is. */
+    public synchronized void register(int group) {
+        groups.add(group);
+    }
+
     /** The click groups found so far, in order; always starts with 0. */
     public synchronized java.util.List<Integer> groups() {
         return new java.util.ArrayList<>(groups);

@@ -129,6 +129,22 @@ class TestStepExport {
     }
 
     @Test
+    void stepsInsideAnotherStepsContentAreExportedToo() throws Exception {
+        // the inner two rectangles only exist visually after their parent group's click, yet they are steps 3 and 4
+        String deck = "styles { @build { reveal-children: step } }\n"
+                + "page(background-color: white) { group(class: build, position: (0, 0), size: (100, 100), origin: top-left) {\n"
+                + "  rectangle(position: (10, 20), origin: top-left, size: (100px, 40px), background-color: \"#ff0000\")\n"
+                + "  group(class: build, position: (0, 0), size: (100, 100), origin: top-left) {\n"
+                + "    rectangle(position: (40, 20), origin: top-left, size: (100px, 40px), background-color: \"#0000ff\")\n"
+                + "    rectangle(position: (70, 20), origin: top-left, size: (100px, 40px), background-color: \"#00aa00\") } } }\n";
+        Path dir = export(deck, true);
+        assertEquals(5, names(dir).size(), "initial state, then four clicks: " + names(dir));
+        assertEquals(0xffffff, rgb(dir, "page-01-step-03.png", 290, 100), "after the group's click its first child is not there yet");
+        assertEquals(0x0000ff, rgb(dir, "page-01-step-04.png", 290, 100));
+        assertEquals(0x00aa00, rgb(dir, "page-01-step-05.png", 470, 100));
+    }
+
+    @Test
     void labelledContactSheetsHoldEveryStepAndCaptionThem() throws Exception {
         // four exported pages fill one 2 x 2 sheet; without steps the two slides leave two cells empty
         Path withSteps = sheets(true);

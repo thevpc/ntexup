@@ -251,6 +251,31 @@ public final class NTxReveal {
         return progress;
     }
 
+    /**
+     * Reports the click groups of everything inside a component that is not shown yet. A hidden component is not
+     * painted, so what it contains would otherwise be found only after its own click, and a click that comes
+     * before the repaint, or an export that wants every step, would not know those steps exist.
+     */
+    public static void discoverInside(NTxRendererContext ctx) {
+        NtxPageLifecycle clock = ctx.pageLifecycle().orNull();
+        NtxRevealSteps steps = clock == null ? null : clock.revealSteps();
+        if (steps == null) {
+            return;
+        }
+        discover(ctx, ctx.selfBounds2D(), steps);
+    }
+
+    private static void discover(NTxRendererContext ctx, NTxBounds2D box, NtxRevealSteps steps) {
+        for (NTxNode child : ctx.node().children()) {
+            NTxRendererContext cc = ctx.resolveNode(child, box);
+            int group = timing(cc).group();
+            if (group > 0) {
+                steps.register(group);
+            }
+            discover(cc, box, steps);
+        }
+    }
+
     // ---- painting ----
 
     /** {@code wipe} (default), {@code fade}, or {@code slide-up/down/left/right}; anything else is a wipe. */

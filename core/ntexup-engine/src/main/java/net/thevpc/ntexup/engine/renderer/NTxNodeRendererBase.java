@@ -111,6 +111,10 @@ public abstract class NTxNodeRendererBase implements NTxNodeRenderer {
                     gi.enter(node, selfBounds, rotationAngle, rotX, rotY, name);
                     entered = true;
                     gi.markHidden(node);
+                    if (v) {
+                        // not painted, but the click groups inside it must still be known
+                        NTxReveal.discoverInside(rendererContext);
+                    }
                     return;
                 }
 
