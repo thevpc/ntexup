@@ -50,10 +50,22 @@ public final class ChartPainter {
     private Scale y2s;
     private double[][] lowBase;
     private double[][] highTop;
+    /** problems seen while drawing, for the layout report */
+    private final List<String> notes = new ArrayList<>();
+    private int labelsShown, labelsDropped;
 
     public ChartPainter(ChartSpec spec, double progress) {
         this.spec = spec;
         this.progress = Math.max(0, Math.min(1, progress));
+    }
+
+    /** Human readable layout problems of the last paint (plot area too small, many tick labels dropped). */
+    public List<String> layoutNotes() {
+        List<String> out = new ArrayList<>(notes);
+        if (labelsDropped > 0 && labelsDropped > labelsShown) {
+            out.add("most x axis labels were dropped because they overlap (" + labelsDropped + " of " + (labelsDropped + labelsShown) + "); use a larger chart, fewer ticks or shorter labels");
+        }
+        return out;
     }
 
     public Rectangle2D plotArea() {
@@ -252,6 +264,7 @@ public final class ChartPainter {
         double plotTop = top + titleH + ("top".equals(spec.legend) && showLegend ? legendH : 0) + fs * 0.4;
         double plotBottom = bottom - ("bottom".equals(spec.legend) && showLegend ? legendH : 0) - xLabelH - catAxisH;
         if (plotRight - plotLeft < 20 || plotBottom - plotTop < 20) {
+            notes.add("the chart is too small to draw its plot area (" + Math.round(box.getWidth()) + " x " + Math.round(box.getHeight()) + " for text of " + Math.round(fs) + ")");
             return;
         }
         plot = new Rectangle2D.Double(plotLeft, plotTop, plotRight - plotLeft, plotBottom - plotTop);
@@ -458,6 +471,9 @@ public final class ChartPainter {
                     g.setColor(spec.text);
                     g.drawString(xl, (float) lx, (float) (plot.getMaxY() + fs * 0.5 + fmSmall.getAscent()));
                     lastRight = lx + w;
+                    labelsShown++;
+                } else {
+                    labelsDropped++;
                 }
             }
             for (Tick t : ys.ticks(spec.y.ticks)) {

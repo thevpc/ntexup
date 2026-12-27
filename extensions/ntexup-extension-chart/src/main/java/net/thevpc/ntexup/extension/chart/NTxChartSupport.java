@@ -77,7 +77,11 @@ public final class NTxChartSupport {
             double hole = "donut".equals(type) ? NTxValue.of(ctx.computePropertyValue("hole").orNull()).asDoubleOrNumber().orElse(0.55) : 0;
             OtherCharts.paint(ctx.graphics().graphics2D(), box, spec, type, progress, gmin, gmax, hole);
         } else {
-            new ChartPainter(spec, progress).paint(ctx.graphics().graphics2D(), box);
+            ChartPainter painter = new ChartPainter(spec, progress);
+            painter.paint(ctx.graphics().graphics2D(), box);
+            for (String note : painter.layoutNotes()) {
+                ctx.log(net.thevpc.nuts.text.NMsg.ofC("chart: %s", note).asWarning(), ctx.source());
+            }
         }
     }
 }

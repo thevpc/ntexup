@@ -147,7 +147,7 @@ Children are series: `line`, `step`, `smooth`, `area`, `bar`, `scatter`, `box`, 
 | `labels` | text for each point |
 | `median`, `q1`, `q3`, `low`, `high` | box plot; `open`, `high`, `low`, `close` candlestick |
 
-Data may also come from CSV: `csv: "x,a,b\n1,2,3"` or `csv-file: "data.csv"` (first column is the x axis or the categories, other columns are series; `columns: [...]` picks some).
+Data may also come from `json: "[{x: 'a', u: 1, v: 3}, ...]"` or `json-file:` (an array of objects: the first key is the x axis or the categories, the other keys are series), from `table: [["x", "u"], ["a", 1], ...]` (first row is the header) or from CSV: `csv: "x,a,b\n1,2,3"` or `csv-file: "data.csv"` (first column is the x axis or the categories, other columns are series; `columns: [...]` picks some).
 
 ## Chart properties
 
@@ -169,6 +169,8 @@ Axes `x`, `y`, `y2` take `-label`, `-min`, `-max`, `-scale` (`linear`, `log`, `t
 `hline(at:, text:, color:)`, `vline`, `hband(from:, to:)`, `vband`, `label(x:, y:, text:)` (callout to a point), `trend(series: 0)` (least squares line with its equation and R²), `moving-average(series: 0, window: 3)`.
 
 ## Limits
+
+A chart that is too small for its text, or whose x labels mostly overlap, logs a layout warning (`chart: ...`).
 
 
 Classes cannot yet style the parts of a chart separately (use the colour properties above); value morphs between two data states and axis tick formats other than the automatic ones are not available; the Smith chart stays in the `rf` extension.

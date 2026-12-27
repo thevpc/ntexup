@@ -205,6 +205,12 @@ public class NTxScopeBuilder implements NTxNodeBuilder {
             ps.marker = "none";
             mag.series.add(ms);
             ph.series.add(ps);
+            if (b.widthY() < 140) {
+                // not enough height for two charts with their text: the gain alone
+                mag.x.label = "frequency (Hz)";
+                NTxChartSupport.paint(ctx, mag, "line", 1, b);
+                return;
+            }
             double half = b.widthY() / 2;
             NTxBounds2D top = NTxBounds2D.ofWidth(b.minX(), b.minY(), b.widthX(), half);
             NTxBounds2D bottom = NTxBounds2D.ofWidth(b.minX(), b.minY() + half, b.widthX(), half);

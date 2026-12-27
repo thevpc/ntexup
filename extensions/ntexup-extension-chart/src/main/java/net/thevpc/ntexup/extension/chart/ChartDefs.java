@@ -318,6 +318,7 @@ final class ChartDefs {
 
     /** {@code csv: "text"} or {@code csv-file: "path"}: first column is x (or the categories), the others are series. */
     private static void loadCsv(NTxRendererContext ctx, ChartSpec spec, String defaultType, boolean timeX) {
+        CsvData fromOther = jsonOrTable(ctx);
         String text = null;
         NElement inline = ev(ctx, prop(ctx, "csv"));
         if (inline != null) {
@@ -331,10 +332,10 @@ final class ChartDefs {
                 ctx.log(NMsg.ofC("chart: cannot read %s: %s", file, ex.getMessage()));
             }
         }
-        if (text == null) {
+        if (text == null && fromOther == null) {
             return;
         }
-        CsvData csv = CsvData.parse(text);
+        CsvData csv = fromOther != null ? fromOther : CsvData.parse(text);
         if (csv.header.size() < 2 || csv.rows.isEmpty()) {
             return;
         }
@@ -382,6 +383,81 @@ final class ChartDefs {
             }
             s.x = xs;
             spec.series.add(s);
+        }
+    }
+
+    /**
+     * {@code json: "[{...}, ...]"} / {@code json-file:} (an array of objects: the first key is the x axis or the categories,
+     * the other keys are series) or {@code table: [[header...], [row...], ...]}.
+     */
+    private static CsvData jsonOrTable(NTxRendererContext ctx) {
+        NElement table = ev(ctx, prop(ctx, "table"));
+        if (table != null && table.isAnyArray()) {
+            CsvData d = new CsvData();
+            boolean first = true;
+            for (NElement row : table.asArray().get().children()) {
+                List<NElement> cells = row.isAnyArray() ? row.asArray().get().children() : row.isAnyTuple() ? row.asTuple().get().params() : List.of();
+                List<String> cs = new ArrayList<>();
+                for (NElement c : cells) {
+                    cs.add(c.isAnyString() || c.isName() ? c.asStringValue().orElse("") : c.toString().replace("\"", ""));
+                }
+                if (first) {
+                    d.header.addAll(cs);
+                    first = false;
+                } else {
+                    d.rows.add(cs);
+                }
+            }
+            return d;
+        }
+        String text = null;
+        NElement inline = ev(ctx, prop(ctx, "json"));
+        if (inline != null) {
+            text = NTxValue.of(inline).asString().orNull();
+        }
+        NElement file = prop(ctx, "json-file");
+        if (text == null && file != null) {
+            try {
+                text = ctx.resolvePath(ev(ctx, file)).readString();
+            } catch (Exception ex) {
+                ctx.log(NMsg.ofC("chart: cannot read %s: %s", file, ex.getMessage()).asWarning(), ctx.source());
+            }
+        }
+        if (text == null) {
+            return null;
+        }
+        try {
+            NElement root = net.thevpc.nuts.elem.NElementReader.ofTson().read(text);
+            if (!root.isAnyArray()) {
+                return null;
+            }
+            CsvData d = new CsvData();
+            for (NElement item : root.asArray().get().children()) {
+                if (!item.isAnyObject()) {
+                    continue;
+                }
+                List<NPairElement> pairs = new ArrayList<>();
+                for (NElement c : item.asObject().get().children()) {
+                    if (c.isPair()) {
+                        pairs.add(c.asPair().get());
+                    }
+                }
+                if (d.header.isEmpty()) {
+                    for (NPairElement p : pairs) {
+                        d.header.add(p.key().asStringValue().orElse(p.key().toString().replace("\"", "")));
+                    }
+                }
+                List<String> row = new ArrayList<>();
+                for (NPairElement p : pairs) {
+                    NElement v = p.value();
+                    row.add(v.isAnyString() ? v.asStringValue().orElse("") : v.toString());
+                }
+                d.rows.add(row);
+            }
+            return d.header.size() >= 2 ? d : null;
+        } catch (RuntimeException ex) {
+            ctx.log(NMsg.ofC("chart: cannot parse json: %s", ex.getMessage()).asWarning(), ctx.source());
+            return null;
         }
     }
 

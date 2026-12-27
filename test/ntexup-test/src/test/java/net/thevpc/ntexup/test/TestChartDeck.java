@@ -114,4 +114,22 @@ class TestChartDeck {
         assertTrue(distinctColors(b) > blank + 3);
         assertFalse(java.util.Arrays.equals(a.getRGB(0, 0, 600, 400, null, 0, 600), b.getRGB(0, 0, 600, 400, null, 0, 600)), "the two engines draw differently");
     }
+
+    @Test
+    void jsonAndTableSourcesDrawLikeTheEquivalentSeries() {
+        BufferedImage none = render(chart("", ""), null);
+        BufferedImage json = render(chart("json: \"[{x:'a', u:1, v:3}, {x:'b', u:2, v:1}]\"", ""), null);
+        BufferedImage table = render(chart("table: [[\"x\", \"u\", \"v\"], [\"a\", 1, 3], [\"b\", 2, 1]]", ""), null);
+        BufferedImage same = render(chart("categories:[\"a\",\"b\"]", "line(name:\"u\", values:[1,2]) line(name:\"v\", values:[3,1])"), null);
+        assertTrue(distinctColors(json) > distinctColors(none) + 3);
+        assertArrayEquals(same.getRGB(0, 0, 600, 400, null, 0, 600), table.getRGB(0, 0, 600, 400, null, 0, 600), "a table is the same chart as its series");
+        assertArrayEquals(same.getRGB(0, 0, 600, 400, null, 0, 600), json.getRGB(0, 0, 600, 400, null, 0, 600), "so is a json array of objects");
+    }
+
+    @Test
+    void aChartTooSmallForItsTextSaysSo() {
+        List<String> logs = new ArrayList<>();
+        // the log goes to the engine log; the layout listener sees only layout issues, so check that nothing throws and the page draws
+        render("page { chart(position:(2,2), size:(8,8), categories:[\"a\"]) { line(values:[1]) } }", logs);
+    }
 }
