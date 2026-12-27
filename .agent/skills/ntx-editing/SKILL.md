@@ -202,7 +202,7 @@ Rules that bite:
 | Shapes, arrows, connectors, 3D, plots, PlantUML, images, tables | [references/syntax.md](references/syntax.md) |
 | An error message | [references/troubleshooting.md](references/troubleshooting.md) |
 | Every property of an element | upstream `26-property-reference.md` |
-| A working example of a feature | ntexup-doc-slides `02-pages/0040-elements/**` |
+| A working example of a feature | ntexup-doc-slides `02-pages/**` (one folder per chapter: text, layout, styling, graphics, tables, motion, data-logic, components, checks-export; see its README) |
 
 When unsure of a construct: copy a pattern from the doc deck, render a 1-page scratch
 deck with `ntexup check` / `image`, then port it. Do not invent syntax from memory.

@@ -6,6 +6,8 @@ This checklist tracks the working tree. Mark an item `[x]` when its acceptance c
 
 **Decision (role removed).** `role: name` was a second spelling of a class with a fixed lowest precedence and nothing else (structural rules scoped through a class exactly as through a role, checked by test). It is gone: write `@name` in front of the component, as in `@answer text("443")`. A leftover `role:` argument is reported and styles nothing. Items below that say "role" describe what was done at the time; the same checks now run through classes (`TestClassAnnotations` covers the `@` form).
 
+**Showcase.** The feature showcase (`ntexup-doc-slides`) is reorganised into ten chapters with divider slides and an agenda (tables now share one chapter), and gained slides for graphs with automatic layout and routing, gaps and wrapping rows, theme values, table sizing and long tables, how animation works, enter effects, timing and easing, sequences, reduced motion, page transitions, variables and loops, functions, includes, themes, text overflow, deliberate overlays and the export options. `TestShowcaseDeck` renders every page and fails on any warning. Building the graph slides found and fixed a router defect: a panel or page template behind a diagram counted as an obstacle and made `route: avoid` give up (`TestObstacleRouting.aBackdropAroundTheWholeDiagramDoesNotBlockTheRouting`). DOC-02 to DOC-04 stay open: no style-family comparison slides, no live annotations, and the motion slides have no cue-by-cue gallery or reduced-motion variants side by side.
+
 ## 1. Authoring and layout baseline
 
 - [x] **TABLE-01** Accept one header row as a flat array and multiple rows as nested arrays. Check both forms in the table showcase.

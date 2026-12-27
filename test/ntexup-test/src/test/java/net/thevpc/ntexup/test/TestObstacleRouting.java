@@ -312,4 +312,19 @@ class TestObstacleRouting {
         assertTrue(crosses(longEdgeStraight, b), "the a-c edge passes through b without routing");
         assertTrue(!crosses(longEdgeAvoid, b), "edge-routing: avoid sends it around b");
     }
+
+    @Test
+    void aBackdropAroundTheWholeDiagramDoesNotBlockTheRouting() {
+        // a panel or the page template behind the graph is a shape that contains the whole path: it frames it
+        String body = " rectangle(name: \"a\") rectangle(name: \"b\") rectangle(name: \"c\")"
+                + " connector(from: \"a\", to: \"b\") connector(from: \"b\", to: \"c\") connector(from: \"a\", to: \"c\") ";
+        String plain = "page(size: (400px, 300px)) { graph(edge-routing: avoid) {" + body + "} }";
+        String framed = "page(size: (400px, 300px)) { rectangle(name: \"panel\", size: (100, 100), position: (0, 0), origin: top-left) "
+                + "group(size: (90, 90)) { graph(edge-routing: avoid) {" + body + "} } }";
+        NTxEngine engine = new DefaultNTxEngine();
+        Rectangle2D b = boundsOf(placedOf(engine, framed), "b");
+        List<NTxPoint2D> around = points(connectorDumps(framed).get(2));
+        assertTrue(!crosses(around, b), "the a-c edge still goes around b when a panel sits behind the graph");
+        assertEquals(points(connectorDumps(plain).get(2)).size() > 2, around.size() > 2, "and it bends as it does without the panel");
+    }
 }

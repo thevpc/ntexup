@@ -243,7 +243,12 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
             if (!p.obstacle || p.hidden || p.node == node || isRelated(p, from.placed) || isRelated(p, to.placed)) {
                 continue;
             }
-            obstacles.add(p.outline().getBounds2D());
+            java.awt.geom.Rectangle2D bounds = p.outline().getBounds2D();
+            if (surrounds(bounds, anchors)) {
+                // a backdrop (the page, a panel, a zone the whole path lies in) frames the path, it does not block it
+                continue;
+            }
+            obstacles.add(bounds);
         }
         double clearance = NTxValue.of(ctx.computePropertyValue("avoid-gap").orNull()).asDouble().orElse(6.0);
         List<NTxPoint2D> out = new ArrayList<>();
@@ -258,6 +263,16 @@ public class NTxConnectorBuilder implements NTxNodeBuilder {
             }
         }
         return out;
+    }
+
+    /** True when every point of the path lies inside the box. */
+    private static boolean surrounds(java.awt.geom.Rectangle2D box, List<NTxPoint2D> points) {
+        for (NTxPoint2D pt : points) {
+            if (!box.contains(pt.x, pt.y)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The endpoint itself, anything inside it, and anything it sits in is never an obstacle for its own edge. */
