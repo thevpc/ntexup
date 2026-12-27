@@ -1,6 +1,6 @@
 # NTeXup presentation roadmap
 
-**Next up — section 6, PLAY-02 (needs a display).** Sections 5 and the export items are done except as noted. Section 4 (checks) is closed. ENGINE-01 (section 9) is a defect found on the way. The agreed design is in [layout-comparison.md](layout-comparison.md).
+**Next up — section 6, PLAY-02 (needs a display).** Sections 5 and the export items are done except as noted. Section 4 (checks) is closed. ENGINE-01 (section 9) is fixed. The agreed design is in [layout-comparison.md](layout-comparison.md).
 
 This checklist tracks the working tree. Mark an item `[x]` when its acceptance check passes. Add the test name, example or command that proves it on the same line. Keep partial work open and record the specific remaining case. When a decision rules out an optional feature, record the decision and retire its conditional task. Update this file in the same change as the work.
 
@@ -86,9 +86,9 @@ Use one shared lesson to test every effect through a class and a direct override
 
 ## 7. Documentation and release checks
 
-- [ ] **DOC-02** Add a runnable showcase comparison for every completed style family. Show the source rule, its visible effect and one override using the same content.
-- [ ] **DOC-03** Demonstrate independent cell sizing and shared track sizing side by side. Include a spanned cell, a nested grid and a wrapping example if approved.
-- [ ] **DOC-04** Add a motion gallery with cue instructions, a reduced-motion variant and static output examples. Demonstrate live annotations once INK-01 is available.
+- [x] **DOC-02** A showcase comparison for every completed style family, in chapter 04 (`0190` to `0195`, tables in chapter 06 `0350`): shapes and polygons, lines and curves, connectors and arrows, text and grids, charts, tables, cylinders and pies. Each row shows the same content with no rule, with a class and with the class plus one inline property that wins, next to the rule that does it. `TestShowcaseDeck` draws all of them without a warning.
+- [x] **DOC-03** "Shared tracks and independent cells" (chapter 03, `0175`): a grid with weights and a spanned cell next to children that keep their own size and `at` position, a nested grid and a wrapping row of chips. The wrapping row (the flow of LAYOUT-06) was approved with the layout design.
+- [ ] **DOC-04** The motion gallery exists (chapter 07, `0170`: six cues with their effects, the cue sheet for the presenter, the reduced-motion and the static `--steps` variants, together with "How animation works", effects, timing, sequences, modes and transitions). Open: live annotations, which need INK-01.
 - [x] **VERIFY-01** The offline Maven reactor passed `verify` with 229 passing tests, zero failures, zero errors and three skipped tests. The skips were two pending cascade suites and the optional comparison with external benchmark decks. The standalone `TestStyleSystem` run passed all 202 assertions.
 - [x] **VERIFY-02** Changed seven showcase slides and their code examples to use comma-separated properties. The strict layout check passed all 58 pages with zero errors and warnings using the rebuilt engine and extensions. Reviewed pages 24–29 and 54 in the PDF and labelled image sheets.
 - [ ] **VERIFY-03** Run the network-design deck's `make-pdf` with the updated engine. Verify page count, tables, diagrams and dense pages against the previous successful output.
@@ -103,7 +103,7 @@ Diagrams today need manual coordinates. These two items go together: a layout wi
 
 ## 9. Defects found on the way
 
-- [ ] **ENGINE-01** Loop variables do not reach generated pages. At document level, `for (k: [1 -> 2]) { page { text("${k}") } }` produces two pages whose text is the literal `${k}`, and `@define tp(n) { page { text(n) } }` called as `for (k: [7, 8]) { tp(k) }` leaves `n` as the name `k`. The same define called with a literal (`tp(5)`) or a top-level variable works. Cause: the document-level expansion of a call (`NTxCompiledDocumentImpl.readMore`, `CTRL_CALL` branch) collects the produced nodes but pairs them all with the caller's context instead of the per-iteration context the compiler passes to the visitor, and a top-level `for` is not expanded there at all (it falls into the auto-page branch). Success test: a `for` over `chunks(rows, 10)` writes one table page per chunk with the header repeated, and `${k}` resolves in each generated page. Care: expanding a top-level `for` at document level must not turn a loop of plain components into one page per iteration.
+- [x] **ENGINE-01** Loop variables now reach generated pages. A document-level `for` that generates pages (`for (k: [1 -> 3]) { page { text("${k}") } }`), calls a `@define` that generates pages (`for (k: [7, 8]) { tp(k) }`) or pages a table (`for (part: chunks(rows, 10)) { page { table(data: part) } }`) gives each page the context of its own iteration. `NTxCompiler.compileNodeTree_for` notes the iteration context on every node it generates (user object `generationContext`); `NTxCompiledDocumentImpl.readMore` compiles pages, blocks and calls in that context. A second defect in the same code is fixed: when a document-level loop of components switched from one iteration context to the next, `readMore` returned with the page it had just started, so the middle iteration vanished (`for (i: [1 -> 3]) { text("x${i}") }` gave `x1` and `x3`); it now gives one page per iteration, none lost. `TestDocumentLoops` (6 tests): loop of pages, define called in a loop, define called with a literal or a top-level variable, chunked table pages with the header repeated (the success test), a loop of components, loops between ordinary pages keeping the order. Limit: an assignment made inside a document-level loop (`d = k * 2`) is not visible to the page of the same iteration; compute the value inside the page or pass it to a `@define`. Whole `ntexup-test` module passes (388 run, 3 skipped as before).
 
 ## Verification workflow
 

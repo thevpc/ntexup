@@ -96,6 +96,22 @@ for (row: [0 -> 2]) {
 }
 ```
 
+### Loops that generate pages
+
+A `for` at document level can generate pages; each page sees the variables of its own iteration:
+
+```tson
+rows = [["Ada", 12], ["Linus", 9], ["Grace", 7], ["Alan", 5], ["Edsger", 8]]
+for (part: chunks(rows, 2)) {
+    page { table(header-data: ["Name", "Commits"], data: part) }
+}
+
+@define card(n) { page { text("Slide ${n}") } }
+for (k: [1 -> 3]) { card(k) }
+```
+
+A loop of plain components at document level gives one page per iteration. A value assigned inside such a loop is not visible to its page: compute it in the page or pass it to a `@define`.
+
 ## Conditionals
 
 ```tson

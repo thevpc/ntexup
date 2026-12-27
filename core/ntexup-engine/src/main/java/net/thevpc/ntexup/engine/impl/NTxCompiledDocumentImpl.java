@@ -718,6 +718,12 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
         }
     }
 
+    /** The context a node was generated in (a loop iteration, a call), or the one it was queued with. */
+    private static NTxResolutionContext contextOf(NTxNodeAndContext part) {
+        Object generated = part.node.getUserObject(NTxCompiler.GENERATION_CONTEXT).orNull();
+        return generated instanceof NTxResolutionContext gc ? gc : part.context;
+    }
+
     private boolean readMore() {
         if (maxExceeded) {
             return false;
@@ -737,7 +743,8 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
                         pendingInstr.clear();
                         pendingAutoPage = null;
                     }
-                    safeAddPage(new NTxCompiledPageImpl(part.node, this, compiledPages.size(), part.context, pendingInstr, onCompile));
+                    NTxResolutionContext pageContext = contextOf(part);
+                    safeAddPage(new NTxCompiledPageImpl(part.node, this, compiledPages.size(), pageContext, pendingInstr, onCompile));
                     pendingInstr.clear();
                     return true;
                 }
@@ -774,7 +781,7 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
                     break;
                 }
                 case NTxNodeType.BLOCK: {
-                    NTxResolutionContext c = engine.newContext(part.node, document, this, null, part.context);
+                    NTxResolutionContext c = engine.newContext(part.node, document, this, null, contextOf(part));
                     List<NTxNode> children = part.node.children();
                     Object callSource = part.node.getUserObject("callSource").orNull();
                     for (int i = children.size() - 1; i >= 0; i--) {
@@ -805,12 +812,14 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
 
                             pendingAutoPage = new PendingAutoPage(part.context);
                             pendingAutoPage.addChild(part);
-                            return true;
+                            // keep reading: returning here dropped the page just started
+                            continue;
                         } else {
                             pendingAutoPage.addChild(part);
                         }
                     } else {
-                        NTxResolutionContext c = part.context.copy();
+                        // a call made inside a document-level loop is expanded in the context of its iteration
+                        NTxResolutionContext c = contextOf(part).copy();
                         List<NTxNode> pushMe = new ArrayList<>();
                         c.doWithChild(part.node, null, cc -> {
                             engine.compileNode(cc, new CompileNodeVisitor() {
@@ -865,7 +874,6 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
 
                                     pendingAutoPage = new PendingAutoPage(pp.context);
                                     pendingAutoPage.addChild(pp);
-                                    return true;
                                 } else {
                                     pendingAutoPage.addChild(pp);
                                 }
@@ -887,7 +895,6 @@ public class NTxCompiledDocumentImpl implements NTxCompiledDocument {
 
                         pendingAutoPage = new PendingAutoPage(part.context);
                         pendingAutoPage.addChild(part);
-                        return true;
                     } else {
                         pendingAutoPage.addChild(part);
                     }
