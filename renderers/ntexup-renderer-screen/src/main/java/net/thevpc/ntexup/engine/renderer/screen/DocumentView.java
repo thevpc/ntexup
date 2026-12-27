@@ -347,6 +347,25 @@ public class DocumentView implements NTxDocumentView {
         return inLoadDocument;
     }
 
+    /** The folder holding the deck (the deck itself when it is a folder); null when the source is not a local file. */
+    java.nio.file.Path deckFolder() {
+        try {
+            NTxCompiledDocument d = compiledDocument;
+            NPath p = d == null || d.source() == null ? null : d.source().path().orNull();
+            if (p == null) {
+                return null;
+            }
+            java.nio.file.Path path = p.toPath().orNull();
+            if (path == null) {
+                return null;
+            }
+            path = path.toAbsolutePath().normalize();
+            return java.nio.file.Files.isDirectory(path) ? path : path.getParent();
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
     public String getPageSourceName() {
         Object s = getPageSource();
         if (s == null && currentShowingPage != null && currentShowingPage.page() != null) {

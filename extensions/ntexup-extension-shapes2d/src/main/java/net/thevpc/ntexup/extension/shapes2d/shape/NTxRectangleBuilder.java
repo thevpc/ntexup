@@ -48,7 +48,7 @@ public class NTxRectangleBuilder implements NTxNodeBuilder {
                 if (someBG = rendererContext.applyBackgroundColor()) {
                     g.fillRect((int) x, (int) y, NTxUtils.intOf(b.widthX()), NTxUtils.intOf(b.widthY()));
                 }
-                if (rendererContext.applyContourColor(!someBG)) {
+                if (!rendererContext.isDrawContour() && rendererContext.applyContourColor(!someBG)) {
                     rendererContext.withStroke(() -> {
                         g.drawRect((int) x, (int) y, NTxUtils.intOf(b.widthX()), NTxUtils.intOf(b.widthY()));
                     });
@@ -58,11 +58,11 @@ public class NTxRectangleBuilder implements NTxNodeBuilder {
                 double cy = NTxUtils.doubleOf(roundCorners.getY()) / 100 * rendererContext.globalBounds2D().widthY();
                 boolean someBG = false;
                 if (someBG = rendererContext.applyBackgroundColor()) {
-                    g.fillRoundRect((int) x, (int) y, NTxUtils.intOf(b.widthX()), NTxUtils.intOf(b.widthY()), (int) cx, (int) cy);
+                    g.fillRoundRect(x, y, b.widthX(), b.widthY(), cx, cy);
                 }
-                if (rendererContext.applyContourColor(!someBG)) {
+                if (!rendererContext.isDrawContour() && rendererContext.applyContourColor(!someBG)) {
                     rendererContext.withStroke(() -> {
-                        g.drawRoundRect((int) x, (int) y, NTxUtils.intOf(b.widthX()), NTxUtils.intOf(b.widthY()), (int) cx, (int) cy);
+                        g.drawRoundRect(x, y, b.widthX(), b.widthY(), cx, cy);
                     });
                 }
             } else if (threeD) {
@@ -70,7 +70,7 @@ public class NTxRectangleBuilder implements NTxNodeBuilder {
                 if (someBG = rendererContext.applyBackgroundColor()) {
                     g.fill3DRect((int) x, (int) y, NTxUtils.intOf(b.widthX()), NTxUtils.intOf(b.widthY()), raised != null && raised);
                 }
-                if (rendererContext.applyContourColor(!someBG)) {
+                if (!rendererContext.isDrawContour() && rendererContext.applyContourColor(!someBG)) {
                     rendererContext.withStroke(() -> {
                         g.draw3DRect((int) x, (int) y, NTxUtils.intOf(b.widthX()), NTxUtils.intOf(b.widthY()), raised != null && raised);
                     });

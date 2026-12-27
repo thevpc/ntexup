@@ -59,3 +59,5 @@ extensions/ntexup-extension-presenters/target
 /lib/ntexup-lib-paintstream/target/
 /renderers/ntexup-player-swing/target/
 /companions/nscoreboard/target/
+documentation/todo/presentation-engine/display-smoke-report.txt
+documentation/todo/presentation-engine/display-smoke-viewer.log

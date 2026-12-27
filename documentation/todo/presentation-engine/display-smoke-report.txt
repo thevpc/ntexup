@@ -1,3 +1,0 @@
-# display smoke 2026-12-27T10:39:41+01:00
-deck: /home/vpc/xprojects/nuts-world/nuts-productivity/ntexup/ntexup/documentation/todo/presentation-engine/../../../../ntexup-doc-slides
-screens: 1

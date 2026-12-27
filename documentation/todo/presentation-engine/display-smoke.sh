@@ -11,10 +11,11 @@ if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then echo "No display found: run t
 screens=$(xrandr --query 2>/dev/null | grep -c ' connected' || true)
 { echo "# display smoke $(date -Is)"; echo "deck: $deck"; echo "screens: ${screens:-unknown}"; } > "$report"
 echo "Screens detected: ${screens:-unknown}"
-nuts ntexup show "$deck" >"$here/display-smoke-viewer.log" 2>&1 &
+nuts -y ntexup show "$deck" >"$here/display-smoke-viewer.log" 2>&1 </dev/null &
 viewer=$!
 trap 'kill $viewer 2>/dev/null' EXIT
-sleep 8
+sleep 20
+if ! kill -0 $viewer 2>/dev/null; then echo "The viewer did not start. See $here/display-smoke-viewer.log (last lines below)."; tail -5 "$here/display-smoke-viewer.log"; exit 3; fi
 n=0; fail=0
 ask() { # id, text
   n=$((n+1)); printf '\n[%s] %s\n    ok? (y/n/s) ' "$1" "$2"; read -r a

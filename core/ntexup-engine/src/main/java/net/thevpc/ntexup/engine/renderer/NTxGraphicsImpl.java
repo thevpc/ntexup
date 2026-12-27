@@ -53,6 +53,10 @@ public class NTxGraphicsImpl implements NTxGraphics {
     public NTxGraphicsImpl(Graphics2D g, NTxEngine engine) {
         this.g = g;
         this.engine = engine;
+        // off-screen layers (clips, fades, effects) get a bare Graphics2D: without these their edges are aliased
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE);
+        g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
     }
 
     @Override

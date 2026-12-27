@@ -60,12 +60,23 @@ final class InkOverlay extends JComponent {
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
-        addKeyListener(new KeyAdapter() {
-            @Override
-            public void keyPressed(KeyEvent e) {
-                onKey(e);
-            }
-        });
+    }
+
+    /**
+     * Tool keys must work whichever component has the focus (the content pane takes it back after clicks and
+     * navigation), so they are read before dispatch while drawing is on, and only for the deck's own window.
+     */
+    private final KeyEventDispatcher keys = this::dispatchKey;
+
+    private boolean dispatchKey(KeyEvent e) {
+        if (!active || e.getID() != KeyEvent.KEY_PRESSED) {
+            return false;
+        }
+        Window w = SwingUtilities.getWindowAncestor(e.getComponent());
+        if (w == null || w != view.frame()) {
+            return false;
+        }
+        return onKey(e);
     }
 
     boolean isActive() {
@@ -89,9 +100,11 @@ final class InkOverlay extends JComponent {
         active = on;
         ctl.cancel();
         if (on) {
+            KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keys);
             slideChanged();
             requestFocusInWindow();
         } else {
+            KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keys);
             view.requestContentPaneFocus();
         }
         repaint();
@@ -128,11 +141,15 @@ final class InkOverlay extends JComponent {
         return v.toSlide(e.getX() - r.x, e.getY() - r.y);
     }
 
-    private void onKey(KeyEvent e) {
+    private boolean onKey(KeyEvent e) {
         if (!active) {
-            return;
+            return false;
         }
+        boolean handled = true;
         boolean ctrl = e.isControlDown() || e.isMetaDown();
+        if (ctrl && e.getKeyCode() != KeyEvent.VK_Z && e.getKeyCode() != KeyEvent.VK_Y) {
+            return false;
+        }
         switch (e.getKeyCode()) {
             case KeyEvent.VK_P: ctl.setTool(Tool.PEN); break;
             case KeyEvent.VK_M: ctl.setTool(Tool.MARKER); break;
@@ -161,10 +178,13 @@ final class InkOverlay extends JComponent {
                 int d = e.getKeyCode() - KeyEvent.VK_1;
                 if (!ctrl && d >= 0 && d < COLORS.length) {
                     ctl.setColor(COLORS[d]);
+                } else {
+                    handled = false;
                 }
             }
         }
         repaint();
+        return handled;
     }
 
     void undo() {
@@ -172,12 +192,19 @@ final class InkOverlay extends JComponent {
         repaint();
     }
 
+    /** A file dialog that opens in the deck's folder, not in the user's home. */
+    private JFileChooser chooser(String title) {
+        Path dir = view.deckFolder();
+        JFileChooser chooser = dir == null ? new JFileChooser() : new JFileChooser(dir.toFile());
+        chooser.setDialogTitle(title);
+        return chooser;
+    }
+
     /** Ctrl+S: writes the marks beside the deck, asking for the place the first time. */
     void save(boolean chooseFile) {
         if (file == null || chooseFile) {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle("Save marks");
-            chooser.setSelectedFile(new java.io.File(file == null ? "deck.ntxink.json" : file.toString()));
+            JFileChooser chooser = chooser("Save marks");
+            chooser.setSelectedFile(file != null ? file.toFile() : new java.io.File(chooser.getCurrentDirectory(), "deck.ntxink.json"));
             if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
                 return;
             }
@@ -189,8 +216,7 @@ final class InkOverlay extends JComponent {
 
     /** Ctrl+Shift+D: replaces the marks of this session by saved ones. */
     void load() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Load marks");
+        JFileChooser chooser = chooser("Load marks");
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
         }
