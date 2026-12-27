@@ -283,6 +283,14 @@ public class NTxPropName {
     /** Seconds over which the component is uncovered from left to right. */
     public static final String WIPE_DURATION = "wipe-duration";
     /** Easing of the enter wipe: linear (default), ease-in, ease-out, ease-in-out or step. */
+    /** {@code full} (default), {@code reduced} or {@code instant}: how much reveal motion this deck plays at most. */
+    public static final String MOTION = "motion";
+    /** On a page: how the view arrives at it: none (default), fade, slide-left, slide-right, slide-up, slide-down. */
+    public static final String TRANSITION = "transition";
+    /** Seconds the page's transition takes; default 0.4. */
+    public static final String TRANSITION_DURATION = "transition-duration";
+    /** Easing of the page's transition; default ease-in-out. */
+    public static final String TRANSITION_EASING = "transition-easing";
     public static final String REVEAL_EASING = "reveal-easing";
     /** Enter effect: wipe (default), fade, slide-up, slide-down, slide-left, slide-right. Slides also fade in. */
     public static final String REVEAL_EFFECT = "reveal-effect";

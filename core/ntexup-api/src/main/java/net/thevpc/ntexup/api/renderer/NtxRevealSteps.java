@@ -14,9 +14,51 @@ public final class NtxRevealSteps {
     private boolean enteringFromEnd;
     private long enteredAt;
     private boolean completed;
+    /** False until the first paint of a visit has reported the groups; clicks before that are queued. */
+    private boolean sealed = true;
+    private int pending;
 
     public NtxRevealSteps() {
         groups.add(0);
+    }
+
+    /**
+     * Steps of a visit whose groups are not known yet. Groups are found while the page is painted, so a click
+     * that arrives before the first paint has nothing to advance to; it is queued instead of being taken for
+     * "no more steps" (which would skip the page), and replayed by {@link #seal}.
+     */
+    public static NtxRevealSteps discovering() {
+        NtxRevealSteps s = new NtxRevealSteps();
+        s.sealed = false;
+        return s;
+    }
+
+    /**
+     * Called once the first paint of the visit has reported its groups. Queued clicks advance now, in order.
+     *
+     * @return the clicks left over because the page has fewer groups than clicks: the caller treats them as
+     * clicks that go past the last step
+     */
+    public synchronized int seal(long now) {
+        sealed = true;
+        int surplus = 0;
+        int queued = pending;
+        pending = 0;
+        for (int i = 0; i < queued; i++) {
+            if (!advance(now)) {
+                surplus++;
+            }
+        }
+        return surplus;
+    }
+
+    /** True once a paint has found a click group above 0. */
+    public synchronized boolean hasSteps() {
+        return groups.size() > 1;
+    }
+
+    public synchronized boolean isSealed() {
+        return sealed;
     }
 
     /** Return negative while hidden, elapsed time while entering, or MAX_VALUE once complete. */
@@ -32,6 +74,14 @@ public final class NtxRevealSteps {
     }
 
     public synchronized boolean next(long now) {
+        if (!sealed) {
+            pending++;
+            return true;
+        }
+        return advance(now);
+    }
+
+    private boolean advance(long now) {
         Integer next = groups.higher(current);
         if (next == null) {
             return false;
@@ -45,6 +95,11 @@ public final class NtxRevealSteps {
 
     /** Back navigation restores the preceding group in its settled state. */
     public synchronized boolean previous() {
+        if (!sealed && pending > 0) {
+            // takes back a queued click
+            pending--;
+            return true;
+        }
         Integer before = groups.lower(current);
         if (before == null) {
             return false;

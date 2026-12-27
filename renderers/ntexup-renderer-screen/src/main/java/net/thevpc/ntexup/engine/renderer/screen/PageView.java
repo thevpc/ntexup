@@ -41,6 +41,10 @@ public class PageView extends JComponent {
     private volatile long pageStartTime;
     private volatile NtxRevealSteps reveals = new NtxRevealSteps();
     private volatile boolean showing;
+    /** Set while a visit shows motion: its last image must not be shown again at the start of the next visit. */
+    private volatile boolean animatedVisit;
+    /** Receives the clicks that came before the page had reported its steps and go past its last one. */
+    private volatile java.util.function.IntConsumer surplusClicks;
     private volatile boolean frameRequested;
     private volatile int idleFrameTicks;
     private javax.swing.Timer frameTimer;
@@ -233,6 +237,36 @@ public class PageView extends JComponent {
         }
     }
 
+    /** The last image painted for this page, or null. */
+    BufferedImage currentImage() {
+        return pageImage;
+    }
+
+    /**
+     * Keeps the page's own clock at zero, so effects of its first group do not start behind a slide transition.
+     */
+    void holdClock() {
+        pageStartTime = Long.MAX_VALUE / 4;
+    }
+
+    /** Starts the page's clock now; ends {@link #holdClock()}. */
+    void releaseClock() {
+        if (pageStartTime >= Long.MAX_VALUE / 8) {
+            pageStartTime = System.currentTimeMillis();
+            if (showing) {
+                forceRender();
+            }
+        }
+    }
+
+    NtxPageLifecycle lifecycle() {
+        return lifecycle;
+    }
+
+    void setSurplusClicks(java.util.function.IntConsumer handler) {
+        this.surplusClicks = handler;
+    }
+
     boolean navigateReveal(boolean forward) {
         boolean moved = forward ? reveals.next(lifecycle.showElapsedMillis()) : reveals.previous();
         if (moved) {
@@ -246,9 +280,19 @@ public class PageView extends JComponent {
             return;
         }
         page.compiledPage();
-        NtxRevealSteps visit = new NtxRevealSteps();
+        NtxRevealSteps visit = NtxRevealSteps.discovering();
         if (fromNextPage) {
             visit.showLast();
+        }
+        boolean hadMotion = animatedVisit || reveals.hasSteps();
+        animatedVisit = false;
+        synchronized (renderLock) {
+            // a pass of the previous visit must not publish its image into this one, and the last image of a
+            // visit that moved shows the finished page: drop it so the first frame is the initial frame
+            cancelInFlightRender();
+            if (hadMotion) {
+                pageImage = null;
+            }
         }
         reveals = visit;
         this.pageStartTime = System.currentTimeMillis();
@@ -320,6 +364,7 @@ public class PageView extends JComponent {
 
         @Override
         public void requestFrame() {
+            animatedVisit = true;
             frameRequested = true;
             idleFrameTicks = 0;
             if (SwingUtilities.isEventDispatchThread()) {
@@ -466,6 +511,9 @@ public class PageView extends JComponent {
         List<TimerGroup> groups;
         synchronized (timerLock) {
             groups = new ArrayList<>(timerGroups.values());
+            for (TimerHandle h : timersByOwner.values()) {
+                h.cancelled = true;
+            }
             timerGroups.clear();
             timersByOwner.clear();
         }
@@ -541,7 +589,8 @@ public class PageView extends JComponent {
                 snapshot = new ArrayList<>(handles);
             }
             for (TimerHandle h : snapshot) {
-                if (h.cancelled) {
+                // a tick queued before the page was hidden or replaced must not run for the page now shown
+                if (h.cancelled || !showing || discarded) {
                     continue;
                 }
                 try {
@@ -760,6 +809,15 @@ public class PageView extends JComponent {
                     renderH = th;
                 }
                 renderPending = false;
+                if (img != null && !reveals.isSealed()) {
+                    // the first paint of this visit has reported the click groups: queued clicks advance now
+                    int surplus = reveals.seal(lifecycle.showElapsedMillis());
+                    renderInvalidated = true;
+                    if (surplus > 0 && surplusClicks != null) {
+                        java.util.function.IntConsumer handler = surplusClicks;
+                        SwingUtilities.invokeLater(() -> handler.accept(surplus));
+                    }
+                }
                 boolean more = renderInvalidated || (d != null && (cw != tw || ch != th));
                 if (more) {
                     // Keep renderInvalidated set: requestRender() returns early

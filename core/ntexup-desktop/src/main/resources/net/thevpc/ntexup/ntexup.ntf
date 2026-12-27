@@ -111,6 +111,9 @@ Except for ```sh new```, these commands are not chained with rendering commands.
 - ```sh --format | --type <fmt>``` : ```sh png``` (default), ```sh jpg```...
 - ```sh --page-labels``` : caption each page with its number and source file
 
+##:bold Motion##
+- ```sh --motion <mode>``` : ```sh full``` (default), ```sh reduced``` (fade only, no delays) or ```sh instant``` (effects jump on their click); same clicks in every mode. Also ```sh NTEXUP_MOTION```
+
 ##:bold HTML (html-folder, html-standalone, ntxp)##
 - ```sh --html-width <n>``` : rendering width
 - ```sh --html-no-animate``` : disable animations

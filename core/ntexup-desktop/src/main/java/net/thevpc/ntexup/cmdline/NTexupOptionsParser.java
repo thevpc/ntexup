@@ -449,6 +449,14 @@ public class NTexupOptionsParser {
                     s.dpi = parseIntOrNull(a.getStringValue().orNull(), "--dpi");
                     c.dpiTouched = true;
                 })
+                .when("--motion").asEntry(a -> {
+                    // a viewer setting for the whole run (the window and every html bake), never raised by the deck
+                    String mode = a.getStringValue().orNull();
+                    if (net.thevpc.ntexup.api.renderer.NTxReveal.Motion.parse(mode) == null) {
+                        throw new IllegalArgumentException("invalid value for --motion: " + mode + " (full, reduced or instant)");
+                    }
+                    System.setProperty(net.thevpc.ntexup.api.renderer.NTxReveal.SYSTEM_PROPERTY_MOTION, mode.strip().toLowerCase());
+                })
                 .when("--html-width").asEntry(a -> {
                     s.htmlWidth = parseIntOrNull(a.getStringValue().orNull(), "--html-width");
                     c.formatOption("--html-width", OutputFormat.HTML_STATIC, OutputFormat.NTXP);

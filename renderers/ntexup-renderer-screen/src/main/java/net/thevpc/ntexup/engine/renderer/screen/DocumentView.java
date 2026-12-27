@@ -993,11 +993,20 @@ public class DocumentView implements NTxDocumentView {
     }
 
     public PageView createPageView(NTxCompiledPage node) {
-        return new PageView(
+        PageView view = new PageView(
                 compiledDocument,
                 node,
                 engine()
         );
+        // clicks made before the page had painted, beyond its last step, move on to the next page
+        view.setSurplusClicks(n -> {
+            if (currentShowingPage == view) {
+                for (int i = 0; i < n; i++) {
+                    nextPage();
+                }
+            }
+        });
+        return view;
     }
 
     public void showPage(PageView pv) {
@@ -1006,6 +1015,7 @@ public class DocumentView implements NTxDocumentView {
 
     private void showPage(PageView pv, boolean fromNextPage) {
         synchronized (this) {
+            PageView previous = currentShowingPage;
             if (currentShowingPage != null) {
                 currentShowingPage.onHide();
             }
@@ -1013,6 +1023,7 @@ public class DocumentView implements NTxDocumentView {
             if (pv != null) {
                 listener.onChangedPage(pv.page());
                 pv.onShow(fromNextPage);
+                startTransition(previous, pv);
                 refreshPageCache(pv.index());
                 SwingUtilities.invokeLater(() -> contentPane.doShow(pv.id()));
             } else {
@@ -1029,6 +1040,128 @@ public class DocumentView implements NTxDocumentView {
             SwingUtilities.invokeLater(this::syncOutlineCurrentPage);
         }
         SwingUtilities.invokeLater(() -> frame.setVisible(true));
+    }
+
+    // ------------------------------------------------------------------
+    // Slide transitions (see NTxPageTransition): played here, independent of the effects inside the pages
+    // ------------------------------------------------------------------
+
+    private NTxPageTransition.Run transition;
+    private PageView transitionEarlier;
+    private PageView transitionLater;
+    private javax.swing.Timer transitionTimer;
+    private long transitionLastNanos;
+
+    private NTxPageTransition.Spec transitionSpec(PageView later) {
+        try {
+            var node = later.page().compiledPage();
+            String kind = engine.<net.thevpc.nuts.elem.NElement>computePropertyValue(node, net.thevpc.ntexup.api.document.style.NTxPropName.TRANSITION)
+                    .map(e -> e.asStringValue().orElse(null)).orNull();
+            if (kind == null) {
+                return NTxPageTransition.Spec.NONE;
+            }
+            double duration = engine.<net.thevpc.nuts.elem.NElement>computePropertyValue(node, net.thevpc.ntexup.api.document.style.NTxPropName.TRANSITION_DURATION)
+                    .map(e -> e.asDoubleValue().orElse(NTxPageTransition.DEFAULT_DURATION)).orElse(NTxPageTransition.DEFAULT_DURATION);
+            String easing = engine.<net.thevpc.nuts.elem.NElement>computePropertyValue(node, net.thevpc.ntexup.api.document.style.NTxPropName.TRANSITION_EASING)
+                    .map(e -> e.asStringValue().orElse(null)).orNull();
+            return new NTxPageTransition.Spec(NTxPageTransition.Kind.parse(kind), duration,
+                    easing == null ? net.thevpc.ntexup.api.renderer.NTxMotionTimeline.Easing.EASE_IN_OUT
+                            : net.thevpc.ntexup.api.renderer.NTxMotionTimeline.Easing.parse(easing))
+                    .under(NTxReveal.viewerMotion());
+        } catch (Throwable ex) {
+            return NTxPageTransition.Spec.NONE;
+        }
+    }
+
+    /** Called with the view lock held, after {@code to} became the current page. */
+    private void startTransition(PageView from, PageView to) {
+        NTxPageTransition.Run running = transition;
+        if (from == null || to == null) {
+            stopTransition();
+            return;
+        }
+        PageView later = to.index() > from.index() ? to : from;
+        PageView earlier = later == to ? from : to;
+        NTxPageTransition.Run run = NTxPageTransition.navigate(running, from.index(), to.index(),
+                Math.abs(from.index() - to.index()) == 1 ? transitionSpec(later) : null);
+        if (run == null) {
+            stopTransition();
+            return;
+        }
+        boolean fresh = run != running;
+        transition = run;
+        transitionEarlier = earlier;
+        transitionLater = later;
+        // the page arrived at starts its own clock when the transition is over
+        to.holdClock();
+        if (transitionTimer == null) {
+            transitionTimer = new javax.swing.Timer(16, e -> tickTransition());
+            transitionTimer.setCoalesce(true);
+        }
+        transitionLastNanos = System.nanoTime();
+        if (!transitionTimer.isRunning()) {
+            transitionTimer.start();
+        }
+        SwingUtilities.invokeLater(() -> contentPane.repaint());
+    }
+
+    private void tickTransition() {
+        NTxPageTransition.Run run = transition;
+        if (run == null) {
+            transitionTimer.stop();
+            return;
+        }
+        long now = System.nanoTime();
+        run.advance((now - transitionLastNanos) / 1e9);
+        transitionLastNanos = now;
+        if (run.done()) {
+            endTransition(run);
+        }
+        contentPane.repaint();
+    }
+
+    private void endTransition(NTxPageTransition.Run run) {
+        // an old tick can only end the transition it belongs to
+        if (run != transition) {
+            return;
+        }
+        transition = null;
+        transitionEarlier = null;
+        transitionLater = null;
+        if (transitionTimer != null) {
+            transitionTimer.stop();
+        }
+        PageView shown = currentShowingPage;
+        if (shown != null) {
+            shown.releaseClock();
+        }
+    }
+
+    private void stopTransition() {
+        NTxPageTransition.Run run = transition;
+        if (run != null) {
+            run.finish();
+            endTransition(run);
+        }
+    }
+
+    /** Jumps a running transition to its end. */
+    synchronized void finishTransition() {
+        stopTransition();
+    }
+
+    /** Paints the running transition over the page area; false when none runs. */
+    boolean paintTransition(Graphics2D g, Dimension size) {
+        NTxPageTransition.Run run = transition;
+        PageView earlier = transitionEarlier;
+        PageView later = transitionLater;
+        if (run == null || earlier == null || later == null || size.width <= 0 || size.height <= 0) {
+            return false;
+        }
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, size.width, size.height);
+        NTxPageTransition.paint(g, earlier.currentImage(), later.currentImage(), run.frame(), size.width, size.height);
+        return true;
     }
 
     public int getPagesCount() {
@@ -1080,6 +1213,8 @@ public class DocumentView implements NTxDocumentView {
 
     public synchronized void nextPage() {
         if (currentShowingPage != null) {
+            // a click while a transition runs finishes it, then acts on the page it arrived at
+            finishTransition();
             if (currentShowingPage.navigateReveal(true)) {
                 return;
             }
@@ -1093,6 +1228,7 @@ public class DocumentView implements NTxDocumentView {
     public synchronized void previousPage() {
         if (currentShowingPage != null) {
             if (currentShowingPage.navigateReveal(false)) {
+                finishTransition();
                 return;
             }
             int i = currentShowingPage.index();

@@ -68,6 +68,7 @@ public class DocumentViewContentPanel extends JPanel {
         super.paint(g);
 
         Dimension size = getSize();
+        documentView.paintTransition(g2d, size);
         for (NTxDocumentLayer filter : layers) {
             NTxGraphics hg = documentView.engine.createGraphics(g2d);
             filter.draw(documentView, documentView.currentShowingPage, size, hg);

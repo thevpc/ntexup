@@ -31,6 +31,81 @@ public final class NTxReveal {
     public record Timing(int group, double delay) {
     }
 
+    /** How much motion is played. The click groups are the same in every mode: only the way they enter changes. */
+    public enum Motion {
+        /** as authored */
+        FULL,
+        /** no movement or wipe (a fade instead, at most {@link #REDUCED_FADE} seconds), no delays */
+        REDUCED,
+        /** every effect is an instant jump on its click, no delays */
+        INSTANT;
+
+        public static Motion parse(String name) {
+            if (name == null) {
+                return null;
+            }
+            switch (name.strip().toLowerCase()) {
+                case "full": case "normal": case "on": return FULL;
+                case "reduced": case "reduce": return REDUCED;
+                case "instant": case "none": case "off": return INSTANT;
+                default: return null;
+            }
+        }
+    }
+
+    /** Capability that sets the viewer's motion mode for one render; see {@link #motion}. */
+    public static final String CAPABILITY_MOTION = "motion";
+    /** Process-wide viewer setting, used when the render does not give one ({@code --motion}). */
+    public static final String SYSTEM_PROPERTY_MOTION = "ntexup.motion";
+    public static final String ENV_MOTION = "NTEXUP_MOTION";
+    public static final double REDUCED_FADE = 0.2;
+
+    /**
+     * The mode in force: the strictest of what the viewer asked for (the render's capability, the system
+     * property, the environment) and what the deck declares with its {@code motion} property. Any one of them
+     * can reduce motion, none can raise what another reduced.
+     */
+    public static Motion motion(NTxRendererContext ctx) {
+        Object c = ctx.getCapability(CAPABILITY_MOTION);
+        Motion[] asked = {
+                c == null ? null : c instanceof Motion m ? m : Motion.parse(c.toString()),
+                Motion.parse((String) System.getProperties().get(SYSTEM_PROPERTY_MOTION)),
+                Motion.parse(System.getenv(ENV_MOTION)),
+                declared(ctx)
+        };
+        Motion result = Motion.FULL;
+        for (Motion m : asked) {
+            if (m != null && m.ordinal() > result.ordinal()) {
+                result = m;
+            }
+        }
+        return result;
+    }
+
+    /** The viewer's setting alone (system property, environment), for what happens outside a render. */
+    public static Motion viewerMotion() {
+        Motion result = Motion.FULL;
+        for (Motion m : new Motion[]{Motion.parse((String) System.getProperties().get(SYSTEM_PROPERTY_MOTION)),
+                Motion.parse(System.getenv(ENV_MOTION))}) {
+            if (m != null && m.ordinal() > result.ordinal()) {
+                result = m;
+            }
+        }
+        return result;
+    }
+
+    /** The deck's {@code motion}: the nearest declaration on the component or an ancestor, a page's or a group's. */
+    private static Motion declared(NTxRendererContext ctx) {
+        for (NTxNode n = ctx.node(); n != null; n = n.parent() instanceof NTxNode p ? p : null) {
+            NElement v = ctx.engine().<NElement>computePropertyValue(n, NTxPropName.MOTION).orNull();
+            Motion m = v == null ? null : Motion.parse(NTxValue.of(v).asStringOrName().orNull());
+            if (m != null) {
+                return m;
+            }
+        }
+        return null;
+    }
+
     public static final String MODE_DELAY = "delay";
     public static final String MODE_STEP = "step";
     private static final double DEFAULT_STAGGER = 0.3;
@@ -125,7 +200,7 @@ public final class NTxReveal {
                 delay += index * stagger(ctx, p);
             }
         }
-        return new Timing(group, delay);
+        return new Timing(group, motion(ctx) == Motion.FULL ? delay : 0);
     }
 
     // ---- progress ----
@@ -157,6 +232,12 @@ public final class NTxReveal {
         }
         double delay = timing.delay();
         double duration = NTxValueByType.getDouble(ctx, NTxPropName.WIPE_DURATION).orElse(0.0);
+        Motion motion = motion(ctx);
+        if (motion == Motion.INSTANT) {
+            duration = 0;
+        } else if (motion == Motion.REDUCED) {
+            duration = Math.min(duration, REDUCED_FADE);
+        }
         if (!(delay > 0 || duration > 0)) {
             return 1;
         }
@@ -174,6 +255,10 @@ public final class NTxReveal {
 
     /** {@code wipe} (default), {@code fade}, or {@code slide-up/down/left/right}; anything else is a wipe. */
     public static String effect(NTxRendererContext ctx) {
+        if (motion(ctx) != Motion.FULL) {
+            // reduced motion keeps the information and drops the movement: opacity only
+            return "fade";
+        }
         String name = NTxValueByType.getStringOrName(ctx, NTxPropName.REVEAL_EFFECT).orNull();
         if (name == null) {
             return "wipe";

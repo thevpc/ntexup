@@ -30,6 +30,10 @@ The complete list of node properties observed in ntexup.
 | `color` | color | text color |
 | `text-wrap` | `wrap`/... | wrapping |
 | `reveal-easing` | `linear` (default), `ease-in`, `ease-out`, `ease-in-out`, `step` | easing of the enter wipe (`wipe-duration`, after `reveal-after`); see the motion timeline specification in the roadmap folder |
+| `motion` | `full` (default), `reduced`, `instant` | on a page or any component: the most motion this deck plays; the nearest declaration applies. A viewer setting (`--motion`, `NTEXUP_MOTION`) can only reduce it further. See the motion timeline specification |
+| `transition` | `none` (default), `fade`, `slide-left`, `slide-right`, `slide-up`, `slide-down` | on a page: how the window arrives at it from the previous page (played in reverse when going back). Independent of the effects inside the pages |
+| `transition-duration` | seconds (default 0.4) | length of the page's transition |
+| `transition-easing` | as `reveal-easing` (default `ease-in-out`) | easing of the page's transition |
 | `reveal-effect` | `wipe` (default), `fade`, `slide-up`, `slide-down`, `slide-left`, `slide-right` | how the component enters; a slide moves from the named side's opposite into place (`slide-right` arrives from the left) and fades in. Layout is the final one in every frame |
 | `reveal-distance` | number (percent, default 25) | how far a slide starts from its place, as a share of the component's own width (left, right) or height (up, down) |
 | `reveal-children` | `together` (default), `delay`, `step` | on a container: reveals its children in order without numbering them. `delay`: child *i* starts `i x reveal-stagger` seconds after the first. `step`: each child has its own click, in document order, nested sequences continuing the numbering. A table's children are its body rows (the header stays). A child that sets `reveal-step` or `reveal-after` itself is left out |

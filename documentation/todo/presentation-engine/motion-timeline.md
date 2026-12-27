@@ -90,6 +90,47 @@ Limit: opacity is applied per painted primitive, not to the component as one lay
 - **Nesting**: when a sequenced child is itself a `reveal-children: step` container, its children continue the numbering (first, container, container's children, last), so one click order runs through the document; the container's own `reveal-step` is the base of the numbering. Delays add up along the chain: a child of a nested `delay` container starts at its container's offset plus its own. A child inside a revealed container is also hidden while the container is, because both paint through the same opacity and crop.
 - **Scope**: only the direct children (items) of a sequence are sequenced; their own descendants are not, so a row's cells enter with the row, not once more.
 
+## Navigation: rapid clicks, back, jumps and replay (MOTION-05)
+
+State of one page **visit** (`NtxRevealSteps`, one per time the page is shown):
+
+- **Rapid clicks**: each click activates the next group at its own time. Earlier groups settle at once, they are never left half-entered; the new group's clock starts at its click, not at the first one.
+- **Click before the first paint**: the groups are found while the page is painted, so a click that arrives first has no group to go to. In the desktop player it is queued (`NtxRevealSteps.discovering()`), replayed in order when the first paint has reported the groups (`seal`), and a click that has nothing to reveal is handed back and moves on to the next page. Before this, such a click skipped the whole page.
+- **Back**: shows the previous group's settled frame (no replayed entrance); forward again replays the entrance from the new click. Back and forward are exact inverses.
+- **Entering a page from the next one**: the last build, settled; back steps down from there.
+- **Replay / page jump**: a visit starts from the initial frame whatever the previous visit did. The player drops the last image of a visit that moved, so the finished page is not flashed, and cancels the render pass of the previous visit so it cannot publish into the new one.
+- **Timers**: a page's animation timers belong to that page. They stop when it is hidden, a tick already queued behind the hide or the discard does not run, and a discarded page never ticks again; one page's timers cannot reach another page.
+
+Checked by `TestRevealNavigation` (the model) and `PageViewVisitTest` in the screen module (the view, headless). A live check with a display and a projector is PLAY-02.
+
+## Reduced motion and instant playback (MOTION-06)
+
+| Mode | Effects | Delays | Clicks |
+|---|---|---|---|
+| `full` (default) | as authored | as authored | as authored |
+| `reduced` | every effect becomes a fade of at most 0.2 s: no wipe, no movement | none: `reveal-after` and `reveal-children: delay` offsets are 0 | same |
+| `instant` | every effect is a jump to the final state on its click | none | same |
+
+**The click groups never change**, so the navigation is the same in every mode and everything the deck reveals is reachable through the same steps, in the same order. Only how a group arrives changes. A reveal that was timed (a delay with no click) is shown at once rather than after a wait, so nothing depends on waiting. The printable frame is the same in every mode.
+
+**Where the mode comes from.** The strictest of: the render's `motion` capability (`NTxReveal.CAPABILITY_MOTION`), the process setting (`--motion <mode>` or the system property `ntexup.motion`), the environment variable `NTEXUP_MOTION`, and the deck's own `motion` property (nearest declaration on the component or an ancestor, typically on the page). Any of them can reduce motion; none can raise what another reduced. An unknown value means `full`. The HTML bundle is baked with the mode in force at export time, so a reduced bundle ships fewer frames and no movement.
+
+Not covered: the looping animations that are not reveals (connector flow, animated images) keep running, and the web player does not read the browser's `prefers-reduced-motion`; bake a reduced bundle for those viewers.
+
+## Slide transitions (MOTION-07)
+
+A transition is how the view moves from one page to the next. It belongs to the page being entered (`transition`, `transition-duration`, `transition-easing` on the page) and is separate from component effects:
+
+- The page left is shown as it was left; the page entered is shown as its initial frame. **The entered page's own clock stays at zero until the transition ends**, so its first-group effects do not run unseen behind the movement. The effects inside pages never read the transition and the transition never reads them.
+- A transition is a position along the edge between two consecutive pages, 0 showing the earlier page and 1 the later one. Going forward moves to 1 using the later page's transition; going back moves to 0 using the same transition in reverse.
+- **Cancellation**: moving to another page while one runs finishes the running one at once (it cannot move again, and a late tick of it cannot touch the new one) and starts the next from its own beginning. A click that reveals a step finishes the transition first, then acts. A jump over more than one page, or to a page with no transition, is immediate.
+- **Turning around**: going back while the transition into a page is still running continues from where it is, so the motion is continuous, and the same on the way forward again.
+- **Consecutive pages**: a run of animated pages plays one transition per edge, forward or back, each with its own page's settings (see `TestPageTransitions.consecutiveAnimatedPages...`).
+- **Motion modes**: `reduced` turns any transition into a fade of at most 0.2 s; `instant` removes it.
+- A transition is a view feature: static exports (PDF, images, HTML) have none.
+
+The desktop view paints the two pages' last images with `NTxPageTransition.paint`; a page whose image is not ready yet is left blank until it is.
+
 ## Not covered here
 
-Fade and movement (MOTION-03), cancellation of old timers (MOTION-05), reduced motion (MOTION-06), page transitions (MOTION-07).
+Fade and movement (MOTION-03), page transitions (MOTION-07).

@@ -332,6 +332,10 @@ The check measures what the page shows, so geometry that changes the picture cha
 So to keep a deliberate bleed out of the report, declare the crop; to find an accidental cut-off, leave it
 out. A `fade` crop extends past the box by its feather, so a faded box that touches the page edge still crosses it.
 
+### Motion
+
+`--motion <full|reduced|instant>` (or the environment variable `NTEXUP_MOTION`) sets how much reveal motion the window and every HTML export of the run play. `reduced` replaces wipes and slides with a short fade and removes delays; `instant` jumps to the final state on each click. The clicks are the same in every mode. A deck can also declare `motion: reduced` (on the page or a component); the strictest of the settings applies.
+
 ### Text overflow policies
 
 The default is to draw text as written and report it when it leaves its box (`text overflow`). Two opt-in policies change what happens before the report; both can be set inline, on a class or on a role:
