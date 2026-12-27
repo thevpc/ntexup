@@ -24,7 +24,11 @@ core/ntexup-engine/src/main/java/net/thevpc/ntexup/engine/renderer/text/NTxTextR
 core/ntexup-engine/src/main/java/net/thevpc/ntexup/engine/util/NTxNodeRendererUtils.java=1
 core/ntexup-engine/src/main/java/net/thevpc/ntexup/engine/util/NTxUtilsPoints.java=1
 core/ntexup-engine/src/main/java/net/thevpc/ntexup/engine/util/ToElementHelper.java=4
+extensions/ntexup-extension-architecture/src/main/java/net/thevpc/ntexup/extension/architecture/NTxArchNodeBuilder.java=1
+extensions/ntexup-extension-architecture/src/main/java/net/thevpc/ntexup/extension/architecture/NTxRulesBuilder.java=1
+extensions/ntexup-extension-architecture/src/main/java/net/thevpc/ntexup/extension/architecture/NTxSequenceBuilder.java=1
 extensions/ntexup-extension-chart/src/main/java/net/thevpc/ntexup/extension/chart/NTxChartSupport.java=1
+extensions/ntexup-extension-circuit/src/main/java/net/thevpc/ntexup/extension/circuit/NTxCircuitBuilder.java=1
 extensions/ntexup-extension-image/src/main/java/net/thevpc/ntexup/extension/image/NTxImageBuilder.java=1
 extensions/ntexup-extension-latex/src/main/java/net/thevpc/ntexup/extension/latex/eq/NTxEquationBuilder.java=1
 extensions/ntexup-extension-layout/src/main/java/net/thevpc/ntexup/extension/layout/container/NTxGridBuilder.java=4
@@ -34,7 +38,8 @@ extensions/ntexup-extension-progress/src/main/java/net/thevpc/ntexup/extension/p
 extensions/ntexup-extension-scoreboard/src/main/java/net/thevpc/ntexup/extension/scoreboard/NTxScoreboardBuilder.java=4
 extensions/ntexup-extension-scoreboard/src/main/java/net/thevpc/ntexup/extension/scoreboard/render/ScoreboardStyle.java=1
 extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/graph/NTxGraphBuilder.java=4
-extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/graph/NTxTraces.java=3
+extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/graph/NTxTraces.java=4
+extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/graph/NTxZones.java=1
 extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/line/NTxConnectorBuilder.java=3
 extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/line/NTxCubicCurveBuilder.java=4
 extensions/ntexup-extension-shapes2d/src/main/java/net/thevpc/ntexup/extension/shapes2d/line/NTxLineBuilder.java=2

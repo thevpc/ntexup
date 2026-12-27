@@ -25,6 +25,12 @@ final class NTxTraces {
         return e == null ? null : NTxValue.of(ctx.evalExpression(e).orElse(e)).asStringOrName().orNull();
     }
 
+    /** An argument of this very node (never inherited), for names such as {@code color} that also cascade as styles. */
+    private static String own(NTxRendererContext ctx, NTxNode n, String prop) {
+        NElement e = n.getPropertyValue(prop).orNull();
+        return e == null ? null : NTxValue.of(ctx.evalExpression(e).orElse(e)).asStringOrName().orNull();
+    }
+
     private static double num(NTxRendererContext ctx, NTxNode n, String prop, double def) {
         NElement e = ctx.engine().<NElement>computePropertyValue(n, prop).orNull();
         return e == null ? def : NTxValue.of(ctx.evalExpression(e).orElse(e)).asDoubleOrNumber().orElse(def);
@@ -55,7 +61,7 @@ final class NTxTraces {
         List<NTxNode> out = new ArrayList<>();
         int t = 0;
         for (NTxNode trace : traces) {
-            String color = str(ctx, trace, "accent");
+            String color = own(ctx, trace, "color");
             if (color == null) {
                 color = COLORS[t % COLORS.length];
             }
@@ -78,7 +84,7 @@ final class NTxTraces {
                 }
                 String result = str(ctx, hop, "result");
                 boolean blocked = result != null && (result.equalsIgnoreCase("blocked") || result.equalsIgnoreCase("timeout") || result.equalsIgnoreCase("denied"));
-                String hopColor = str(ctx, hop, "accent");
+                String hopColor = own(ctx, hop, "color");
                 String c = blocked ? "#dc2626" : hopColor != null ? hopColor : color;
                 String text = str(ctx, hop, "text");
                 if (text == null) {

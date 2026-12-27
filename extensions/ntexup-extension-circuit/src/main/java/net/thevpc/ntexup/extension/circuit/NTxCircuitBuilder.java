@@ -107,7 +107,7 @@ public class NTxCircuitBuilder implements NTxNodeBuilder {
         if (ctx.getForegroundColor(false) instanceof Color fg) {
             look.ink = fg;
         }
-        NElement accent = ctx.computePropertyValue("accent").orNull();
+        NElement accent = ctx.node().getPropertyValue("color").orNull();
         Color ac = accent == null ? null : NTxValue.of(accent).asColor().orNull();
         if (ac != null) {
             look.accent = ac;

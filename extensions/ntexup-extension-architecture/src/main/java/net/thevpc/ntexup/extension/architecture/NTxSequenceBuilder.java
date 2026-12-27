@@ -49,6 +49,11 @@ public class NTxSequenceBuilder implements NTxNodeBuilder {
         return e == null ? null : NTxValue.of(ctx.evalExpression(e).orElse(e)).asStringOrName().orNull();
     }
 
+    private static String own(NTxRendererContext ctx, NTxNode n, String prop) {
+        NElement e = n.getPropertyValue(prop).orNull();
+        return e == null ? null : NTxValue.of(ctx.evalExpression(e).orElse(e)).asStringOrName().orNull();
+    }
+
     static NTxNode root(NTxNode n) {
         NTxItem p = n;
         while (p.parent() != null) {
@@ -96,7 +101,7 @@ public class NTxSequenceBuilder implements NTxNodeBuilder {
     static List<Message> messages(NTxRendererContext ctx, NTxNode trace) {
         List<Message> out = new ArrayList<>();
         int step = (int) (double) NTxValue.of(ctx.engine().<NElement>computePropertyValue(trace, "step").orNull()).asDoubleOrNumber().orElse(1.0);
-        String accent = str(ctx, trace, "accent");
+        String accent = own(ctx, trace, "color");
         Color base = accent == null ? new Color(0x2563eb) : NTxValue.of(NElement.ofString(accent)).asColor().orElse(new Color(0x2563eb));
         int k = 0;
         for (NTxNode hop : trace.children()) {
@@ -118,7 +123,7 @@ public class NTxSequenceBuilder implements NTxNodeBuilder {
             if (blocked && reason != null) {
                 text = (text == null ? "" : text + " ") + reason;
             }
-            String hopAccent = str(ctx, hop, "accent");
+            String hopAccent = own(ctx, hop, "color");
             Color c = blocked ? new Color(0xdc2626) : hopAccent != null ? NTxValue.of(NElement.ofString(hopAccent)).asColor().orElse(base) : base;
             int g = (int) (double) NTxValue.of(ctx.engine().<NElement>computePropertyValue(hop, "step").orNull()).asDoubleOrNumber().orElse((double) (step + k));
             out.add(new Message(from, to, text == null ? "" : text, blocked, g, c));

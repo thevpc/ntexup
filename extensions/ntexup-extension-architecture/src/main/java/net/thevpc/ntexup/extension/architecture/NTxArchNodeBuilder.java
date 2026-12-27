@@ -32,7 +32,7 @@ public class NTxArchNodeBuilder implements NTxNodeBuilder {
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
         builderContext.id(NODE)
-                .parseParam().matchesNamedPair("kind", "label", "state", "then-state", "then-step", "badge", "sublabel", "encrypted", "accent").then()
+                .parseParam().matchesNamedPair("kind", "label", "state", "then-state", "then-step", "badge", "sublabel", "encrypted").then()
                 .parseParam().matchesStringOrName().storeName("label").ignoreDuplicates(true).then()
                 .renderComponent(this::render);
     }
@@ -66,7 +66,7 @@ public class NTxArchNodeBuilder implements NTxNodeBuilder {
         String sub = str(ctx, "sublabel");
         String badge = str(ctx, "badge");
         boolean encrypted = NTxValue.of(ctx.computePropertyValue("encrypted").orNull()).asBoolean().orElse(false);
-        Color accent = NTxValue.of(ctx.computePropertyValue("accent").orNull()).asColor().orNull();
+        Color accent = NTxValue.of(ctx.node().getPropertyValue("color").orNull()).asColor().orNull(); // the ring colour; inherited text colour is not used
         if (accent == null) {
             accent = ArchIcons.accent(kind);
         }

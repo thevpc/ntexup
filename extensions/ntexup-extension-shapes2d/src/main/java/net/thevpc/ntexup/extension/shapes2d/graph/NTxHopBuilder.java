@@ -14,7 +14,7 @@ public class NTxHopBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext builderContext) {
         builderContext.id(HOP)
                 .parseParam().matchesAnyNonPair().storeFirstMissingName("from", "to").then()
-                .parseParam().matchesNamedPair("from", "to", "text", "label", "result", "reason", "accent", "protocol", "step").then()
+                .parseParam().matchesNamedPair("from", "to", "text", "label", "result", "reason", "protocol", "step").then()
                 .renderComponent(ctx -> {
                 });
     }

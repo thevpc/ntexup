@@ -49,7 +49,7 @@ Values accept engineering notation (`4.7k`, `100n`, `2meg`, `6ms`, `1µ`).
 | `show-voltages` | net voltages next to the wires |
 | `wire-color: "voltage"` | wires coloured by their voltage |
 | `current: false` | no current dots |
-| `accent`, `font-scale` | colour of the dots, size of the labels |
+| `color`, `font-scale` | colour of the dots, size of the labels |
 
 Reduced motion and static output draw the still instant: direction arrows on the wires show the current direction there too.
 
@@ -64,4 +64,4 @@ The solver model reads and writes plain text (`CircuitIO` in the extension): `to
 
 ## Limits
 
-Logic gates are symbols only. A transformer is ideal. Net names that look like property names of the part (`name`, `value`, `at`, `nodes`, `rot`) are fine, but do not name a page variable `nodes`, `value` or `at`: it would be substituted into the call.
+Logic gates are symbols only. A transformer is ideal.

@@ -55,13 +55,13 @@ class TestArchitectureDeck {
     }
 
     private static final String GRAPH = "graph(position:(2,2), size:(96,60), graph-layout: orthogonal, direction: right, node-size:(18,28), layer-gap: 12) {"
-            + " zone(name: \"dmz\", label: \"DMZ\", accent: \"#d97706\")"
+            + " zone(name: \"dmz\", label: \"DMZ\", color: \"#d97706\")"
             + " node(kind: \"user\", name: \"pc\", label: \"PC\")"
             + " node(kind: \"firewall\", name: \"fw\", label: \"FW\", state: \"active\")"
             + " node(kind: \"server\", name: \"web\", label: \"Web\", zone: \"dmz\", then-state: \"down\", then-step: 2)"
             + " connector(from: \"pc\", to: \"fw\", protocol: \"https\", port: 443, bandwidth: \"1 Gbps\")"
             + " connector(from: \"fw\", to: \"web\", protocol: \"tcp\", port: 8080, bidirectional)"
-            + " trace(\"req\", step: 1, accent: \"#2563eb\") { hop(from: \"pc\", to: \"fw\", text: \"GET\") hop(from: \"fw\", to: \"web\", text: \"GET\", result: \"blocked\", reason: \"rule 9\") }"
+            + " trace(\"req\", step: 1, color: \"#2563eb\") { hop(from: \"pc\", to: \"fw\", text: \"GET\") hop(from: \"fw\", to: \"web\", text: \"GET\", result: \"blocked\", reason: \"rule 9\") }"
             + " }";
 
     @Test
@@ -89,7 +89,7 @@ class TestArchitectureDeck {
     void sequenceRulesAndTopologyRenderWithoutWarnings() {
         String deck = "page { " + GRAPH
                 + " sequence(of: \"req\", position:(2,65), size:(48,33))"
-                + " rules(position:(52,65), size:(46,33), header:[\"#\",\"Src\",\"Action\"], data:[[1,\"lan\",\"allow\"],[9,\"any\",\"deny\"]], hits:[[2,1]]) }";
+                + " rules(position:(52,65), size:(46,33), columns:[\"#\",\"Src\",\"Action\"], rows:[[1,\"lan\",\"allow\"],[9,\"any\",\"deny\"]], hits:[[2,1]]) }";
         List<String> w = new ArrayList<>();
         BufferedImage a = render(deck, w);
         assertTrue(w.isEmpty(), w.toString());
@@ -99,5 +99,16 @@ class TestArchitectureDeck {
         BufferedImage t = render("page { topology(\"client -> lb -> app1, app2 -> db\", position:(2,2), size:(96,90)) }", w2);
         assertTrue(w2.isEmpty(), w2.toString());
         assertTrue(colors(t) > colors(render("page { }", null)) + 20);
+    }
+
+    @Test
+    void aPageVariableNamedLikeAnArgumentDoesNotRewriteTheCall() {
+        // `rows` and `columns` are variables here and also argument names of rules(...)
+        String table = "rules(position:(2,2), size:(96,60), columns:[\"#\",\"Src\"], rows:[[1,\"lan\"],[2,\"any\"]])";
+        List<String> w = new ArrayList<>();
+        BufferedImage with = render("rows = [[\"Ada\", 1]]\ncolumns = 3\npage { " + table + " }", w);
+        assertTrue(w.isEmpty(), w.toString());
+        BufferedImage without = render("page { " + table + " }", null);
+        assertTrue(java.util.Arrays.equals(with.getRGB(0, 0, 800, 500, null, 0, 800), without.getRGB(0, 0, 800, 500, null, 0, 800)), "the variables change nothing");
     }
 }

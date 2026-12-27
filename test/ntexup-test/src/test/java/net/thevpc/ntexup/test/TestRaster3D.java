@@ -185,6 +185,23 @@ class TestRaster3D {
     }
 
     @Test
+    void threeDChartsRenderWithoutWarnings() {
+        String[] charts = {
+                "axisbox(size:(40,24,40), x-range:[0,5], y-range:[0,1], z-range:[0,5], divisions: 5)",
+                "surfaceplot(size:(40,24,40), f:\"x*z\", x-range:[-2,2], z-range:[-2,2], samples: 12)",
+                "scatter3d(size:(40,24,40), x-range:[0,10], y-range:[0,10], z-range:[0,10], data:[(1,2,3),(4,5,6),(7,8,9)])"};
+        int[] blank = px(render(scene("", ""), null));
+        for (String c : charts) {
+            List<String> w = new ArrayList<>();
+            BufferedImage img = render(scene("shading: \"smooth\"", c), w);
+            assertTrue(w.isEmpty(), c + " -> " + w);
+            assertFalse(Arrays.equals(blank, px(img)), c);
+        }
+        // the ticks of the box are text: the labelled box differs from the same box without values
+        assertFalse(Arrays.equals(px(render(scene("", charts[0]), null)), px(render(scene("", charts[0].replace("divisions: 5", "divisions: 2")), null))));
+    }
+
+    @Test
     void theColourOfASolidDecidesItsPixelsAndBooleansKeepTheirOwnColours() {
         BufferedImage red = render(scene("", "cone(radius: 20, height: 40, background: \"#ff0000\")"), null);
         BufferedImage green = render(scene("", "cone(radius: 20, height: 40, background: \"#00aa00\")"), null);

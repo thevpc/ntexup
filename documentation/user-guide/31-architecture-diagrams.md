@@ -4,13 +4,13 @@ Write the components, the links and, if you want, a scenario. ntexup places the 
 
 ```tson
 graph(graph-layout: orthogonal, edge-routing: rounded, direction: right) {
-    zone(name: "dmz", label: "DMZ", accent: "#d97706")
+    zone(name: "dmz", label: "DMZ", color: "#d97706")
     node(kind: "user", name: "pc", label: "Laptop")
     node(kind: "firewall", name: "fw", label: "Firewall", badge: "rule 12")
     node(kind: "server", name: "web", label: "Web", zone: "dmz", then-state: "degraded", then-step: 4)
     connector(from: "pc", to: "fw", protocol: "https", port: 443)
     connector(from: "fw", to: "web", protocol: "http", port: 8080)
-    trace("request", step: 1, accent: "#2563eb") {
+    trace("request", step: 1, color: "#2563eb") {
         hop(from: "pc", to: "fw", text: "GET /")
         hop(from: "fw", to: "web", text: "GET /")
     }
@@ -19,7 +19,7 @@ graph(graph-layout: orthogonal, edge-routing: rounded, direction: right) {
 
 ## `node` (stencils)
 
-`node(kind: ..., name: ..., label: ..., sublabel: ..., badge: ..., state: ..., accent: ..., encrypted)`. The first string is the label. `name` is what connectors, hops and zones refer to.
+`node(kind: ..., name: ..., label: ..., sublabel: ..., badge: ..., state: ..., color: ..., encrypted)`. The first string is the label. `name` is what connectors, hops and zones refer to.
 
 Kinds (aliases in brackets): network `router switch load-balancer (lb) gateway (api-gateway) proxy dns dhcp nat cdn internet cloud vpn`; security `firewall (fw) waf ids identity (idp) key (secret)`; compute `server vm container pod function mesh`; data `database (db) cache queue (mq) storage (bucket)`; client `user (client) browser mobile`; platform `monitor log`. An unknown kind draws a tile with its first letter. All pictograms are generic vector drawings.
 
@@ -31,7 +31,7 @@ A `connector` accepts the network vocabulary: `protocol: "https"` (label, colour
 
 ## Zones
 
-`zone(name:, label:, accent:, parent:)` declares a labelled dashed box; a vertex joins it with `zone: "name"`. The layout keeps every zone in its own band, so a zone box never covers a vertex of another zone; `parent:` nests zones. A vertex that names an undeclared zone still gets a box.
+`zone(name:, label:, color:, parent:)` declares a labelled dashed box; a vertex joins it with `zone: "name"`. The layout keeps every zone in its own band, so a zone box never covers a vertex of another zone; `parent:` nests zones. A vertex that names an undeclared zone still gets a box.
 
 ## Layouts
 
@@ -39,17 +39,15 @@ A `connector` accepts the network vocabulary: `protocol: "https"` (label, colour
 
 ## Scenarios
 
-`trace("name", step: 1, accent: ..., packets: 2, packet: "packet") { hop(from:, to:, text:, result: "blocked", reason:) }` inside the graph. Hop *i* appears on click `step + i`; a packet crosses the link once (static output shows the whole path, packets mid-flight). A hop with `result: "blocked"` (or `timeout`, `denied`) is red and dashed and ends with a cross. Hops follow the declared link between the same two nodes, in either direction. Packet shapes: `packet`, `circle`, `square`, `diamond`, `arrow` (the `flow` property takes the same `shape` and a new `once` option on any line).
+`trace("name", step: 1, color: ..., packets: 2, packet: "packet") { hop(from:, to:, text:, result: "blocked", reason:) }` inside the graph. Hop *i* appears on click `step + i`; a packet crosses the link once (static output shows the whole path, packets mid-flight). A hop with `result: "blocked"` (or `timeout`, `denied`) is red and dashed and ends with a cross. Hops follow the declared link between the same two nodes, in either direction. Packet shapes: `packet`, `circle`, `square`, `diamond`, `arrow` (the `flow` property takes the same `shape` and a new `once` option on any line).
 
 ## Other views of the same scenario
 
 - `sequence(of: "name")`: message sequence diagram of a trace; messages appear on the same clicks. Declare the graph *before* the sequence on the page.
-- `rules(title:, header: [...], data: [[...]], hits: [[step, row]], accent:)`: a firewall or routing table; the row of the latest reached step is highlighted; `allow` / `deny` cells are coloured.
+- `rules(title:, columns: [...], rows: [[...]], hits: [[step, row]], color:)`: a firewall or routing table; the row of the latest reached step is highlighted; `allow` / `deny` cells are coloured.
 - `topology("client -> cdn -> lb -> app1, app2 -> db", protocol: "https")`: a whole diagram from one line. `->` chains, `,` lists parallel nodes, `|` starts another chain, `name:kind` forces a kind. Kinds are guessed from names. `graph-layout`, `direction`, `protocol` pass through.
 
 ## Limits
-
-Do not name a page variable like a property used here (`rows`, `columns`, `values`, `categories`, `title`, `data`, `header`): a variable of that name is substituted into the call and the node reports an invalid argument.
 
 
 Traces and the sequence view find each other through the page: they must be on the same page, graph first. Hops reuse the route of the link between their nodes; a hop between nodes without a declared link gets its own route.

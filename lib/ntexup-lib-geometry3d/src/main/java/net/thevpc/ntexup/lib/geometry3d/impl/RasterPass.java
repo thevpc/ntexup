@@ -76,7 +76,11 @@ final class RasterPass {
     }
 
     /** Result of the pass: the picture and its placement. */
-    record Output(BufferedImage image, double x, double y, double w, double h) {
+    record Output(BufferedImage image, double x, double y, double w, double h, List<Label> labels) {
+    }
+
+    /** Text of a labelled line, at a position in user units relative to the viewport's top left. */
+    record Label(String text, double x, double y, Color color) {
     }
 
     Output render(List<NtxGraphics3DImpl.DrawCommand> commands, NTxPoint2D origin, double viewW, double viewH, double devScale, NTxGraphics graphics) {
@@ -145,6 +149,7 @@ final class RasterPass {
         List<Tri> opaque = new ArrayList<>();
         List<Tri> glass = new ArrayList<>();
         List<Seg> segs = new ArrayList<>();
+        List<Label> labels = new ArrayList<>();
         Map<String, List<double[]>> normalSum = new HashMap<>();
         double keyScale = radius > 0 ? 1e4 / radius : 1e4;
         for (NtxGraphics3DImpl.DrawCommand cmd : commands) {
@@ -229,6 +234,13 @@ final class RasterPass {
                     s.argb = (p instanceof Color c ? c : Color.BLACK).getRGB();
                     s.width = l.getLineStroke() instanceof BasicStroke bs ? bs.getLineWidth() : 1.5;
                     segs.add(s);
+                    if (l.getLabel() != null && l.getLabel().getText() != null && !l.getLabel().getText().isBlank()) {
+                        double[] mid = {(s.p[0] + s.q[0]) / 2, (s.p[1] + s.q[1]) / 2, (s.p[2] + s.q[2]) / 2};
+                        double[] sc = screen(mid, persp, zEye, dist, cx, cy, scale, 1, viewW, viewH);
+                        if (sc != null) {
+                            labels.add(new Label(l.getLabel().getText(), sc[0], sc[1], (p instanceof Color c ? c : Color.BLACK)));
+                        }
+                    }
                 }
                 case POLYLINE -> {
                     NtxElement3DPolyline pl = (NtxElement3DPolyline) pr;
@@ -266,7 +278,7 @@ final class RasterPass {
         for (Tri t : glass) {
             fill(raster, t, smooth, persp, zEye, dist, cx, cy, scale, pxPerUnit, viewW, viewH, lightCam, pointCam, false);
         }
-        return new Output(raster.resolve(), origin.x - viewW / 2, origin.y - viewH / 2, viewW, viewH);
+        return new Output(raster.resolve(), origin.x - viewW / 2, origin.y - viewH / 2, viewW, viewH, labels);
     }
 
     /** Average of the face normals around a vertex that lie within the crease angle of this face: edges stay sharp. */

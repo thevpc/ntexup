@@ -50,7 +50,7 @@ final class NTxZones {
             }
             z.label = str(ctx, d, "label");
             z.parent = str(ctx, d, "parent");
-            NElement c = ctx.engine().<NElement>computePropertyValue(d, "accent").orNull();
+            NElement c = d.getPropertyValue("color").orNull(); // the zone's own colour, not the inherited text colour
             z.color = c == null ? null : NTxValue.of(c).asColor().orNull();
             if (z.color == null) {
                 z.color = DEFAULTS[i % DEFAULTS.length];

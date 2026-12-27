@@ -170,7 +170,5 @@ Axes `x`, `y`, `y2` take `-label`, `-min`, `-max`, `-scale` (`linear`, `log`, `t
 
 ## Limits
 
-Do not name a page variable like a chart property (`values`, `categories`, `title`, `rows`...): the variable is substituted into the call and the chart reports an invalid argument.
-
 
 Classes cannot yet style the parts of a chart separately (use the colour properties above); value morphs between two data states and axis tick formats other than the automatic ones are not available; the Smith chart stays in the `rf` extension.

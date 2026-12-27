@@ -215,3 +215,7 @@ Translucent solids (`opacity`) blend over what is behind them. A solid's `backgr
 ## Animation
 
 Any property accepts the `clock` variable (seconds since the page was shown, 0 in static output): `rotate(to: (0, 1, 0), angle: clock * 30)`. `spin` is the short form for a turntable.
+
+## 3D charts
+
+Inside a `scene3d` (raster or vector): `axisbox(size:, position:, x-range:, y-range:, z-range:, divisions:)` draws the box with grids on the floor and the two back walls and ticks with their values on the three front edges; `surfaceplot(f: "sin(x) * cos(z)", x-range:, z-range:, samples:, color-map:)` draws a function of x and z coloured by height (`y-range` fixes the height scale); `scatter3d(data: [(x, y, z), ...], color-map:, dot:)` draws points. They share `position` (the centre), `size` and the ranges, so put an `axisbox` and a plot with the same values together. The raster renderer prints the tick values.

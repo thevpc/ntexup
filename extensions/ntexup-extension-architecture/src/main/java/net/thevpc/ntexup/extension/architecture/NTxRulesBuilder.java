@@ -31,7 +31,7 @@ public class NTxRulesBuilder implements NTxNodeBuilder {
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
         builderContext.id(RULES)
-                .parseParam().matchesNamedPair("title", "header", "data", "hits", "accent").then()
+                .parseParam().matchesNamedPair("title", "columns", "rows", "hits").then()
                 .renderComponent(this::render);
     }
 
@@ -52,15 +52,15 @@ public class NTxRulesBuilder implements NTxNodeBuilder {
         if (b == null || b.minX() == null || b.widthX() == null || b.widthX() < 40 || b.widthY() < 20 || ctx.isDry()) {
             return;
         }
-        NElement cols = ev(ctx, "header");
-        NElement rows = ev(ctx, "data");
+        NElement cols = ev(ctx, "columns");
+        NElement rows = ev(ctx, "rows");
         if (cols == null || rows == null || !cols.isAnyArray() || !rows.isAnyArray()) {
             return;
         }
         List<NElement> header = cols.asArray().get().children();
         List<NElement> body = rows.asArray().get().children();
         String title = NTxValue.of(ev(ctx, "title")).asStringOrName().orNull();
-        Color accent = NTxValue.of(ev(ctx, "accent")).asColor().orElse(new Color(0x2563eb));
+        Color accent = NTxValue.of(ctx.node().getPropertyValue("color").orNull()).asColor().orElse(new Color(0x2563eb));
         // the row to highlight: the one of the latest reached hit
         int hit = -1;
         NElement hits = ev(ctx, "hits");

@@ -220,8 +220,11 @@ public class NTxNodeEval implements NTxObjectEvalContext {
             }
             case PAIR: {
                 NPairElement ff = ((NPairElement) elementExpr);
+                // `name: value` names a property or an argument: a plain name on the left is never a variable,
+                // so a page variable called `rows` or `title` cannot rewrite a call that has an argument of that name
+                NElement key = ff.key().isName() ? ff.key() : eval(ff.key());
                 return ff.builder()
-                        .key(eval(ff.key()))
+                        .key(key)
                         .value(eval(ff.value()))
                         .build();
             }

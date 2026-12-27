@@ -27,3 +27,6 @@ net.thevpc.ntexup.extension.shapes3d.impl.builders.Element3DSolidsBuilder$Subtra
 net.thevpc.ntexup.extension.shapes3d.impl.builders.Element3DSolidsBuilder$Intersect
 net.thevpc.ntexup.extension.shapes3d.impl.builders.Element3DSolidsBuilder$Axes
 net.thevpc.ntexup.extension.shapes3d.impl.builders.Element3DSolidsBuilder$Grid
+net.thevpc.ntexup.extension.shapes3d.impl.builders.Element3DPlotsBuilder$AxisBox
+net.thevpc.ntexup.extension.shapes3d.impl.builders.Element3DPlotsBuilder$SurfacePlot
+net.thevpc.ntexup.extension.shapes3d.impl.builders.Element3DPlotsBuilder$Scatter3d

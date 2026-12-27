@@ -597,6 +597,16 @@ public class NtxGraphics3DImpl implements NtxGraphics3D {
         if (oldInterp != null) {
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldInterp);
         }
+        if (!out.labels().isEmpty()) {
+            Font old = g2.getFont();
+            g2.setFont(old.deriveFont(Font.PLAIN, (float) Math.max(7, viewportHeight * 0.04)));
+            FontMetrics fm = g2.getFontMetrics();
+            for (RasterPass.Label l : out.labels()) {
+                g2.setColor(l.color());
+                g2.drawString(l.text(), (float) (out.x() + l.x() - fm.stringWidth(l.text()) / 2.0), (float) (out.y() + l.y() + fm.getAscent() / 2.0));
+            }
+            g2.setFont(old);
+        }
     }
 
     public NTxMatrix3D getTransform3D() {

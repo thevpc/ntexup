@@ -4,7 +4,7 @@ import net.thevpc.ntexup.api.engine.NTxNodeBuilderContext;
 import net.thevpc.ntexup.api.extension.NTxNodeBuilder;
 
 /**
- * {@code zone(name: "dmz", label: "DMZ", accent: "#d97706", parent: "vpc")} inside a {@code graph}: a labelled box
+ * {@code zone(name: "dmz", label: "DMZ", color: "#d97706", parent: "vpc")} inside a {@code graph}: a labelled box
  * drawn behind the vertices that declare {@code zone: "dmz"}. It draws nothing by itself.
  */
 public class NTxZoneBuilder implements NTxNodeBuilder {
@@ -13,7 +13,7 @@ public class NTxZoneBuilder implements NTxNodeBuilder {
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
         builderContext.id(ZONE)
-                .parseParam().matchesNamedPair("label", "accent", "color", "parent", "line-style").then()
+                .parseParam().matchesNamedPair("label", "parent", "line-style").then()
                 .parseParam().matchesStringOrName().storeName("label").ignoreDuplicates(true).then()
                 .renderComponent(ctx -> {
                 });
