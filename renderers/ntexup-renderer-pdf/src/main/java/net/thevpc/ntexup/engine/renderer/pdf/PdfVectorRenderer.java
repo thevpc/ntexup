@@ -11,6 +11,7 @@ import net.thevpc.ntexup.api.engine.NTxCompiledPage;
 import net.thevpc.ntexup.api.engine.NTxEngine;
 import net.thevpc.ntexup.api.renderer.NTxDocumentStreamRendererConfig;
 import net.thevpc.ntexup.api.renderer.NTxNodeRendererConfig;
+import net.thevpc.ntexup.api.renderer.NTxStepPages;
 import net.thevpc.ntexup.api.renderer.NTxPageOrientation;
 import net.thevpc.nuts.io.NIOException;
 import net.thevpc.nuts.text.NMsg;
@@ -97,7 +98,12 @@ public class PdfVectorRenderer {
                 int slideCount = 0;
                 int pdfPageNumber = 0;
                 try {
-                    for (NTxCompiledPage page : pages) {
+                    List<NTxStepPages.Entry> entries = new ArrayList<>();
+                    for (NTxCompiledPage page0 : pages) {
+                        entries.addAll(NTxStepPages.expand(engine, page0, config.isExportSteps()));
+                    }
+                    for (NTxStepPages.Entry entry : entries) {
+                        NTxCompiledPage page = entry.page();
                         int col = slideCount % gridX;
                         int row = (slideCount / gridX) % gridY;
                         if (slideCount % imagesPerPage == 0) {
@@ -119,7 +125,7 @@ public class PdfVectorRenderer {
                         double yPdf = pageH - yTop - cellHeight;
 
                         Object cellContent = renderCellVector(engine, doc, fontDrawer, page,
-                                (float) cellWidth, (float) cellHeight, designHeight, config);
+                                (float) cellWidth, (float) cellHeight, designHeight, config, entry);
                         pageContentStream.saveGraphicsState();
                         pageContentStream.transform(Matrix.getTranslateInstance((float) x, (float) yPdf));
                         if (cellContent instanceof PDFormXObject) {
@@ -129,6 +135,14 @@ public class PdfVectorRenderer {
                                     (float) cellWidth, (float) cellHeight);
                         }
                         pageContentStream.restoreGraphicsState();
+                        if (entry.isStep()) {
+                            // the step is named on the page: "slide 3 - step 2/4"
+                            pageContentStream.beginText();
+                            pageContentStream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 8);
+                            pageContentStream.newLineAtOffset((float) (x + cellWidth - 90), (float) (yPdf + 4));
+                            pageContentStream.showText("slide " + (page.index() + 1) + " - " + entry.label());
+                            pageContentStream.endText();
+                        }
                         slideCount++;
                     }
                     if (pageContentStream != null) {
@@ -165,16 +179,16 @@ public class PdfVectorRenderer {
                                            PdfBoxGraphics2DFontTextDrawer fontDrawer,
                                            NTxCompiledPage page,
                                            float cellWidth, float cellHeight, int designHeight,
-                                           NTxDocumentStreamRendererConfig config) {
+                                           NTxDocumentStreamRendererConfig config, NTxStepPages.Entry entry) {
         try {
             PdfBoxGraphics2D g2 = new PdfBoxGraphics2D(doc, cellWidth, cellHeight);
             try {
                 g2.setFontTextDrawer(fontDrawer);
                 g2.setTransform(AffineTransform.getScaleInstance(
                         cellWidth / DESIGN_WIDTH, cellHeight / designHeight));
-                NTxNodeRendererConfig rconfig = new NTxNodeRendererConfig(DESIGN_WIDTH, designHeight)
+                NTxNodeRendererConfig rconfig = NTxStepPages.configure(new NTxNodeRendererConfig(DESIGN_WIDTH, designHeight)
                         .withAnimate(false)
-                        .withPrint(true);
+                        .withPrint(true), entry);
                 engine.renderPage(page, rconfig, g2, null, null);
             } finally {
                 g2.dispose();
@@ -183,21 +197,21 @@ public class PdfVectorRenderer {
         } catch (Throwable t) {
             engine.log().log(NMsg.ofC("pdf vector rendering failed for page %s, falling back to raster: %s",
                     page.index() + 1, t));
-            return renderCellRaster(engine, doc, page, cellWidth, cellHeight, config);
+            return renderCellRaster(engine, doc, page, cellWidth, cellHeight, config, entry);
         }
     }
 
     private static PDImageXObject renderCellRaster(NTxEngine engine, PDDocument doc,
                                                    NTxCompiledPage page,
                                                    float cellWidth, float cellHeight,
-                                                   NTxDocumentStreamRendererConfig config) {
+                                                   NTxDocumentStreamRendererConfig config, NTxStepPages.Entry entry) {
         int dpi = config.getDpi() > 0 ? config.getDpi() : 200;
         int pixelWidth = (int) (cellWidth * dpi / 72f);
         int pixelHeight = (int) (cellHeight * dpi / 72f);
         byte[] bytes = engine.renderImageBytes(page,
-                new NTxNodeRendererConfig(pixelWidth, pixelHeight)
+                NTxStepPages.configure(new NTxNodeRendererConfig(pixelWidth, pixelHeight)
                         .withAnimate(false)
-                        .withPrint(true));
+                        .withPrint(true), entry));
         try {
             return PDImageXObject.createFromByteArray(doc, bytes, "page_" + page.index() + ".png");
         } catch (IOException ex) {

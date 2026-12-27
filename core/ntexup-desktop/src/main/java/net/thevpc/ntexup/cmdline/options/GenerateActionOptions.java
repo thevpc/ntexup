@@ -40,6 +40,7 @@ public class GenerateActionOptions extends ActionOptions {
     public boolean htmlNoMinify;
     /** image: caption every page with its number and source file */
     public boolean pageLabels;
+    public boolean exportSteps;
     /** dump: capture level ({@code ntxgraphics} or {@code graphics2d}) */
     public String dumpLevel;
     /** dump: also embed the sha256 of the equivalent png rendering of each page */
@@ -78,6 +79,7 @@ public class GenerateActionOptions extends ActionOptions {
         c.htmlStandalone = htmlStandalone;
         c.htmlNoMinify = htmlNoMinify;
         c.pageLabels = pageLabels;
+        c.exportSteps = exportSteps;
         c.dumpLevel = dumpLevel;
         c.dumpWithImage = dumpWithImage;
         c.dumpNoInfos = dumpNoInfos;

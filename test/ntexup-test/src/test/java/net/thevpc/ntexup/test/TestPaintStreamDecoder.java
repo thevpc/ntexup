@@ -440,7 +440,7 @@ public class TestPaintStreamDecoder {
      * The other route to the same pixels: the {@code assets/img} directory the
      * exporter wrote beside the pages, which is what a container carries.
      */
-    private static PaintStreamDecoder.Images folderImages(NPath folder) {
+    static PaintStreamDecoder.Images folderImages(NPath folder) {
         Map<String, BufferedImage> cache = new HashMap<>();
         return sha -> {
             NPath file = folder.resolve("assets/img/" + sha + ".png");
@@ -451,7 +451,7 @@ public class TestPaintStreamDecoder {
         };
     }
 
-    private static BufferedImage readPng(byte[] bytes) {
+    static BufferedImage readPng(byte[] bytes) {
         try {
             return ImageIO.read(new ByteArrayInputStream(bytes));
         } catch (IOException e) {
@@ -474,7 +474,7 @@ public class TestPaintStreamDecoder {
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
     }
 
-    private static void assertLowFrequencyEqual(BufferedImage expected, BufferedImage actual, String tag) {
+    static void assertLowFrequencyEqual(BufferedImage expected, BufferedImage actual, String tag) {
         assertEquals(expected.getWidth(), actual.getWidth(), tag + ": width");
         assertEquals(expected.getHeight(), actual.getHeight(), tag + ": height");
         BufferedImage a = boxDownsample(expected, DOWNSCALE);
@@ -512,7 +512,7 @@ public class TestPaintStreamDecoder {
         assertTrue(ratio <= BLOCK_BUDGET, stats + ", first at " + first);
     }
 
-    private static BufferedImage boxDownsample(BufferedImage src, int factor) {
+    static BufferedImage boxDownsample(BufferedImage src, int factor) {
         int w = src.getWidth() / factor;
         int h = src.getHeight() / factor;
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);

@@ -558,6 +558,10 @@ public class NTexupOptionsParser {
                 .when("--portrait").asFlag(a ->
                         s.orientation = a.booleanValue() ? net.thevpc.ntexup.api.renderer.NTxPageOrientation.PORTRAIT : null)
                 .when("--show-page-number").asFlag(a -> s.showPageNumber = a.booleanValue())
+                .when("--steps").asFlag(a -> {
+                    s.exportSteps = a.booleanValue();
+                    c.formatOption("--steps", OutputFormat.IMAGE, OutputFormat.PDF);
+                })
                 .when("--page-labels").asFlag(a -> {
                     s.pageLabels = a.booleanValue();
                     c.formatOption("--page-labels", OutputFormat.IMAGE);

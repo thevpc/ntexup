@@ -332,6 +332,19 @@ The check measures what the page shows, so geometry that changes the picture cha
 So to keep a deliberate bleed out of the report, declare the crop; to find an accidental cut-off, leave it
 out. A `fade` crop extends past the box by its feather, so a faded box that touches the page edge still crosses it.
 
+### Exporting reveal steps
+
+A static output shows the finished page. `--steps` (pdf and image targets) exports a page that builds once per step instead, in presentation order: step 1 is what shows before any click, step *k* the state after the *k - 1*-th click, and the **last step is the finished page, identical to the default output**. Click groups that are skipped in the numbering (1 and 3) make no empty step; sequences from `reveal-children` count too. Pages that do not build are exported once, as before.
+
+| Target | Names and labels |
+|---|---|
+| images, one per file | `page-03-step-02.png` (a page that does not build keeps `page-03.png`) |
+| images, `--grid` / `--page-labels` | every step is a cell; captions read `page 3 - source - step 2/4` |
+| pdf (vector) | one pdf page per step, labelled `slide 3 - step 2/4` at the bottom of the page |
+| pdf (raster) | one page per step in order, without the drawn label |
+
+The layout check (`check`) and the HTML bundle are not affected by the option; the bundle already ships every step.
+
 ### Motion
 
 `--motion <full|reduced|instant>` (or the environment variable `NTEXUP_MOTION`) sets how much reveal motion the window and every HTML export of the run play. `reduced` replaces wipes and slides with a short fade and removes delays; `instant` jumps to the final state on each click. The clicks are the same in every mode. A deck can also declare `motion: reduced` (on the page or a component); the strictest of the settings applies.

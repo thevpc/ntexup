@@ -11,6 +11,8 @@ public class NTxDocumentStreamRendererConfig implements Serializable, Cloneable 
     private boolean showPageNumber;
     private boolean showFileName;
     private boolean showDate;
+    /** Opt-in: export one page per reveal step instead of the finished page only (pdf, images). */
+    private boolean exportSteps;
     private int dpi;
     private float marginTop;
     private float marginBottom;
@@ -78,6 +80,15 @@ public class NTxDocumentStreamRendererConfig implements Serializable, Cloneable 
 
     public NTxDocumentStreamRendererConfig setShowFileName(boolean showFileName) {
         this.showFileName = showFileName;
+        return this;
+    }
+
+    public boolean isExportSteps() {
+        return exportSteps;
+    }
+
+    public NTxDocumentStreamRendererConfig setExportSteps(boolean exportSteps) {
+        this.exportSteps = exportSteps;
         return this;
     }
 

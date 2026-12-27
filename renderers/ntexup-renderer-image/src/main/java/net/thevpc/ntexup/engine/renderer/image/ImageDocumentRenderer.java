@@ -103,10 +103,68 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
     public List<byte[]> renderImages(NTxCompiledDocument document) {
         String format = resolveFormat();
         List<byte[]> all = new ArrayList<>();
+        if (stepsEnabled()) {
+            for (Rendered r : stepRenders(document)) {
+                all.add(toFormat(r.png(), format));
+            }
+            return all;
+        }
         for (byte[] png : renderPagePngs(document)) {
             all.add(toFormat(png, format));
         }
         return all;
+    }
+
+    private record Rendered(byte[] png, int pageIndex, NTxStepPages.Entry entry) {
+    }
+
+    private boolean stepsEnabled() {
+        return engine.tools().validateDocumentStreamRendererConfig(config).isExportSteps();
+    }
+
+    /**
+     * Opt-in step export: every selected page once per reveal step (see {@link NTxStepPages}), in page order.
+     * The last step of a page is rendered exactly like the default export of that page.
+     */
+    private List<Rendered> stepRenders(NTxCompiledDocument document) {
+        NTxDocumentStreamRendererConfig rt = engine.tools().validateDocumentStreamRendererConfig(config);
+        List<NTxCompiledPage> allPages = document.pages();
+        int dpi = rt.getDpi() > 0 ? rt.getDpi() : 200;
+        int pixelWidth = (int) (resolvePageWidth(rt) * dpi / 72f);
+        int pixelHeight = (int) (resolvePageHeight(rt) * dpi / 72f);
+        if (document.hasPendingFutures()) {
+            document.awaitFutures();
+        }
+        List<Rendered> result = new ArrayList<>();
+        for (NTxCompiledPage page : selectPages(allPages)) {
+            for (NTxStepPages.Entry entry : NTxStepPages.expand(engine, page, true)) {
+                NTxNodeRendererConfig cfg = NTxStepPages.configure(
+                        new NTxNodeRendererConfig(pixelWidth, pixelHeight).withAnimate(false).withPrint(true), entry);
+                result.add(new Rendered(engine.renderImageBytes(page, cfg), indexOf(allPages, page), entry));
+            }
+        }
+        if (document.hasPendingFutures()) {
+            document.awaitFutures();
+        }
+        return result;
+    }
+
+    private NPath resolveStepOutput(NPath output, Rendered r, int total, String ext, int pageWidth, boolean dirMode) {
+        String stem = String.format("%0" + pageWidth + "d", r.pageIndex());
+        if (r.entry().isStep()) {
+            stem += String.format("-step-%0" + Math.max(2, String.valueOf(r.entry().steps()).length()) + "d", r.entry().step());
+        }
+        if (dirMode) {
+            return output.resolve("page-" + stem + ext);
+        }
+        String name = output.name();
+        Matcher m = IMAGE_EXTENSION.matcher(name);
+        boolean hasImageExtension = m.find();
+        if (total == 1 && hasImageExtension) {
+            return output;
+        }
+        String base = hasImageExtension ? name.substring(0, m.start()) : name;
+        return output.resolveSibling(base + "-" + stem + ext);
     }
 
     private List<byte[]> renderPagePngs(NTxCompiledDocument document) {
@@ -193,6 +251,18 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
         if (dirMode && !output.exists()) {
             output.mkdirs();
         }
+        if (stepsEnabled() && !isComposed()) {
+            List<Rendered> renders = stepRenders(document);
+            for (Rendered r : renders) {
+                NPath target = resolveStepOutput(output, r, renders.size(), ext, width, dirMode).mkParentDirs();
+                try (OutputStream os = target.outputStream()) {
+                    os.write(toFormat(r.png(), format));
+                } catch (IOException ex) {
+                    throw new NIOException(ex);
+                }
+            }
+            return;
+        }
         if (isComposed() && gridSize()[0] * gridSize()[1] > 1) {
             // N-up : sheet-01.png, sheet-02.png ...
             List<byte[]> sheets = renderComposed(document).images;
@@ -258,7 +328,8 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
         String format = resolveFormat();
         List<NTxCompiledPage> allPages = document.pages();
         List<NTxCompiledPage> selectedPages = selectPages(allPages);
-        List<byte[]> pngs = renderPagePngs(document);
+        List<Rendered> steps = stepsEnabled() ? stepRenders(document) : null;
+        List<byte[]> pngs = steps == null ? renderPagePngs(document) : steps.stream().map(Rendered::png).toList();
         Composed result = new Composed();
         for (int start = 0; start < pngs.size(); start += perSheet) {
             int end = Math.min(pngs.size(), start + perSheet);
@@ -266,6 +337,12 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
             List<String> captions = new ArrayList<>();
             for (int i = start; i < end; i++) {
                 pages.add(readPng(pngs.get(i)));
+                if (steps != null) {
+                    Rendered r = steps.get(i);
+                    String caption = pageCaption(r.pageIndex(), allPages.get(r.pageIndex() - 1));
+                    captions.add(r.entry().isStep() ? caption + " \u00b7 " + r.entry().label() : caption);
+                    continue;
+                }
                 NTxCompiledPage page = selectedPages.get(i);
                 captions.add(pageCaption(indexOf(allPages, page), page));
             }

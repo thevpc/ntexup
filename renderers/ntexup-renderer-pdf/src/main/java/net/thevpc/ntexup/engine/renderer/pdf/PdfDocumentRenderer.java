@@ -115,7 +115,12 @@ public class PdfDocumentRenderer extends NTxDocumentStreamRendererBase implement
                 document.awaitFutures();
             }
 
-            for (NTxCompiledPage page0 : pages) {
+            List<NTxStepPages.Entry> entries = new ArrayList<>();
+            for (NTxCompiledPage p : pages) {
+                entries.addAll(NTxStepPages.expand(engine, p, config.isExportSteps()));
+            }
+            for (NTxStepPages.Entry entry : entries) {
+                NTxCompiledPage page0 = entry.page();
                 if (imageCount % imagesPerPage == 0) {
                     if (table != null) {
                         pdfDocument.add(table);
@@ -128,9 +133,9 @@ public class PdfDocumentRenderer extends NTxDocumentStreamRendererBase implement
                 }
                 Image img = Image.getInstance(engine.renderImageBytes(
                         page0,
-                        new NTxNodeRendererConfig((int) pixelWidth, (int) pixelHeight)
+                        NTxStepPages.configure(new NTxNodeRendererConfig((int) pixelWidth, (int) pixelHeight)
                                 .withAnimate(false)
-                                .withPrint(true)
+                                .withPrint(true), entry)
                 ));
                 img.scaleToFit(cellWidth, cellHeight);
 

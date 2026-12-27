@@ -52,6 +52,19 @@ public final class NtxRevealSteps {
         return surplus;
     }
 
+    /** The click groups found so far, in order; always starts with 0. */
+    public synchronized java.util.List<Integer> groups() {
+        return new java.util.ArrayList<>(groups);
+    }
+
+    /** Shows the settled state after the clicks up to {@code group}: what a static export of that step shows. */
+    public synchronized void settleAt(int group) {
+        groups.add(group);
+        enteringFromEnd = false;
+        current = group;
+        completed = true;
+    }
+
     /** True once a paint has found a click group above 0. */
     public synchronized boolean hasSteps() {
         return groups.size() > 1;

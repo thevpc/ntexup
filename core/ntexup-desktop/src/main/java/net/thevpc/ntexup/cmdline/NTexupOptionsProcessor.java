@@ -643,6 +643,7 @@ public class NTexupOptionsProcessor {
         }
         c.setOrientation(t.orientation);
         c.setShowPageNumber(t.showPageNumber);
+        c.setExportSteps(t.exportSteps);
         return c;
     }
 
