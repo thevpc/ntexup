@@ -13,6 +13,8 @@ public class NTxDocumentStreamRendererConfig implements Serializable, Cloneable 
     private boolean showDate;
     /** Opt-in: export one page per reveal step instead of the finished page only (pdf, images). */
     private boolean exportSteps;
+    /** Opt-in: a saved presenter session (marks) to draw onto the pages of an annotated copy (pdf, images). */
+    private String inkFile;
     private int dpi;
     private float marginTop;
     private float marginBottom;
@@ -80,6 +82,15 @@ public class NTxDocumentStreamRendererConfig implements Serializable, Cloneable 
 
     public NTxDocumentStreamRendererConfig setShowFileName(boolean showFileName) {
         this.showFileName = showFileName;
+        return this;
+    }
+
+    public String getInkFile() {
+        return inkFile;
+    }
+
+    public NTxDocumentStreamRendererConfig setInkFile(String inkFile) {
+        this.inkFile = inkFile;
         return this;
     }
 

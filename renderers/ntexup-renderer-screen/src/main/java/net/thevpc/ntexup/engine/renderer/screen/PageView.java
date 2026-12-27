@@ -259,6 +259,10 @@ public class PageView extends JComponent {
         }
     }
 
+    NtxRevealSteps reveals() {
+        return reveals;
+    }
+
     NtxPageLifecycle lifecycle() {
         return lifecycle;
     }

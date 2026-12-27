@@ -558,6 +558,10 @@ public class NTexupOptionsParser {
                 .when("--portrait").asFlag(a ->
                         s.orientation = a.booleanValue() ? net.thevpc.ntexup.api.renderer.NTxPageOrientation.PORTRAIT : null)
                 .when("--show-page-number").asFlag(a -> s.showPageNumber = a.booleanValue())
+                .when("--ink").asEntry(a -> {
+                    s.inkFile = NStringUtils.stripToNull(a.getStringValue().orNull());
+                    c.formatOption("--ink", OutputFormat.IMAGE, OutputFormat.PDF);
+                })
                 .when("--steps").asFlag(a -> {
                     s.exportSteps = a.booleanValue();
                     c.formatOption("--steps", OutputFormat.IMAGE, OutputFormat.PDF);

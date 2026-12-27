@@ -644,6 +644,7 @@ public class NTexupOptionsProcessor {
         c.setOrientation(t.orientation);
         c.setShowPageNumber(t.showPageNumber);
         c.setExportSteps(t.exportSteps);
+        c.setInkFile(t.inkFile);
         return c;
     }
 

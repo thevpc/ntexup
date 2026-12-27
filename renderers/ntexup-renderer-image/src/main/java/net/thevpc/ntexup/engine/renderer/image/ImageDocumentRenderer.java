@@ -4,6 +4,8 @@ import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.engine.NTxCompiledDocument;
 import net.thevpc.ntexup.api.engine.NTxCompiledPage;
 import net.thevpc.ntexup.api.engine.NTxEngine;
+import net.thevpc.ntexup.api.ink.NTxInkPainter;
+import net.thevpc.ntexup.api.ink.NTxInkSession;
 import net.thevpc.ntexup.api.renderer.*;
 import net.thevpc.nuts.io.NIOException;
 import net.thevpc.nuts.io.NPath;
@@ -115,6 +117,19 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
         return all;
     }
 
+    /** The marks of an annotated copy ({@code --ink file}), or null for the clean export. */
+    private NTxInkSession ink() {
+        String file = engine.tools().validateDocumentStreamRendererConfig(config).getInkFile();
+        if (file == null || file.isBlank()) {
+            return null;
+        }
+        return NTxInkSession.read(java.nio.file.Path.of(file));
+    }
+
+    private byte[] withInk(NTxInkSession ink, byte[] png, int slide) {
+        return ink == null ? png : NTxInkPainter.paintOnPng(png, ink.page(slide).strokes());
+    }
+
     private record Rendered(byte[] png, int pageIndex, NTxStepPages.Entry entry) {
     }
 
@@ -136,11 +151,12 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
             document.awaitFutures();
         }
         List<Rendered> result = new ArrayList<>();
+        NTxInkSession ink = ink();
         for (NTxCompiledPage page : selectPages(allPages)) {
             for (NTxStepPages.Entry entry : NTxStepPages.expand(engine, page, true)) {
                 NTxNodeRendererConfig cfg = NTxStepPages.configure(
                         new NTxNodeRendererConfig(pixelWidth, pixelHeight).withAnimate(false).withPrint(true), entry);
-                result.add(new Rendered(engine.renderImageBytes(page, cfg), indexOf(allPages, page), entry));
+                result.add(new Rendered(withInk(ink, engine.renderImageBytes(page, cfg), page.index() + 1), indexOf(allPages, page), entry));
             }
         }
         if (document.hasPendingFutures()) {
@@ -196,6 +212,7 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
             document.awaitFutures();
         }
         List<byte[]> all = new ArrayList<>();
+        NTxInkSession ink = ink();
         boolean inspect = overflowListener != null || layoutWarningListener != null || layoutIssueListener != null;
         for (int pi = 1; pi <= maxIndex; pi++) {
             if (inspect && wanted.contains(pi)) {
@@ -233,6 +250,7 @@ public class ImageDocumentRenderer extends NTxDocumentStreamRendererBase impleme
             }
             byte[] bytes = engine.renderImageBytes(allPages.get(pi - 1), renderConfig);
             if (wanted.contains(pi)) {
+                bytes = withInk(ink, bytes, pi);
                 all.add(bytes);
             }
         }

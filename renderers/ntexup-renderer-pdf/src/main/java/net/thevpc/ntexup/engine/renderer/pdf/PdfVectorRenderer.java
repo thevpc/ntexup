@@ -11,6 +11,8 @@ import net.thevpc.ntexup.api.engine.NTxCompiledPage;
 import net.thevpc.ntexup.api.engine.NTxEngine;
 import net.thevpc.ntexup.api.renderer.NTxDocumentStreamRendererConfig;
 import net.thevpc.ntexup.api.renderer.NTxNodeRendererConfig;
+import net.thevpc.ntexup.api.ink.NTxInkPainter;
+import net.thevpc.ntexup.api.ink.NTxInkSession;
 import net.thevpc.ntexup.api.renderer.NTxStepPages;
 import net.thevpc.ntexup.api.renderer.NTxPageOrientation;
 import net.thevpc.nuts.io.NIOException;
@@ -98,6 +100,8 @@ public class PdfVectorRenderer {
                 int slideCount = 0;
                 int pdfPageNumber = 0;
                 try {
+                    NTxInkSession ink = config.getInkFile() == null || config.getInkFile().isBlank() ? null
+                            : NTxInkSession.read(java.nio.file.Path.of(config.getInkFile()));
                     List<NTxStepPages.Entry> entries = new ArrayList<>();
                     for (NTxCompiledPage page0 : pages) {
                         entries.addAll(NTxStepPages.expand(engine, page0, config.isExportSteps()));
@@ -125,7 +129,7 @@ public class PdfVectorRenderer {
                         double yPdf = pageH - yTop - cellHeight;
 
                         Object cellContent = renderCellVector(engine, doc, fontDrawer, page,
-                                (float) cellWidth, (float) cellHeight, designHeight, config, entry);
+                                (float) cellWidth, (float) cellHeight, designHeight, config, entry, ink);
                         pageContentStream.saveGraphicsState();
                         pageContentStream.transform(Matrix.getTranslateInstance((float) x, (float) yPdf));
                         if (cellContent instanceof PDFormXObject) {
@@ -179,7 +183,7 @@ public class PdfVectorRenderer {
                                            PdfBoxGraphics2DFontTextDrawer fontDrawer,
                                            NTxCompiledPage page,
                                            float cellWidth, float cellHeight, int designHeight,
-                                           NTxDocumentStreamRendererConfig config, NTxStepPages.Entry entry) {
+                                           NTxDocumentStreamRendererConfig config, NTxStepPages.Entry entry, NTxInkSession ink) {
         try {
             PdfBoxGraphics2D g2 = new PdfBoxGraphics2D(doc, cellWidth, cellHeight);
             try {
@@ -190,6 +194,9 @@ public class PdfVectorRenderer {
                         .withAnimate(false)
                         .withPrint(true), entry);
                 engine.renderPage(page, rconfig, g2, null, null);
+                if (ink != null) {
+                    NTxInkPainter.paint(g2, ink.page(page.index() + 1).strokes(), DESIGN_WIDTH, designHeight);
+                }
             } finally {
                 g2.dispose();
             }
@@ -197,14 +204,14 @@ public class PdfVectorRenderer {
         } catch (Throwable t) {
             engine.log().log(NMsg.ofC("pdf vector rendering failed for page %s, falling back to raster: %s",
                     page.index() + 1, t));
-            return renderCellRaster(engine, doc, page, cellWidth, cellHeight, config, entry);
+            return renderCellRaster(engine, doc, page, cellWidth, cellHeight, config, entry, ink);
         }
     }
 
     private static PDImageXObject renderCellRaster(NTxEngine engine, PDDocument doc,
                                                    NTxCompiledPage page,
                                                    float cellWidth, float cellHeight,
-                                                   NTxDocumentStreamRendererConfig config, NTxStepPages.Entry entry) {
+                                                   NTxDocumentStreamRendererConfig config, NTxStepPages.Entry entry, NTxInkSession ink) {
         int dpi = config.getDpi() > 0 ? config.getDpi() : 200;
         int pixelWidth = (int) (cellWidth * dpi / 72f);
         int pixelHeight = (int) (cellHeight * dpi / 72f);
@@ -212,6 +219,9 @@ public class PdfVectorRenderer {
                 NTxStepPages.configure(new NTxNodeRendererConfig(pixelWidth, pixelHeight)
                         .withAnimate(false)
                         .withPrint(true), entry));
+        if (ink != null) {
+            bytes = NTxInkPainter.paintOnPng(bytes, ink.page(page.index() + 1).strokes());
+        }
         try {
             return PDImageXObject.createFromByteArray(doc, bytes, "page_" + page.index() + ".png");
         } catch (IOException ex) {

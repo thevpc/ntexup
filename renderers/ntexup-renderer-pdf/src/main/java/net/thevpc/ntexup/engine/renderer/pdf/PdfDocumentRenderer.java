@@ -21,6 +21,8 @@ import net.thevpc.ntexup.api.engine.NTxCompiledPage;
 import net.thevpc.ntexup.api.engine.NTxEngine;
 import net.thevpc.ntexup.api.document.node.NTxNodeType;
 import net.thevpc.ntexup.api.document.node.NTxNode;
+import net.thevpc.ntexup.api.ink.NTxInkPainter;
+import net.thevpc.ntexup.api.ink.NTxInkSession;
 import net.thevpc.ntexup.api.renderer.*;
 import net.thevpc.nuts.util.NIllegalArgumentException;
 import net.thevpc.nuts.io.NIOException;
@@ -115,6 +117,8 @@ public class PdfDocumentRenderer extends NTxDocumentStreamRendererBase implement
                 document.awaitFutures();
             }
 
+            NTxInkSession ink = config.getInkFile() == null || config.getInkFile().isBlank() ? null
+                    : NTxInkSession.read(java.nio.file.Path.of(config.getInkFile()));
             List<NTxStepPages.Entry> entries = new ArrayList<>();
             for (NTxCompiledPage p : pages) {
                 entries.addAll(NTxStepPages.expand(engine, p, config.isExportSteps()));
@@ -131,12 +135,16 @@ public class PdfDocumentRenderer extends NTxDocumentStreamRendererBase implement
                     table.setTotalWidth(usableWidth);
                     table.setLockedWidth(true);
                 }
-                Image img = Image.getInstance(engine.renderImageBytes(
+                byte[] pageBytes = engine.renderImageBytes(
                         page0,
                         NTxStepPages.configure(new NTxNodeRendererConfig((int) pixelWidth, (int) pixelHeight)
                                 .withAnimate(false)
                                 .withPrint(true), entry)
-                ));
+                );
+                if (ink != null) {
+                    pageBytes = NTxInkPainter.paintOnPng(pageBytes, ink.page(page0.index() + 1).strokes());
+                }
+                Image img = Image.getInstance(pageBytes);
                 img.scaleToFit(cellWidth, cellHeight);
 
                 PdfPCell cell = new PdfPCell(img, true);

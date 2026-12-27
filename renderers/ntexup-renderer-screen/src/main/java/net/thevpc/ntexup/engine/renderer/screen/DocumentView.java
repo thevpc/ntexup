@@ -53,6 +53,8 @@ public class DocumentView implements NTxDocumentView {
     private Timer resourceMonitorTimer;
     private javax.swing.Timer loadingAnimationTimer;
     private PresentationHud hud;
+    private InkOverlay ink;
+    private PresenterWindow presenter;
     private boolean isFullScreen = false;
     private Rectangle windowedBounds;
     private static final ExecutorService ASYNC_LOADER = Executors.newSingleThreadExecutor(r -> {
@@ -155,7 +157,9 @@ public class DocumentView implements NTxDocumentView {
         frame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                close();
+                if (confirmInkSaved()) {
+                    close();
+                }
             }
         });
         prepareContentPane();
@@ -272,6 +276,10 @@ public class DocumentView implements NTxDocumentView {
     }
 
     public void repositionHud() {
+        if (ink != null) {
+            JLayeredPane lp = frame.getLayeredPane();
+            ink.setBounds(0, 0, lp.getWidth(), lp.getHeight());
+        }
         if (hud != null) {
             int hudW = Math.min(450, frame.getWidth() - 40);
             int hudH = 38;
@@ -700,6 +708,8 @@ public class DocumentView implements NTxDocumentView {
     public void prepareContentPane() {
         hud = new PresentationHud(this);
         frame.getLayeredPane().add(hud, Integer.valueOf(JLayeredPane.POPUP_LAYER));
+        ink = new InkOverlay(this);
+        frame.getLayeredPane().add(ink, Integer.valueOf(JLayeredPane.PALETTE_LAYER));
         frame.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
@@ -840,6 +850,80 @@ public class DocumentView implements NTxDocumentView {
         // Reload
         bindShortcut(im, am, "ntexup.reload", this::reloadDocumentAsync,
                 KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0));
+        // Drawing on the slide, and the key help (see NTxShortcuts)
+        bindShortcut(im, am, "ntexup.ink", this::toggleInk,
+                KeyStroke.getKeyStroke(KeyEvent.VK_D, InputEvent.CTRL_DOWN_MASK),
+                KeyStroke.getKeyStroke(KeyEvent.VK_D, InputEvent.META_DOWN_MASK));
+        bindShortcut(im, am, "ntexup.ink.save", () -> saveInk(false),
+                KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK),
+                KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.META_DOWN_MASK));
+        bindShortcut(im, am, "ntexup.ink.saveas", () -> saveInk(true),
+                KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK),
+                KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.META_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
+        bindShortcut(im, am, "ntexup.ink.load", () -> {
+                    if (ink != null) {
+                        ink.load();
+                    }
+                },
+                KeyStroke.getKeyStroke(KeyEvent.VK_D, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK),
+                KeyStroke.getKeyStroke(KeyEvent.VK_D, InputEvent.META_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
+        bindShortcut(im, am, "ntexup.presenter", this::togglePresenter,
+                KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0));
+        bindShortcut(im, am, "ntexup.help", this::showShortcutHelp,
+                KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0),
+                KeyStroke.getKeyStroke('?'));
+    }
+
+    private void togglePresenter() {
+        if (presenter == null) {
+            presenter = new PresenterWindow(this, pageViews.size());
+        }
+        presenter.toggle();
+    }
+
+    List<PageView> pageViews() {
+        return pageViews;
+    }
+
+    JFrame frame() {
+        return frame;
+    }
+
+    private void toggleInk() {
+        if (ink != null) {
+            ink.setActive(!ink.isActive());
+        }
+    }
+
+    private void saveInk(boolean chooseFile) {
+        if (ink != null && (chooseFile || ink.session().isDirty() || !ink.session().annotatedSlides().isEmpty())) {
+            ink.save(chooseFile);
+        }
+    }
+
+    /** Offers to save unsaved marks; false when the user cancels the close. */
+    private boolean confirmInkSaved() {
+        if (ink == null || !ink.session().isDirty() || ink.session().annotatedSlides().isEmpty()) {
+            return true;
+        }
+        int answer = JOptionPane.showConfirmDialog(frame, "Save the marks drawn on the slides?", "Unsaved marks",
+                JOptionPane.YES_NO_CANCEL_OPTION);
+        if (answer == JOptionPane.CANCEL_OPTION || answer == JOptionPane.CLOSED_OPTION) {
+            return false;
+        }
+        if (answer == JOptionPane.YES_OPTION) {
+            ink.save(false);
+        }
+        return true;
+    }
+
+    private void showShortcutHelp() {
+        JTextArea area = new JTextArea(NTxShortcuts.text());
+        area.setEditable(false);
+        area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 18));
+        area.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
+        JOptionPane.showMessageDialog(frame, new JScrollPane(area), "Keys", JOptionPane.PLAIN_MESSAGE);
+        requestContentPaneFocus();
     }
 
     private void bindShortcut(InputMap im, ActionMap am, String key, Runnable action, KeyStroke... strokes) {
@@ -863,6 +947,10 @@ public class DocumentView implements NTxDocumentView {
      * leave fullscreen.
      */
     private void onEscapeKey() {
+        if (ink != null && ink.isActive()) {
+            ink.setActive(false);
+            return;
+        }
         if (outlinePanel != null && outlinePanel.isTreeFocused()) {
             // ESC in the outline tree hands the keyboard back to the deck
             contentPane.requestFocusInWindow();
@@ -1025,7 +1113,15 @@ public class DocumentView implements NTxDocumentView {
                 pv.onShow(fromNextPage);
                 startTransition(previous, pv);
                 refreshPageCache(pv.index());
-                SwingUtilities.invokeLater(() -> contentPane.doShow(pv.id()));
+                SwingUtilities.invokeLater(() -> {
+                    contentPane.doShow(pv.id());
+                    if (ink != null) {
+                        SwingUtilities.invokeLater(ink::slideChanged);
+                    }
+                    if (presenter != null) {
+                        SwingUtilities.invokeLater(presenter::refresh);
+                    }
+                });
             } else {
                 listener.onChangedPage(null);
             }

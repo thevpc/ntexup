@@ -70,6 +70,16 @@ public final class NtxRevealSteps {
         completed = true;
     }
 
+    /** Number of clicks the page has (its click groups above 0). */
+    public synchronized int cueCount() {
+        return groups.size() - 1;
+    }
+
+    /** How many clicks have been made: 0 before the first, {@link #cueCount()} on the finished page. */
+    public synchronized int cueIndex() {
+        return groups.headSet(current, true).size() - 1;
+    }
+
     /** True once a paint has found a click group above 0. */
     public synchronized boolean hasSteps() {
         return groups.size() > 1;

@@ -110,6 +110,7 @@ Except for ```sh new```, these commands are not chained with rendering commands.
 - ```sh --dpi <n>``` : resolution
 - ```sh --format | --type <fmt>``` : ```sh png``` (default), ```sh jpg```...
 - ```sh --page-labels``` : caption each page with its number and source file
+- ```sh --ink <file>``` : (also pdf) draw the marks of a saved presenter session onto the pages: an annotated copy; without it the export is clean
 - ```sh --steps``` : (also pdf) export one page per reveal step instead of the finished page only; ```sh page-03-step-02.png```, labelled ```sh slide 3 - step 2/4``` in pdf
 
 ##:bold Motion##

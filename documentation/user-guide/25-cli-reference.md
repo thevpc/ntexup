@@ -345,6 +345,10 @@ A static output shows the finished page. `--steps` (pdf and image targets) expor
 
 The layout check (`check`) and the HTML bundle are not affected by the option; the bundle already ships every step.
 
+### Annotated copies
+
+`--ink <file>` (pdf and image targets) draws the marks of a saved presenter session onto the pages: slide *n* of the deck gets the marks of slide *n* of the session, at the same place on every page size, and on every step with `--steps`. Without it the export is clean. See *Presenting* in the rendering guide for how to draw and save marks.
+
 ### Motion
 
 `--motion <full|reduced|instant>` (or the environment variable `NTEXUP_MOTION`) sets how much reveal motion the window and every HTML export of the run play. `reduced` replaces wipes and slides with a short fade and removes delays; `instant` jumps to the final state on each click. The clicks are the same in every mode. A deck can also declare `motion: reduced` (on the page or a component); the strictest of the settings applies.

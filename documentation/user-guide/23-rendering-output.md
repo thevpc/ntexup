@@ -94,6 +94,24 @@ The `ntexup-viewer-backend` is a Spring Boot application exposing a REST API + G
 
 There is also an Angular frontend module (`ntexup-viewer-frontend-ng`).
 
+## Presenting: keys, marks and the presenter window
+
+`F1` (or `?`) lists every key of the window; the list is the one the window binds. Everything can be done from the keyboard.
+
+**Drawing on the slide.** `Ctrl+D` starts and stops drawing; the slide keeps its own clicks and navigation while you draw. Tools: `P` pen, `M` marker (wide and see-through), `L` line (hold Shift to snap to 45 degrees), `C` curve (drag a line, then drag the round handle at its middle to bend it), `E` eraser (drag across marks), `V` move (drag a mark). `1` to `6` choose a colour, `[` and `]` the width. `Ctrl+Z` and `Ctrl+Shift+Z` (or `Ctrl+Y`) undo and redo on the current slide; `Delete` clears its marks, and that can be undone too. `Esc` leaves drawing.
+
+Marks belong to the **slide**, not to a click: they stay while you step through the reveal clicks, go back, jump to another slide or replay. A mark is stored as a fraction of the slide, so it stays where you drew it when the window is resized and in every export.
+
+**Saving.** Marks live in memory until you save: `Ctrl+S` writes them to a file you choose the first time (`Ctrl+Shift+S` asks again, `Ctrl+Shift+D` loads one). Closing the window with unsaved marks asks first. The deck is never changed. A clean export is the default; draw the saved marks onto the pages of an annotated copy with `--ink`:
+
+```sh
+nuts ntexup -i deck.ntx pdf -o deck.pdf                       # clean
+nuts ntexup -i deck.ntx pdf -o deck-notes.pdf --ink talk.ntxink.json
+nuts ntexup -i deck.ntx image --steps --ink talk.ntxink.json -o review/
+```
+
+**The presenter window.** `F2` opens a second window, on another display when there is one: the slide on screen, the next slide, the page's `notes` property, what the next press does (`click 2 of 3 on this slide`, `next slide: Layout`) and a timer. `Space` and the arrows still move the talk from there; `T` pauses the timer, `R` resets it, `Esc` closes the window.
+
 ## Command Line Usage
 
 ### List templates
