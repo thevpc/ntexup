@@ -29,7 +29,8 @@ import java.util.Map;
  * {@code circular}), {@code direction} ({@code down} default, {@code up}, {@code right}, {@code left}),
  * {@code node-size} (width, height as percentages of the graph box, default {@code (16, 10)}),
  * {@code node-gap} (space inside a layer, default 6), {@code layer-gap} (space between layers, default 10) and
- * {@code edge-routing} ({@code avoid} gives every edge without a {@code route} the obstacle-avoiding route).
+ * {@code edge-routing} ({@code avoid} gives every edge without a {@code route} the obstacle-avoiding route;
+ * {@code rounded}, with {@code graph-layout: orthogonal}, rounds the corners of the right-angled edges).
  * When the drawing does not fit, everything is scaled down together.</p>
  */
 public class NTxGraphBuilder implements NTxNodeBuilder {
@@ -136,6 +137,7 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
             ctx.resolveNode(vertices.get(i), box).render();
         }
         boolean avoid = "avoid".equalsIgnoreCase(str(ctx, EDGE_ROUTING));
+        boolean rounded = "rounded".equalsIgnoreCase(str(ctx, EDGE_ROUTING));
         for (int i = 0; i < laidOut.size(); i++) {
             NTxNode e = laidOut.get(i);
             if (avoid && e.getPropertyValue("route").isEmpty()) {
@@ -143,7 +145,7 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
             }
             if (mode == NTxGraphLayout.Mode.ORTHOGONAL) {
                 if (e.getPropertyValue("route").isEmpty()) {
-                    e.setProperty(NTxProp.of("route", NElement.ofString("orthogonal")));
+                    e.setProperty(NTxProp.of("route", NElement.ofString(rounded ? "rounded" : "orthogonal")));
                 }
                 if (e.getPropertyValue("via").isEmpty() && r.waypoints[i].length > 0) {
                     NArrayElementBuilder via = NElement.ofArrayBuilder();

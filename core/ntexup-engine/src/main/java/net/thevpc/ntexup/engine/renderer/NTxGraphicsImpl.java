@@ -194,10 +194,10 @@ public class NTxGraphicsImpl implements NTxGraphics {
         switch (type) {
             case SIMPLE: {
                 if (arrowHeight <= 0) {
-                    arrowHeight = 10;
+                    arrowHeight = DEFAULT_ARROW_HALF_WIDTH;
                 }
                 if (arrowWidth <= 0) {
-                    arrowWidth = 10;
+                    arrowWidth = DEFAULT_ARROW_LENGTH;
                 }
                 head.moveTo(-arrowWidth, -arrowHeight);
                 head.lineTo(0, 0);
@@ -208,10 +208,10 @@ public class NTxGraphicsImpl implements NTxGraphics {
             case TRIANGLE_FULL:
             case TRIANGLE: {
                 if (arrowHeight <= 0) {
-                    arrowHeight = 10;
+                    arrowHeight = DEFAULT_ARROW_HALF_WIDTH;
                 }
                 if (arrowWidth <= 0) {
-                    arrowWidth = 10;
+                    arrowWidth = DEFAULT_ARROW_LENGTH;
                 }
                 head.moveTo(0, 0);
                 head.lineTo(-arrowWidth, -arrowHeight);
@@ -700,6 +700,10 @@ public class NTxGraphicsImpl implements NTxGraphics {
         g.shear(shx, shy);
     }
 
+    /** A discreet default head: 8 along the line and 3.5 to each side of it (it used to be 10 and 10). */
+    private static final double DEFAULT_ARROW_LENGTH = 8;
+    private static final double DEFAULT_ARROW_HALF_WIDTH = 3.5;
+
     private NTxArrow scaleArrow(NTxArrow arrow, double len, double maxRatio) {
         if (arrow == null || arrow.getType() == null) {
             return arrow;
@@ -707,8 +711,8 @@ public class NTxGraphicsImpl implements NTxGraphics {
         double nominalW = arrow.getWidth();
         double nominalH = arrow.getHeight();
         if (nominalW <= 0 && nominalH <= 0) {
-            nominalW = 10;
-            nominalH = 10;
+            nominalW = DEFAULT_ARROW_LENGTH;
+            nominalH = DEFAULT_ARROW_HALF_WIDTH;
         } else if (nominalW <= 0) {
             nominalW = nominalH;
         } else if (nominalH <= 0) {

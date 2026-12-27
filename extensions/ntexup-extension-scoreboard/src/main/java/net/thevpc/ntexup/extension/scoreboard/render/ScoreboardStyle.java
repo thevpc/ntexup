@@ -94,9 +94,16 @@ public final class ScoreboardStyle {
     }
 
     public static ScoreboardStyle read(NTxRendererContext ctx) {
+        var origins = ctx.engine().computeStyleOrigins(ctx.node());
         return read(name -> {
             NTxProp property = ctx.engine().computeProperty(ctx.node(), name).orNull();
             if (property == null) {
+                return null;
+            }
+            // a universal rule of the page theme ((*) { color: ... }) is not a choice made for this scoreboard:
+            // it would repaint the title of a dark board with the dark ink of a light page
+            NTxStyleRule origin = origins.get(name);
+            if (origin != null && "(*)".equals(origin.selector().toString())) {
                 return null;
             }
             // Preserve the theme's contrast and font when only the global engine reset matches.

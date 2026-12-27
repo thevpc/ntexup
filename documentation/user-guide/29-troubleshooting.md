@@ -123,3 +123,15 @@ page {
 ```
 
 Run `nuts ntexup show test.ntx` and incrementally add complexity.
+
+## Memory use
+
+A Java process grows its heap towards a quarter of the machine's RAM before it collects garbage, and gives little back. Rendering allocates a lot of short-lived images, so `ntexup` can look as if it holds gigabytes while its live data is small. Measured on the 89-slide showcase rendered at 1280 x 720: about 280 MB stay in use after a full pass (compiled pages and their render caches), the figure is the same after three passes (no leak), and 1 GB or more is allocated between collections.
+
+Cap the heap for long sessions or small machines:
+
+```sh
+JAVA_TOOL_OPTIONS="-Xmx1g -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=10" nuts ntexup -i deck.ntx show
+```
+
+The viewer keeps the images of the current page and of the 4 pages around it only. The test forks of this repository are capped at 1.5 GB (`ntexup.test.heap` in the root `pom.xml`).

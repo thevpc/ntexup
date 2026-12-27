@@ -13,6 +13,10 @@
         <maven.compiler.parameters>true</maven.compiler.parameters>
         <spring-boot.version>3.4.4</spring-boot.version>
         <jgit.version>7.8.0.202609011348-r</jgit.version>
+        <!-- extra JVM flags for the test forks, e.g. -DargLine="-Dntexup.updateStyleReads=true" -->
+        <argLine></argLine>
+        <!-- test forks stay small: without a cap a JVM grows to a quarter of the machine's RAM before it collects -->
+        <ntexup.test.heap>-Xmx1536m -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=10</ntexup.test.heap>
     </properties>
     <build>
         <pluginManagement>
@@ -30,6 +34,9 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.5.2</version>
+                    <configuration>
+                        <argLine>${ntexup.test.heap} ${argLine}</argLine>
+                    </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.springframework.boot</groupId>

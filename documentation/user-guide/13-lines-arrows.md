@@ -11,6 +11,7 @@ line(from: (10, 10), to: (80, 90), color: red, stroke: 3)
 ## Arrowhead Types
 
 Arrowheads are specified with **function-call syntax**: `simple()`, `triangle()`, `triangle-full()`, `oval()`, `oval-full()`, `rectangle()`, `rectangle-full()`, `diamond()`, `diamond-full()`.
+A head is 8 long and 7 across by default and never longer than the line allows; `triangle-full(6, 3)` sets the length and the half width (the head spreads that far to each side).
 
 ```tson
 line(from: (10, 10), to: (80, 90),
@@ -322,7 +323,7 @@ graph(graph-layout: hierarchical, direction: down) {
 | `node-size` | `(width, height)` as percentages of the graph box | `(16, 10)` |
 | `node-gap` | space between vertices of one layer, in percent | `6` |
 | `layer-gap` | space between layers, in percent | `10` |
-| `edge-routing` | `avoid` routes every edge without a `route` around the vertices | straight |
+| `edge-routing` | `avoid` routes every edge without a `route` around the vertices; `rounded` (with `graph-layout: orthogonal`) rounds the corners of the right-angled edges | straight |
 
 Each vertex fills a box of `node-size` unless it declares its own size. When the drawing would not fit, the
 whole drawing (nodes and gaps) is scaled down together. The layout is deterministic: ties are broken by
