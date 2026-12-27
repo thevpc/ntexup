@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: net.thevpc.ntexup.extension.architecture.ArchTest
--------------------------------------------------------------------------------
-Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.142 s -- in net.thevpc.ntexup.extension.architecture.ArchTest

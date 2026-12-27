@@ -61,3 +61,6 @@ extensions/ntexup-extension-presenters/target
 /companions/nscoreboard/target/
 documentation/todo/presentation-engine/display-smoke-report.txt
 documentation/todo/presentation-engine/display-smoke-viewer.log
+/extensions/ntexup-extension-architecture/target/
+/extensions/ntexup-extension-chart/target/
+/extensions/ntexup-extension-circuit/target/
