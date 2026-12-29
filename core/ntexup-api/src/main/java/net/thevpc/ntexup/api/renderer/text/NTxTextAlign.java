@@ -11,7 +11,11 @@ public enum NTxTextAlign implements NToElement {
     LEFT,
     CENTER,
     RIGHT,
-    JUSTIFY;
+    JUSTIFY,
+    /** logical: left under ltr, right under rtl; never seen by renderers (see NTxValueByName#getTextAlign) */
+    START,
+    /** logical: right under ltr, left under rtl */
+    END;
 
     public static NOptional<NTxTextAlign> parse(String value) {
         if (NBlankable.isBlank(value)) {
@@ -20,14 +24,16 @@ public enum NTxTextAlign implements NToElement {
         String s = NNameFormat.CONST_NAME.format(NStringUtils.strip(value));
         switch (s) {
             case "LEFT":
-            case "START":
                 return NOptional.of(LEFT);
+            case "START":
+                return NOptional.of(START);
             case "CENTER":
             case "MIDDLE":
                 return NOptional.of(CENTER);
             case "RIGHT":
-            case "END":
                 return NOptional.of(RIGHT);
+            case "END":
+                return NOptional.of(END);
             case "JUSTIFY":
             case "JUSTIFIED":
                 return NOptional.of(JUSTIFY);

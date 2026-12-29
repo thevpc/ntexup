@@ -48,6 +48,8 @@ public class NTxGridRendererHelper {
 
     public static class ComputePositionsResult {
         boolean fit;
+        /** cells were reflected for right-to-left layout */
+        boolean mirrored;
         public double[] rowWeights;
         public double[] columnWeights;
         public double[] rowWeightsStack;
@@ -111,7 +113,28 @@ public class NTxGridRendererHelper {
     }
 
 
+    /**
+     * The tracks and cells of the grid. Under {@code dir:rtl} the first column is the rightmost one:
+     * the layout is computed left to right, then reflected across the grid's own box, so weights,
+     * spans and gaps keep their meaning in reading order.
+     */
     private ComputePositionsResult computePositions(NTxNode node, NTxBounds2D expectedBounds, NTxRendererContext ctx) {
+        ComputePositionsResult r = computePositionsLeftToRight(node, expectedBounds, ctx);
+        if (NTxValueByName.isMirrored(ctx)) {
+            r.mirrored = true;
+            double sum = 2 * r.xOffset + r.childrenWidth;
+            for (ItemWithPosition<HPagePartExtInfo> eee : r.effPositions.items()) {
+                HPagePartExtInfo ee = eee.getUserObject();
+                if (ee.bounds != null) {
+                    ee.bounds = NTxBounds2D.ofWidth(sum - ee.bounds.minX() - ee.bounds.widthX(), ee.bounds.minY(),
+                            ee.bounds.widthX(), ee.bounds.widthY());
+                }
+            }
+        }
+        return r;
+    }
+
+    private ComputePositionsResult computePositionsLeftToRight(NTxNode node, NTxBounds2D expectedBounds, NTxRendererContext ctx) {
         int cols = ctx.getColumns();
         int rows = ctx.getRows();
         // Defaults come after the cascade so a grid class can select its shape.
@@ -700,6 +723,9 @@ public class NTxGridRendererHelper {
                 // inner lines sit in the middle of a gap (on the track boundary when there is none)
                 for (int i = 0; i < r.columnWeights.length; i++) {
                     double x = r.columWeightsStack[i] / 100 * r.baseW + r.xOffset + i * r.gapX - (i > 0 ? r.gapX / 2 : 0);
+                    if (r.mirrored) {
+                        x = 2 * r.xOffset + r.childrenWidth - x;
+                    }
                     g.drawLine((int) x, (int) r.yOffset, (int) x, (int) (r.yOffset + r.childrenHeight));
                 }
                 g.drawLine(

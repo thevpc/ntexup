@@ -17,6 +17,7 @@ import net.thevpc.nuts.elem.NElement;
 import net.thevpc.nuts.elem.NNumberElement;
 import net.thevpc.nuts.util.NOptional;
 
+import net.thevpc.ntexup.api.renderer.text.NTxDirection;
 import java.awt.*;
 import java.util.List;
 import java.util.Map;
@@ -26,10 +27,20 @@ public class NTxValueByName {
     private static final List<String> TEXT_DEFAULTS = List.of(
             NTxPropName.FONT_SIZE, NTxPropName.FONT_FAMILY, NTxPropName.FONT_BOLD,
             NTxPropName.FONT_ITALIC, NTxPropName.FONT_UNDERLINED, NTxPropName.FONT_STRIKE,
-            NTxPropName.LETTER_SPACING, NTxPropName.COLOR, NTxPropName.TEXT_ALIGN, NTxPropName.TEXT_WRAP);
+            NTxPropName.LETTER_SPACING, NTxPropName.COLOR, NTxPropName.TEXT_ALIGN, NTxPropName.TEXT_WRAP,
+            NTxPropName.DIR, NTxPropName.DIGITS, NTxPropName.FONT_FALLBACK, NTxPropName.MIRROR, NTxPropName.LOCALE);
 
     /** Supply the container typography as a fallback without passing its box geometry to children. */
     public static NTxRendererContext withTextDefaults(NTxRendererContext ctx) {
+        return withTextDefaults(ctx, null);
+    }
+
+    /**
+     * As {@link #withTextDefaults(NTxRendererContext)}; {@code overrides} replace the inherited default of
+     * a property (a node's own declaration still wins). A table measuring its cells passes
+     * {@code text-align:left}, because text aligned to the end of a wide probe box would measure as wide as the box.
+     */
+    public static NTxRendererContext withTextDefaults(NTxRendererContext ctx, Map<String, NElement> overrides) {
         NTxProperties defaults = new NTxProperties();
         for (String name : TEXT_DEFAULTS) {
             NElement value = ctx.computePropertyValue(name).orNull();
@@ -45,7 +56,29 @@ public class NTxValueByName {
                 defaults.set(name, value);
             }
         }
+        if (overrides != null) {
+            overrides.forEach(defaults::set);
+        }
         return ctx.withDefaultStyles(defaults);
+    }
+
+    /**
+     * {@code base} plus the inherited direction properties ({@code dir}, {@code digits},
+     * {@code font-fallback}, {@code mirror}) that {@code ctx} sees. A container that resets its default
+     * styles uses this so that text direction still reaches its children.
+     */
+    public static NTxProperties keepingDirection(NTxRendererContext ctx, NTxProperties base) {
+        NTxProperties result = new NTxProperties();
+        if (base != null) {
+            result.set(base.toArray());
+        }
+        for (String name : new String[]{NTxPropName.DIR, NTxPropName.DIGITS, NTxPropName.FONT_FALLBACK, NTxPropName.MIRROR, NTxPropName.LOCALE}) {
+            NElement v = ctx.computePropertyValue(name).orNull();
+            if (v != null) {
+                result.set(name, v);
+            }
+        }
+        return result;
     }
 
     public static final boolean AUTO_FORCE = false;
@@ -297,8 +330,64 @@ public class NTxValueByName {
         return NTxValueByType.getTextWrap(ctx).orElse(NTxTextWrap.VERBATIM);
     }
 
+    /** Physical alignment (never START or END): logical values and the default follow {@code dir}. */
     public static NTxTextAlign getTextAlign(NTxRendererContext ctx) {
-        return NTxValueByType.getTextAlign(ctx).orElse(NTxTextAlign.LEFT);
+        return getTextAlign(ctx, null);
+    }
+
+    /** As {@link #getTextAlign(NTxRendererContext)}; {@code sample} lets {@code dir:auto} see the text. */
+    public static NTxTextAlign getTextAlign(NTxRendererContext ctx, String sample) {
+        NOptional<NTxTextAlign> declared = NTxValueByType.getTextAlign(ctx);
+        if (declared.isEmpty() && isPositioned(ctx)) {
+            // an authored position fixes where the text sits in its (full width) box; dir only
+            // decides the default of text that flows with its container
+            return NTxTextAlign.LEFT;
+        }
+        NTxTextAlign a = declared.orElse(NTxTextAlign.START);
+        boolean rtl = getDirection(ctx, sample) == NTxDirection.RTL;
+        switch (a) {
+            case START:
+                return rtl ? NTxTextAlign.RIGHT : NTxTextAlign.LEFT;
+            case END:
+                return rtl ? NTxTextAlign.LEFT : NTxTextAlign.RIGHT;
+            default:
+                return a;
+        }
+    }
+
+    private static boolean isPositioned(NTxRendererContext ctx) {
+        // only position: origin and at have engine defaults (list items, for one), so they say nothing
+        return ctx.computePropertyValue(NTxPropName.POSITION).isPresent();
+    }
+
+    /** The {@code dir} property resolved to ltr or rtl ({@code auto} looks at {@code sample}). */
+    public static NTxDirection getDirection(NTxRendererContext ctx, String sample) {
+        return NTxDirection.resolve(NTxValueByType.getStringOrName(ctx, NTxPropName.DIR).orNull(), sample);
+    }
+
+    /**
+     * True when this container lays its children out right-to-left: {@code dir} resolves to rtl and
+     * {@code mirror} was not switched off. Columns, bullets and similar start at the right edge.
+     */
+    public static boolean isMirrored(NTxRendererContext ctx) {
+        return getDirection(ctx, null) == NTxDirection.RTL
+                && NTxValueByType.getBoolean(ctx, NTxPropName.MIRROR).orElse(true);
+    }
+
+    /** The {@code digits} property: {@code latin} (default), {@code arabic-indic}, or {@code auto} (indic under rtl). */
+    public static boolean useArabicIndicDigits(NTxRendererContext ctx, String sample) {
+        String d = NTxValueByType.getStringOrName(ctx, NTxPropName.DIGITS).orNull();
+        if (d == null) {
+            return false;
+        }
+        switch (d.trim().toLowerCase()) {
+            case "arabic-indic":
+                return true;
+            case "auto":
+                return getDirection(ctx, sample) == NTxDirection.RTL;
+            default:
+                return false;
+        }
     }
 
     public static NTxValueCommonCache getNodeCommonNoCache(NTxRendererContext ctx) {
@@ -419,6 +508,11 @@ public class NTxValueByName {
         f.bold = renderInfo.fontBold;
         f.family = renderInfo.fontFamily;
         f.letterSpacing = NTxValueByType.getDouble(ctx, NTxPropName.LETTER_SPACING).orNull();
+        NTxValue fallback = NTxValue.of(ctx.computePropertyValue(NTxPropName.FONT_FALLBACK).orNull());
+        String[] fallbackFamilies = fallback.asStringArrayOrString().orNull();
+        if (fallbackFamilies != null && fallbackFamilies.length > 0) {
+            f.fallback = List.of(fallbackFamilies);
+        }
         renderInfo.fontInfo = f;
         return renderInfo;
     }

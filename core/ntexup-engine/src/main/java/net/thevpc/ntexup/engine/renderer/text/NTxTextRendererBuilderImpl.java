@@ -1,5 +1,7 @@
 package net.thevpc.ntexup.engine.renderer.text;
 
+import java.text.Bidi;
+import net.thevpc.ntexup.api.renderer.text.NTxDirection;
 import net.thevpc.ntexup.api.document.elem2d.*;
 import net.thevpc.ntexup.api.document.node.NTxHighlights;
 import net.thevpc.ntexup.api.document.node.NTxNode;
@@ -63,6 +65,7 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
 
     @Override
     public void appendText(String rawText, NTxTextOptions options, NTxRendererContext ctx) {
+        rawText = withDigits(rawText, ctx);
         if (rawText == null || rawText.isEmpty()) {
             return;
         }
@@ -93,6 +96,7 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
                 c.textOptions.defaultFont = defaultFont;
                 c.textOptions.sr = ctx.sizeRef();
                 g.setFont(c.textOptions.resolveFont(ctx.graphics(), true));
+                warnMissingGlyph(c.textOptions, ctx);
                 c.bounds = g.getStringBounds(c.text);
                 this.currRow().addToken(c);
             }
@@ -257,6 +261,7 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
                     opt.defaultFont = fontInfo;
                     opt.sr = ctx.sizeRef();
                     Font f = opt.resolveFont(ctx.graphics(), true);
+                    warnMissingGlyph(opt, ctx);
                     FontMetrics fm = g.getFontMetrics(f);
                     c.ascent = fm.getAscent();
                     c.descent = fm.getDescent();
@@ -296,7 +301,9 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
         }
 
         NTxTextWrap textWrap = NTxValueByName.getTextWrap(ctx);
-        NTxTextAlign textAlign = NTxValueByName.getTextAlign(ctx);
+        String sample = sampleText(rawRows);
+        NTxTextAlign textAlign = NTxValueByName.getTextAlign(ctx, sample);
+        this.rtlBase = NTxValueByName.getDirection(ctx, sample) == NTxDirection.RTL;
 
         List<NTxRichTextRow> finalRows = new ArrayList<>();
         if (textWrap == NTxTextWrap.WRAP) {
@@ -398,6 +405,82 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
         return NTxBounds2D.ofWidth(bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), maxxY);
     }
 
+    private final java.util.Set<Integer> reportedMissing = new java.util.HashSet<>();
+
+    /** A character no font could display is drawn as an empty box; say so once per character. */
+    private void warnMissingGlyph(NTxTextOptions opt, NTxRendererContext ctx) {
+        int cp = opt.missingCodePoint;
+        if (cp >= 0 && reportedMissing.add(cp)) {
+            Font f = opt.getComputedFont();
+            ctx.log(net.thevpc.nuts.text.NMsg.ofC("text: no font can display U+%s (%s) with font '%s'; it is drawn as an empty box. Install a font that has it or set font-family or font-fallback",
+                    String.format("%04X", cp), new String(Character.toChars(cp)), f == null ? "?" : f.getFamily()).asWarning(), ctx.source());
+        }
+    }
+
+    /** {@code digits:arabic-indic} (or {@code auto} under rtl) shows 0-9 as U+0660-U+0669. */
+    private static String withDigits(String text, NTxRendererContext ctx) {
+        if (text == null || text.isEmpty() || !NTxValueByName.useArabicIndicDigits(ctx, text)) {
+            return text;
+        }
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            sb.append(c >= '0' && c <= '9' ? (char) ('\u0660' + (c - '0')) : c);
+        }
+        return sb.toString();
+    }
+
+    /** base direction of the text being laid out (the {@code dir} property) */
+    private boolean rtlBase;
+
+    private static String sampleText(List<NTxRichTextRow> rows) {
+        StringBuilder sb = new StringBuilder();
+        if (rows != null) {
+            for (NTxRichTextRow r : rows) {
+                for (NTxRichTextToken t : r.tokens) {
+                    if (t.text != null) {
+                        sb.append(t.text);
+                    }
+                }
+                if (sb.length() > 200) {
+                    break;
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Tokens in the order they appear on screen. Left-to-right rows (the only kind before
+     * {@code dir} existed) come back untouched; a row with right-to-left characters, or under
+     * {@code dir:rtl}, is reordered by the Unicode bidirectional algorithm.
+     */
+    static List<NTxRichTextToken> visualOrder(List<NTxRichTextToken> tokens, boolean rtlBase) {
+        int n = tokens.size();
+        if (n < 2) {
+            return tokens;
+        }
+        StringBuilder sb = new StringBuilder();
+        int[] start = new int[n];
+        for (int i = 0; i < n; i++) {
+            start[i] = sb.length();
+            String t = tokens.get(i).text;
+            sb.append(t == null || t.isEmpty() ? "\uFFFC" : t);
+        }
+        String full = sb.toString();
+        if (!rtlBase && !NTxDirection.containsRtl(full)) {
+            return tokens;
+        }
+        Bidi bidi = new Bidi(full, rtlBase ? Bidi.DIRECTION_RIGHT_TO_LEFT : Bidi.DIRECTION_LEFT_TO_RIGHT);
+        byte[] levels = new byte[n];
+        for (int i = 0; i < n; i++) {
+            levels[i] = (byte) bidi.getLevelAt(start[i]);
+        }
+        NTxRichTextToken[] arr = tokens.toArray(new NTxRichTextToken[0]);
+        Bidi.reorderVisually(levels, 0, arr, 0, n);
+        return Arrays.asList(arr);
+    }
+
     private void layoutRow(NTxRichTextRow row, double targetWidth, NTxTextAlign textAlign, boolean isLastInParagraph) {
         double maxAscent = 0;
         double maxDescent = 0;
@@ -439,7 +522,7 @@ public class NTxTextRendererBuilderImpl implements NTxTextRendererBuilder {
         }
 
         double curX = startX;
-        for (NTxRichTextToken tok : row.tokens) {
+        for (NTxRichTextToken tok : visualOrder(row.tokens, rtlBase)) {
             tok.xOffset = curX;
             double w = tok.bounds.getWidth();
             if (tok.isWhitespace()) {

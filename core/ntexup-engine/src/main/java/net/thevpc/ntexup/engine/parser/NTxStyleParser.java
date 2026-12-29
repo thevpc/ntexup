@@ -108,7 +108,12 @@ public class NTxStyleParser {
                 NTxPropName.PENDING,
                 NTxPropName.PENDING_TEXT,
                 NTxPropName.PENDING_COLOR,
-                NTxPropName.PENDING_BACKGROUND
+                NTxPropName.PENDING_BACKGROUND,
+                NTxPropName.DIR,
+                NTxPropName.DIGITS,
+                NTxPropName.FONT_FALLBACK,
+                NTxPropName.MIRROR,
+                NTxPropName.LOCALE
         ));
 
         COMMON_FLAG_STYLE_PROPS.addAll(Arrays.asList(

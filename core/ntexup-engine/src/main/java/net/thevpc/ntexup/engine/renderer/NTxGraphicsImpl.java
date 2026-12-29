@@ -376,8 +376,18 @@ public class NTxGraphicsImpl implements NTxGraphics {
 
     @Override
     public Rectangle2D getStringBounds(String str) {
-        return getFontMetrics().getStringBounds(str == null ? "" : str, graphics2D());
+        String s = str == null ? "" : str;
+        Rectangle2D plain = getFontMetrics().getStringBounds(s, graphics2D());
+        if (net.thevpc.ntexup.api.renderer.text.NTxDirection.containsRtl(s)) {
+            // Some backends (PDF) size text from the isolated glyph widths, which are wider than the
+            // joined forms of Arabic; measure the shaped text instead.
+            float advance = new TextLayout(s, g.getFont(), SHAPED_FRC).getAdvance();
+            return new Rectangle2D.Double(plain.getX(), plain.getY(), advance, plain.getHeight());
+        }
+        return plain;
     }
+
+    private static final FontRenderContext SHAPED_FRC = new FontRenderContext(null, true, true);
 
     @Override
     public Rectangle2D getStringBounds(AttributedCharacterIterator iterator) {

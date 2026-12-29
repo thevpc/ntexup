@@ -143,6 +143,16 @@ public class NTxPropName {
     public static final String DISTRIBUTE="distribute";
 
     public static final String FONT_FAMILY="font-family";
+    /** families tried, in order, for characters the font-family cannot display (default: Noto Sans Arabic, DejaVu Sans, SansSerif) */
+    public static final String FONT_FALLBACK="font-fallback";
+    /** base direction of text: ltr (default), rtl or auto (from the first strongly directional character); inherited */
+    public static final String DIR="dir";
+    /** digit shapes: latin (default), arabic-indic, or auto (follows the text direction); inherited */
+    public static final String DIGITS="digits";
+    /** language of the generated and looked-up text (BCP 47: ar, ar-MA, fr); inherited */
+    public static final String LOCALE="locale";
+    /** {@code mirror:false} keeps a container's layout left-to-right under {@code dir:rtl} (diagrams, plots); inherited */
+    public static final String MIRROR="mirror";
     /** extra space between letters, as a fraction of the font size (e.g. 0.12) */
     public static final String LETTER_SPACING="letter-spacing";
     public static final String FONT_SIZE="font-size";

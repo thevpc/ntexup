@@ -42,6 +42,8 @@ public class NTxNodeBuilderList extends NtxServiceListImpl2<NTxNodeBuilder> {
     }
     @Override
     protected void onAfterNewService(NTxNodeBuilder h, boolean custom, NDefinition[] dependencies, NId preferredDependency) {
+        // the extension's own message bundles (META-INF/ntexup/i18n) are found through its class loader
+        net.thevpc.ntexup.api.i18n.NTxMessages.registerLoader(h.getClass().getClassLoader());
         NTxNodeBuilderContextImpl b = new NTxNodeBuilderContextImpl(h, engine);
         h.build(b);
         b.compile();

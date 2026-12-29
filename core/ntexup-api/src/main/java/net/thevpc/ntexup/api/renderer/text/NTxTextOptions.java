@@ -7,6 +7,7 @@ import net.thevpc.ntexup.api.document.elem2d.NTxSize;
 import net.thevpc.ntexup.api.eval.NTxFontBySizeResolver;
 import net.thevpc.ntexup.api.renderer.NTxGraphics;
 import net.thevpc.ntexup.api.util.NTxSizeRef;
+import net.thevpc.ntexup.api.util.NTxFontFallback;
 import net.thevpc.ntexup.api.util.NtxFontInfo;
 import net.thevpc.nuts.util.NBlankable;
 
@@ -30,6 +31,10 @@ public class NTxTextOptions implements Cloneable, NBlankable {
     public Stroke stroke;
     public NTxSizeRef sr;
     public Font computedFont;
+    /** the text this option set will draw; lets the font resolver fall back when the font lacks a glyph */
+    public String sampleText;
+    /** first character no font could display after {@link #resolveFont(NTxGraphics, boolean)}, or -1 */
+    public int missingCodePoint = -1;
 
     @Override
     public boolean isBlank() {
@@ -268,6 +273,12 @@ public class NTxTextOptions implements Cloneable, NBlankable {
         }
         int newStyle = Font.PLAIN | (italic ? Font.ITALIC : 0) | (bold ? Font.BOLD : 0);
         Font newFont = NTxFontBySizeResolver.INSTANCE.getFont(fontFamily, baseFont, newStyle, w, h, g);
+        int missing = -1;
+        if (sampleText != null) {
+            NTxFontFallback.Result fb = NTxFontFallback.pick(newFont, sampleText, defaultFont.fallback);
+            newFont = fb.font;
+            missing = fb.missingCodePoint;
+        }
         if (defaultFont.letterSpacing != null && defaultFont.letterSpacing != 0) {
             newFont = newFont.deriveFont(java.util.Collections.singletonMap(java.awt.font.TextAttribute.TRACKING, defaultFont.letterSpacing.floatValue()));
         }
@@ -277,6 +288,7 @@ public class NTxTextOptions implements Cloneable, NBlankable {
             this.fontFamily = fontFamily;
             this.fontSize = size;
             this.computedFont = newFont;
+            this.missingCodePoint = missing;
         }
         return newFont;
     }
@@ -339,6 +351,9 @@ public class NTxTextOptions implements Cloneable, NBlankable {
             }
             if (other.fontSizeMultiplier != null) {
                 this.fontSizeMultiplier = other.fontSizeMultiplier;
+            }
+            if (other.sampleText != null) {
+                this.sampleText = other.sampleText;
             }
         }
         return this;

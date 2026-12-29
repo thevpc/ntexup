@@ -710,15 +710,36 @@ public class NTxListHelper {
             bulletColumn = Math.max(Math.max(18, fontSize * 0.8), maxBulletSize + fontSize * 0.12);
         }
         //3) one row per item
+        boolean mirrored = NTxValueByName.isMirrored(ctx);
         double y0 = box.minY();
         for (int i = 0; i < all.size(); i++) {
             NodeWithIndent item = all.get(i);
-            double bulletX = box.minX() + indentFactor * item.indent;
-            double childX = bulletX + bulletColumn + marginWidth;
-            double childWidth = Math.max(10, box.maxX() - childX);
+            double bulletX;
+            double childX;
+            double childWidth;
+            if (mirrored) {
+                // right-to-left: bullets on the right edge, indent grows leftwards
+                bulletX = box.maxX() - indentFactor * item.indent - bulletColumn;
+                childWidth = Math.max(10, bulletX - marginWidth - box.minX());
+                childX = bulletX - marginWidth - childWidth;
+            } else {
+                bulletX = box.minX() + indentFactor * item.indent;
+                childX = bulletX + bulletColumn + marginWidth;
+                childWidth = Math.max(10, box.maxX() - childX);
+            }
 
             item.childSelfBounds = ctx.resolveNode(item.child,
                     NTxBounds2D.ofWidth(childX, y0, childWidth, item.fontSize * 1.5)).selfBounds2D();
+            if (mirrored) {
+                // text that shrinks to its own width must sit against the bullet, not at the far edge
+                double sw = Math.min(childWidth, item.childSelfBounds.widthX());
+                if (sw > 0 && sw < childWidth) {
+                    childX += childWidth - sw;
+                    childWidth = sw;
+                    item.childSelfBounds = ctx.resolveNode(item.child,
+                            NTxBounds2D.ofWidth(childX, y0, childWidth, item.fontSize * 1.5)).selfBounds2D();
+                }
+            }
             item.height = Math.max(item.childSelfBounds.widthY(), item.fontSize * 1.2);
 
             double bulletBoxY = y0;
@@ -734,7 +755,9 @@ public class NTxListHelper {
                 item.bulletSelfBounds = ctx.resolveNode(item.bullet, bulletBox).selfBounds2D();
             }
             item.childBounds = NTxBounds2D.ofWidth(childX, y0, childWidth, item.height);
-            item.rowBounds = NTxBounds2D.ofWidth(bulletX, y0, box.maxX() - bulletX, item.height);
+            item.rowBounds = mirrored
+                    ? NTxBounds2D.ofWidth(box.minX(), y0, bulletX + bulletColumn - box.minX(), item.height)
+                    : NTxBounds2D.ofWidth(bulletX, y0, box.maxX() - bulletX, item.height);
 
             y0 += item.height;
             if (i < all.size() - 1) {

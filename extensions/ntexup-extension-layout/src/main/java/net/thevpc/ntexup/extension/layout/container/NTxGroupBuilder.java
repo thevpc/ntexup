@@ -32,7 +32,7 @@ public class NTxGroupBuilder implements NTxNodeBuilder {
 
     public void render(NTxRendererContext ctx) {
         NTxNode node = ctx.node();
-        ctx = ctx.withDefaultStyles(defaultStyles);
+        ctx = ctx.withDefaultStyles(NTxValueByName.keepingDirection(ctx, defaultStyles));
         NTxBounds2D selfBounds = ctx.selfBounds2D();
         if (!ctx.isDry()) {
             ctx.paintBackground(selfBounds);

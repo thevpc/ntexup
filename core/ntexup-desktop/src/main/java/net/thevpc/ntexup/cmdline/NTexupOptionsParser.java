@@ -463,6 +463,14 @@ public class NTexupOptionsParser {
                     s.dpi = parseIntOrNull(a.getStringValue().orNull(), "--dpi");
                     c.dpiTouched = true;
                 })
+                .when("--locale").asEntry(a -> {
+                    // the language of the run: messages and generated text; a node's own locale still wins
+                    String locale = a.getStringValue().orNull();
+                    if (locale == null || locale.isBlank()) {
+                        throw new IllegalArgumentException("--locale needs a language tag, e.g. ar, ar-MA, fr");
+                    }
+                    System.setProperty(net.thevpc.ntexup.api.i18n.NTxMessages.SYSTEM_PROPERTY, locale.strip());
+                })
                 .when("--motion").asEntry(a -> {
                     // a viewer setting for the whole run (the window and every html bake), never raised by the deck
                     String mode = a.getStringValue().orNull();

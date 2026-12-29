@@ -21,12 +21,14 @@ public class NTxRichTextToken {
     public NTxRichTextToken(NTxRichTextTokenType type, String text) {
         this.type = type;
         this.text = text;
+        this.textOptions.sampleText = text;
         this.whitespace = text != null && !text.isEmpty() && text.trim().isEmpty();
     }
 
     public NTxRichTextToken(NTxRichTextTokenType type, String text, boolean whitespace) {
         this.type = type;
         this.text = text;
+        this.textOptions.sampleText = text;
         this.whitespace = whitespace;
     }
 

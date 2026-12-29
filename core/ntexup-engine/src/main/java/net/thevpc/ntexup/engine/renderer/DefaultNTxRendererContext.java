@@ -6,6 +6,7 @@ import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.document.node.NTxNodeDef;
 import net.thevpc.ntexup.api.document.style.NTxProp;
 import net.thevpc.ntexup.api.document.style.NTxProperties;
+import net.thevpc.ntexup.api.document.style.NTxPropName;
 import net.thevpc.ntexup.api.document.style.NTxStyleRule;
 import net.thevpc.ntexup.api.engine.*;
 import net.thevpc.ntexup.api.eval.NTxResolutionContext;
@@ -252,7 +253,34 @@ public class DefaultNTxRendererContext extends NTxResolutionContextImpl implemen
         return copyAsRenderer(all.toArray(new NTxNode[0]), engine, g3,
                 null, parentBounds == null ? selfBounds2D() : parentBounds, globalBound2D, realBounds2D, realGlobalBounds2D,
                 selfBounds3D, parentBounds3D, globalBounds3D, realBounds3D, realGlobalBounds3D,
-                someChange, pageStartTime, capabilities, imageObserver, repainter, defaultStyles, dry, buildContext, element, def, document, vars, definitions, functions, compiledDocument, compiledPage, this, itemParser, session);
+                someChange, pageStartTime, capabilities, imageObserver, repainter, withInheritedDirection(), dry, buildContext, element, def, document, vars, definitions, functions, compiledDocument, compiledPage, this, itemParser, session);
+    }
+
+    /** Properties a node passes to all its descendants: text direction, digits, font fallback, mirroring. */
+    private static final String[] INHERITED = {NTxPropName.DIR, NTxPropName.DIGITS, NTxPropName.FONT_FALLBACK, NTxPropName.MIRROR, NTxPropName.LOCALE};
+
+    /**
+     * The default styles of a child: this node's own, plus the value this node computes for each of the
+     * inherited properties (a child's own declaration still wins, see {@code computePropertyValueImpl}).
+     */
+    private NTxProperties withInheritedDirection() {
+        if (node == null) {
+            return defaultStyles;
+        }
+        NTxProperties result = null;
+        for (String name : INHERITED) {
+            NElement v = computePropertyValue(name, new String[0]).orNull();
+            if (v != null) {
+                if (result == null) {
+                    result = new NTxProperties();
+                    if (defaultStyles != null) {
+                        result.set(defaultStyles.toArray());
+                    }
+                }
+                result.set(name, v);
+            }
+        }
+        return result == null ? defaultStyles : result;
     }
 
     @Override

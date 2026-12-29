@@ -99,11 +99,16 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                     rendererContext.selfBounds2D().widthY());
         }
 
-        double x0 = rendererContext.selfBounds2D().minX();
-        double y0 = rendererContext.selfBounds2D().minY();
+        // under dir:rtl the first column is the rightmost: cells are reflected across the table's box,
+        // and a table narrower than its box sits against the right edge
+        final boolean mirrored = NTxValueByName.isMirrored(rendererContext);
+        NTxBounds2D self = rendererContext.selfBounds2D();
+        double x0 = mirrored && m.tableWidth < self.widthX() ? self.maxX() - m.tableWidth : self.minX();
+        double y0 = self.minY();
 
         double[] xs = starts(x0, colWidths, m.gapX);
         double[] ys = starts(y0, rowHeights, m.gapY);
+        final double reflect = 2 * x0 + m.tableWidth;
         double[] xe = ends(xs, colWidths);
         double[] ye = ends(ys, rowHeights);
         // Paint every row first so later rows cannot obscure a spanning cell.
@@ -136,16 +141,17 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                 int endRow = r + rowSpan(cell);
                 double width = xe[endCol - 1] - xs[c];
                 double height = ye[endRow - 1] - ys[r];
-                NTxBounds2D rect = NTxBounds2D.ofWidth(xs[c], ys[r], width, height);
+                double cellX = mirrored ? reflect - xs[c] - width : xs[c];
+                NTxBounds2D rect = NTxBounds2D.ofWidth(cellX, ys[r], width, height);
                 NTxRendererContext cellCtx = NTxValueByName.withTextDefaults(rowCtx.resolveNode(cell, rect));
                 cellCtx.paintBackground(rect);
                 NTxMargin inset = NTxValueByName.getPadding(cellCtx);
-                double left = padding.getLeft() + inset.getLeft();
+                double left = mirrored ? padding.getRight() + inset.getRight() : padding.getLeft() + inset.getLeft();
                 double top = padding.getTop() + inset.getTop();
-                double innerW = width - left - padding.getRight() - inset.getRight();
+                double innerW = width - left - (mirrored ? padding.getLeft() + inset.getLeft() : padding.getRight() + inset.getRight());
                 double innerH = height - top - padding.getBottom() - inset.getBottom();
                 if (innerW > 0 && innerH > 0) {
-                    NTxBounds2D inner = NTxBounds2D.ofWidth(xs[c] + left, ys[r] + top, innerW, innerH);
+                    NTxBounds2D inner = NTxBounds2D.ofWidth(cellX + left, ys[r] + top, innerW, innerH);
                     for (NTxNode child : cell.children()) {
                         if (probe != null) {
                             probe.cell(rendererContext.node(), child, r + 1, c + 1, inner);
@@ -160,6 +166,10 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                     double ty = ys[r] - (r > 0 ? m.gapY / 2 : 0);
                     double rx = endCol == cols ? xe[cols - 1] : xs[endCol] - m.gapX / 2;
                     double by = endRow == rows ? ye[rows - 1] : ys[endRow] - m.gapY / 2;
+                    if (mirrored) {
+                        lx = reflect - lx;
+                        rx = reflect - rx;
+                    }
                     g.drawLine(lx, ty, rx, ty);
                     g.drawLine(lx, ty, lx, by);
                     if (endCol == cols) {
@@ -399,7 +409,8 @@ public class NTxTableBuilder implements NTxNodeBuilder {
                     if (merged != (w > 1 || h > 1)) {
                         continue;
                     }
-                    NTxRendererContext cellCtx = NTxValueByName.withTextDefaults(rowCtx.resolveNode(cell, probe));
+                    NTxRendererContext cellCtx = NTxValueByName.withTextDefaults(rowCtx.resolveNode(cell, probe),
+                            NTxValueByName.isMirrored(rowCtx) ? java.util.Map.of(NTxPropName.TEXT_ALIGN, net.thevpc.nuts.elem.NElement.ofString("left")) : null);
                     double width = 0;
                     double height = 0;
                     for (NTxNode content : cell.children()) {

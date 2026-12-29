@@ -41,7 +41,12 @@ The complete list of node properties observed in ntexup.
 | `reveal-skip` | number (default 0) | leading children a `reveal-children` sequence leaves out; they show from the start |
 | `text-fit` | `none` (default), `shrink` | `shrink` reduces the font until the text fits its sized box (`size`, `width`/`height`, minus padding); a text with no box is left alone. Never below `min-font-size`. |
 | `min-font-size` | size, as `font-size` | floor of `text-fit: shrink`; default 60 % of the font size. When even the floor does not fit, the text is drawn at the floor and the layout check reports it. |
-| `text-align` | `left`/`center`/`right`/`justify` | alignment |
+| `text-align` | `start` (default), `end`, `left`, `center`, `right`, `justify` | alignment. `start` is the left edge under `dir:ltr` and the right edge under `dir:rtl`; `end` is the opposite; `left`/`right` are always physical |
+| `dir` | `ltr` (default), `rtl`, `auto` | base direction of text, inherited. `rtl` starts lines at the right edge and orders mixed Arabic/Latin lines by the Unicode bidirectional algorithm; `auto` takes the direction of the first strong character. It also mirrors the layout of `grid`, `row`, `col`, `ul`/`ol` and `table` (see `mirror`) |
+| `locale` | language tag (`ar`, `ar-MA`, `fr`, `en`) | inherited. The language of the text a component generates (legends, headers, titles) and of `t()` lookups on that node. Strongest first: this property, the `--locale` option, the deck variable `locale`, `en`. Messages come from `messages.<language>.tson` next to the deck and from each extension's own bundles |
+| `mirror` | `true` (default), `false` | inherited. Under `dir:rtl`, `mirror:false` keeps a container (and everything inside it) laid out left to right: a diagram, a plot, a grid of figures. Has no effect under `ltr` |
+| `digits` | `latin` (default), `arabic-indic`, `auto` | digit shapes, inherited. `arabic-indic` shows 0-9 as ٠-٩; `auto` does so under `dir:rtl` |
+| `font-fallback` | list of families | tried in order for characters `font-family` cannot display (default `["Noto Sans Arabic", "DejaVu Sans", "SansSerif"]`); italic is dropped when a fallback font has none. A character no font can draw is reported by `check` |
 | `letter-spacing` | number | letter spacing |
 
 ## Colors

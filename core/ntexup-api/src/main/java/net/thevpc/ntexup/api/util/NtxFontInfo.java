@@ -14,6 +14,8 @@ public class NtxFontInfo {
     public Double letterSpacing;
     /** multiplier applied to every resolved size (text-fit: shrink); null means 1 */
     public Double scale;
+    /** families tried for characters {@link #family} cannot display; null means the defaults */
+    public java.util.List<String> fallback;
 
     public NtxFontInfo() {
     }
@@ -30,6 +32,7 @@ public class NtxFontInfo {
         NtxFontInfo c = new NtxFontInfo(size, baseFont, italic, bold, family);
         c.letterSpacing = letterSpacing;
         c.scale = scale;
+        c.fallback = fallback;
         return c;
     }
 
@@ -49,6 +52,9 @@ public class NtxFontInfo {
             }
             if (this.letterSpacing == null && defaultFont.letterSpacing != null) {
                 this.letterSpacing = defaultFont.letterSpacing;
+            }
+            if (this.fallback == null && defaultFont.fallback != null) {
+                this.fallback = defaultFont.fallback;
             }
             if (this.family == null && defaultFont.family != null) {
                 this.family = defaultFont.family;
