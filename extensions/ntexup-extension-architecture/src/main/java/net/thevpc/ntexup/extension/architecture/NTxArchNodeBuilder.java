@@ -23,7 +23,7 @@ import java.util.Locale;
 
 /**
  * {@code node(kind: firewall, name: "fw", label: "Edge firewall", state: up)}: one architecture or network
- * component (stencil + label) with a state ring: {@code up}, {@code active}, {@code degraded}, {@code down},
+ * component (stencil + label, optional {@code place: (x, y)} to pin it inside a {@code graph}) with a state ring: {@code up}, {@code active}, {@code degraded}, {@code down},
  * {@code blocked} or {@code unknown}. {@code then-state} with {@code then-step} changes the state at a click.
  */
 public class NTxArchNodeBuilder implements NTxNodeBuilder {
@@ -32,7 +32,7 @@ public class NTxArchNodeBuilder implements NTxNodeBuilder {
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
         builderContext.id(NODE)
-                .parseParam().matchesNamedPair("kind", "label", "state", "then-state", "then-step", "badge", "sublabel", "encrypted").then()
+                .parseParam().matchesNamedPair("kind", "label", "state", "then-state", "then-step", "badge", "sublabel", "encrypted", "place").then()
                 .parseParam().matchesStringOrName().storeName("label").ignoreDuplicates(true).then()
                 .renderComponent(this::render);
     }

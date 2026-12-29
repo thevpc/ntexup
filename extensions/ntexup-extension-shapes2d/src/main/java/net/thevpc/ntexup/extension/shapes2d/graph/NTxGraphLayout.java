@@ -177,13 +177,11 @@ public final class NTxGraphLayout {
                 banded |= gv >= 0;
             }
         }
+        double zonedHeight = -1;
         if (banded) {
-            rowWidth = placeInBands(layers, group, w, gx, px);
-            for (int li = 0; li < layers.size(); li++) {
-                for (int v : layers.get(li)) {
-                    py[v] = li * (h + gy) + h / 2;
-                }
-            }
+            double[] tot = placeZoned(n, from, to, group, w, h, gx, gy, px, py);
+            rowWidth = tot[0];
+            zonedHeight = tot[1];
         } else {
             for (int li = 0; li < layers.size(); li++) {
                 List<Integer> layer = layers.get(li);
@@ -197,7 +195,7 @@ public final class NTxGraphLayout {
             }
         }
         double totalW = rowWidth;
-        double totalH = layers.size() * h + (layers.size() - 1) * gy;
+        double totalH = zonedHeight >= 0 ? zonedHeight : layers.size() * h + (layers.size() - 1) * gy;
         // apply the direction
         for (int v = 0; v < n; v++) {
             double a = px[v];
@@ -265,6 +263,147 @@ public final class NTxGraphLayout {
         }
         r.width = 2 * radius + nodeW;
         r.height = 2 * radius + nodeH;
+    }
+
+    /**
+     * Zone-major placement. Each zone is a block; zones are ranked along the flow axis by the longest path in the
+     * graph of zones, and the vertices inside a zone are ranked the same way by their own edges, so a chain that
+     * crosses zones reads as one straight sequence. Zones of the same rank are stacked across the flow, and every
+     * rank is centred. Cycles between zones are cut by capping the rank. Returns {width, height}; px is the position
+     * across the flow, py along it.
+     */
+    private static double[] placeZoned(int n, int[] from, int[] to, int[] group, double w, double h, double gx, double gy,
+                                       double[] px, double[] py) {
+        int[] zoneOf = new int[n];
+        java.util.Map<Integer, Integer> ids = new java.util.LinkedHashMap<>();
+        for (int v = 0; v < n; v++) {
+            int key = group[v] >= 0 ? group[v] : 1_000_000 + v; // a vertex without zone is a zone of its own
+            zoneOf[v] = ids.computeIfAbsent(key, k -> ids.size());
+        }
+        int z = ids.size();
+        int[] zr = new int[z];
+        for (int pass = 0; pass < z; pass++) {
+            boolean changed = false;
+            for (int e = 0; e < from.length; e++) {
+                int a = zoneOf[from[e]], b = zoneOf[to[e]];
+                if (a != b && zr[b] < zr[a] + 1 && zr[a] + 1 < z) {
+                    zr[b] = zr[a] + 1;
+                    changed = true;
+                }
+            }
+            if (!changed) {
+                break;
+            }
+        }
+        int[] sub = new int[n];
+        for (int pass = 0; pass < n; pass++) {
+            boolean changed = false;
+            for (int e = 0; e < from.length; e++) {
+                int a = from[e], b = to[e];
+                if (a != b && zoneOf[a] == zoneOf[b] && sub[b] < sub[a] + 1 && sub[a] + 1 < n) {
+                    sub[b] = sub[a] + 1;
+                    changed = true;
+                }
+            }
+            if (!changed) {
+                break;
+            }
+        }
+        int maxRank = 0;
+        for (int r : zr) {
+            maxRank = Math.max(maxRank, r);
+        }
+        int[] span = new int[maxRank + 1];
+        for (int v = 0; v < n; v++) {
+            span[zr[zoneOf[v]]] = Math.max(span[zr[zoneOf[v]]], sub[v] + 1);
+        }
+        int[] offset = new int[maxRank + 2];
+        for (int r = 0; r <= maxRank; r++) {
+            offset[r + 1] = offset[r] + Math.max(1, span[r]);
+        }
+        int flowCount = offset[maxRank + 1];
+        // rows per zone and subrank
+        int[] rows = new int[z];
+        int[][] cnt = new int[z][];
+        for (int zi = 0; zi < z; zi++) {
+            cnt[zi] = new int[n + 1];
+        }
+        for (int v = 0; v < n; v++) {
+            cnt[zoneOf[v]][sub[v]]++;
+        }
+        for (int zi = 0; zi < z; zi++) {
+            for (int c : cnt[zi]) {
+                rows[zi] = Math.max(rows[zi], c);
+            }
+        }
+        final double zoneGap = 0.45;
+        double[] cross = new double[n];
+        double[] rankSize = new double[maxRank + 1];
+        double[][] zoneStart = new double[maxRank + 1][];
+        java.util.List<java.util.List<Integer>> zonesOfRank = new java.util.ArrayList<>();
+        for (int r = 0; r <= maxRank; r++) {
+            zonesOfRank.add(new java.util.ArrayList<>());
+        }
+        for (int zi = 0; zi < z; zi++) {
+            zonesOfRank.get(zr[zi]).add(zi);
+        }
+        double[] zStart = new double[z];
+        for (int r = 0; r <= maxRank; r++) {
+            double x = 0;
+            for (int zi : zonesOfRank.get(r)) {
+                zStart[zi] = x;
+                x += Math.max(1, rows[zi]) + zoneGap;
+            }
+            rankSize[r] = Math.max(1, x - zoneGap);
+        }
+        double maxCross = 1;
+        for (double rs : rankSize) {
+            maxCross = Math.max(maxCross, rs);
+        }
+        // place vertices rank by rank so that predecessors are known: order by the mean cross position of the
+        // predecessors already placed, ties by declaration order
+        double[] pos = new double[n];
+        boolean[] placed = new boolean[n];
+        for (int fi = 0; fi < flowCount; fi++) {
+            int rankHere = 0;
+            while (rankHere < maxRank && offset[rankHere + 1] <= fi) {
+                rankHere++;
+            }
+            for (int zi : zonesOfRank.get(rankHere)) {
+                java.util.List<Integer> members = new java.util.ArrayList<>();
+                for (int v = 0; v < n; v++) {
+                    if (zoneOf[v] == zi && offset[rankHere] + sub[v] == fi) {
+                        members.add(v);
+                    }
+                }
+                final double[] bary = new double[n];
+                for (int v : members) {
+                    double sum = 0;
+                    int c = 0;
+                    for (int e = 0; e < from.length; e++) {
+                        if (to[e] == v && placed[from[e]] && from[e] != v) {
+                            sum += pos[from[e]];
+                            c++;
+                        }
+                    }
+                    bary[v] = c == 0 ? 1e9 : sum / c;
+                }
+                members.sort((a, b) -> bary[a] != bary[b] ? Double.compare(bary[a], bary[b]) : Integer.compare(a, b));
+                double shift = (rankSize[rankHere] < maxCross ? (maxCross - rankSize[rankHere]) / 2 : 0);
+                double block = Math.max(1, rows[zi]);
+                double inner = (block - members.size()) / 2;
+                for (int k = 0; k < members.size(); k++) {
+                    int v = members.get(k);
+                    pos[v] = shift + zStart[zi] + inner + k + 0.5;
+                    placed[v] = true;
+                }
+            }
+        }
+        for (int v = 0; v < n; v++) {
+            px[v] = pos[v] * (w + gx) - gx / 2 - (w + gx) / 2 + w / 2 + (w + gx) / 2 - w / 2;
+            py[v] = (offset[zr[zoneOf[v]]] + sub[v]) * (h + gy) + h / 2;
+        }
+        return new double[]{Math.max(w, maxCross * (w + gx) - gx), flowCount * h + (flowCount - 1) * gy};
     }
 
     /**

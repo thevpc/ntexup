@@ -35,6 +35,21 @@ A `connector` accepts the network vocabulary: `protocol: "https"` (label, colour
 
 ## Layouts
 
+With zones, the automatic layout is zone-major: zones are ranked along the flow by the longest path between zones, the vertices of a zone are ranked by their own links, zones of the same rank are stacked across the flow and every rank is centred. A chain that crosses zones therefore reads as one straight sequence of zone boxes.
+
+### Manual placement
+
+`place: (x, y)` on a `node` pins its centre. A plain number or `N%` is a percentage of the graph box; `N%P` is a percentage of the full page (width for x, height for y), so `place: (50%P, 50%P)` is the centre of the page whatever the size of the graph. It is optional and per node: pinned nodes keep their position, the others stay automatic, zones still wrap their members, and links that touch a pinned node are routed by the connector (set `route` or `via` to steer them).
+
+```tson
+graph(node-size: (15, 30)) {
+    zone(name: "dmz", label: "DMZ")
+    node(kind: "waf", name: "rp", label: "Proxy", zone: "dmz", place: (30, 50))
+    node(kind: "server", name: "app", label: "App", place: (70, 50))
+    connector(from: "rp", to: "app", protocol: "https")
+}
+```
+
 `graph-layout`: `hierarchical` (tiers following the edges), `orthogonal` (right-angled links), `circular` (ring), `star` (the vertex with most links in the middle). `direction`: `down`, `up`, `right`, `left`. `node-size`, `node-gap`, `layer-gap` size the drawing.
 
 ## Scenarios

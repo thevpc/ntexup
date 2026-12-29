@@ -32,6 +32,9 @@ import java.util.Map;
  * {@code edge-routing} ({@code avoid} gives every edge without a {@code route} the obstacle-avoiding route;
  * {@code rounded}, with {@code graph-layout: orthogonal}, rounds the corners of the right-angled edges).
  * When the drawing does not fit, everything is scaled down together.</p>
+ * <p>Manual placement is optional and per vertex: {@code place: (x, y)} pins the centre of that vertex at x%, y% of
+ * the graph box ({@code N%P} values are relative to the full page instead) and the others stay automatic. Edges that touch a pinned vertex drop the automatic waypoints and
+ * are routed by the connector (give them {@code route} / {@code via} to control the path).</p>
  */
 public class NTxGraphBuilder implements NTxNodeBuilder {
     public static final String GRAPH_LAYOUT = "graph-layout";
@@ -40,6 +43,8 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
     public static final String NODE_GAP = "node-gap";
     public static final String LAYER_GAP = "layer-gap";
     public static final String EDGE_ROUTING = "edge-routing";
+    /** Per-vertex manual position: the centre as a percentage of the graph box. */
+    public static final String PLACE = "place";
 
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
@@ -152,6 +157,15 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
         NTxGraphLayout.Result r = NTxGraphLayout.layout(vertices.size(), from, to, mode, dir, nodeW, nodeH,
                 number(ctx, NODE_GAP, 6), number(ctx, LAYER_GAP, 10), group);
         double s = r.fit(100, 2);
+        boolean[] pinned = new boolean[vertices.size()];
+        for (int i = 0; i < vertices.size(); i++) {
+            double[] p = place(ctx, vertices.get(i), bounds);
+            if (p != null) {
+                r.x[i] = p[0];
+                r.y[i] = p[1];
+                pinned[i] = true;
+            }
+        }
         double w = nodeW * s;
         double h = nodeH * s;
         NTxBounds2D[] boxes = new NTxBounds2D[vertices.size()];
@@ -179,7 +193,8 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
                 if (e.getPropertyValue("route").isEmpty()) {
                     e.setProperty(NTxProp.of("route", NElement.ofString(rounded ? "rounded" : "orthogonal")));
                 }
-                if (e.getPropertyValue("via").isEmpty() && r.waypoints[i].length > 0) {
+                boolean touchesPinned = pinned[ends.get(i)[0]] || pinned[ends.get(i)[1]];
+                if (!touchesPinned && e.getPropertyValue("via").isEmpty() && r.waypoints[i].length > 0) {
                     NArrayElementBuilder via = NElement.ofArrayBuilder();
                     for (int k = 0; k < r.waypoints[i].length; k += 2) {
                         via.add(NElement.ofTuple(NElement.ofDouble(r.waypoints[i][k]), NElement.ofDouble(r.waypoints[i][k + 1])));
@@ -196,6 +211,40 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
         }
         dump(ctx, vertices, laidOut, r, mode, dir, w, h);
         ctx.drawContour();
+    }
+
+    /**
+     * {@code place: (x, y)} of a vertex as percentages of the graph box, or null. A plain number or {@code N%} is
+     * relative to the graph box; {@code N%P} is relative to the full page (width for x, height for y) and is
+     * converted to the graph box.
+     */
+    private double[] place(NTxRendererContext ctx, NTxNode vertex, NTxBounds2D bounds) {
+        NElement e = ctx.engine().<NElement>computePropertyValue(vertex, PLACE).orNull();
+        if (e == null || !e.isTuple()) {
+            return null;
+        }
+        var t = e.asTuple().get();
+        if (t.size() != 2) {
+            return null;
+        }
+        double[] out = new double[2];
+        for (int k = 0; k < 2; k++) {
+            NElement c = t.get(k).orNull();
+            if (c == null || !c.isNumber()) {
+                return null;
+            }
+            double v = c.asNumberValue().get().doubleValue();
+            String u = ((net.thevpc.nuts.elem.NNumberElement) c).numberSuffix();
+            if (u != null && u.trim().equalsIgnoreCase("%P")) {
+                var ref = ctx.sizeRef();
+                double abs = v / 100 * (k == 0 ? ref.getRootWidth() : ref.getRootHeight());
+                double origin = k == 0 ? bounds.minX() : bounds.minY();
+                double span = k == 0 ? bounds.widthX() : bounds.widthY();
+                v = (abs - origin) / span * 100;
+            }
+            out[k] = v;
+        }
+        return out;
     }
 
     private String str(NTxRendererContext ctx, String prop) {
