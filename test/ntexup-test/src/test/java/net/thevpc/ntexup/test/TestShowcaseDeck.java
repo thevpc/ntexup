@@ -83,7 +83,7 @@ class TestShowcaseDeck {
             chapters = dirs.filter(Files::isDirectory).map(p -> p.getFileName().toString()).sorted().toList();
         }
         assertEquals(List.of("0001-cover", "0100-start", "0200-text", "0300-layout", "0400-styling", "0500-graphics",
-                "0600-tables", "0700-motion", "0800-data-logic", "0850-components", "0900-checks-export", "9999-conclusion"), chapters);
+                "0600-tables", "0700-motion", "0800-data-logic", "0850-components", "0900-checks-export", "0950-rf", "0960-antennas", "0970-languages", "9999-conclusion"), chapters);
         // tables live in one chapter only
         try (var walk = Files.walk(pages)) {
             for (Path p : walk.filter(f -> f.toString().endsWith(".ntx")).toList()) {
