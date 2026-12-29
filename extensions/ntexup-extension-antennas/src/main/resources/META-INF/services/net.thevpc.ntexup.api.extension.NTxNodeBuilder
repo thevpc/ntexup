@@ -1,0 +1,16 @@
+net.thevpc.ntexup.extension.antennas.DipoleCurrentBuilder
+net.thevpc.ntexup.extension.antennas.ArrayFactorBuilder
+net.thevpc.ntexup.extension.antennas.RadiationPatternBuilder
+net.thevpc.ntexup.extension.antennas.WaveFieldBuilder
+net.thevpc.ntexup.extension.antennas.AntennaArrayBuilder
+net.thevpc.ntexup.extension.antennas.FieldColorBarBuilder
+net.thevpc.ntexup.extension.antennas.FoldedDipoleBuilder
+net.thevpc.ntexup.extension.antennas.LoopAntennaBuilder
+net.thevpc.ntexup.extension.antennas.YagiUdaBuilder
+net.thevpc.ntexup.extension.antennas.AntennaSmithBuilder
+net.thevpc.ntexup.extension.antennas.AntennaInputImpedanceBuilder
+net.thevpc.ntexup.extension.antennas.Antenna3DPatternBuilder
+net.thevpc.ntexup.extension.antennas.PatchAntennaBuilder
+net.thevpc.ntexup.extension.antennas.AntennaEfficiencyGainBuilder
+net.thevpc.ntexup.extension.antennas.AntennaPolarizationBuilder
+net.thevpc.ntexup.extension.antennas.AntennaMutualCouplingBuilder

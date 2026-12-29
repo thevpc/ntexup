@@ -104,6 +104,7 @@
         <module>extensions/ntexup-extension-architecture</module>
         <module>extensions/ntexup-extension-circuit</module>
         <module>extensions/ntexup-extension-rf</module>
+        <module>extensions/ntexup-extension-antennas</module>
         <module>extensions/ntexup-extension-latex</module>
         <module>extensions/ntexup-extension-presenters</module>
         <module>extensions/ntexup-extension-progress</module>
