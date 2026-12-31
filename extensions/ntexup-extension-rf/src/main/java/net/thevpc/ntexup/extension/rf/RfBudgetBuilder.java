@@ -33,7 +33,7 @@ public class RfBudgetBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("rf-budget")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 2000, 520, 120, 2000, 320))
                 .renderComponent(this::render);
@@ -87,7 +87,7 @@ public class RfBudgetBuilder implements NTxNodeBuilder {
         Color nc = ChartProps.color(rc, "nf-color", new Color(0xFFD700), new Color(0xD32F2F));
         int fs = (int) Math.max(8, ChartProps.fontSize(rc, 10));
         NTxGraphics gfx = rc.graphics();
-        String title = ChartProps.string(rc, "title", "RF budget");
+        String title = ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.rf-budget.title"));
         gfx.setFont(new Font("SansSerif", Font.BOLD, (int) (fs * 1.1)));
         gfx.setPaint(text);
         gfx.drawString(title, b.minX() + 8, b.minY() + fs);
@@ -96,11 +96,11 @@ public class RfBudgetBuilder implements NTxNodeBuilder {
         double x1 = b.maxX() - 8;
         gfx.setFont(new Font("SansSerif", Font.PLAIN, Math.max(7, fs - 2)));
         gfx.setPaint(muted);
-        gfx.drawString("stage", x0, (float) y);
+        gfx.drawString(ChartProps.msg(rc, "rf.rf-budget.stage"), x0, (float) y);
         gfx.drawString("G (dB)", x0 + (x1 - x0) * 0.3, (float) y);
         gfx.drawString("NF (dB)", x0 + (x1 - x0) * 0.48, (float) y);
-        gfx.drawString("cum G", x0 + (x1 - x0) * 0.66, (float) y);
-        gfx.drawString("cum NF", x0 + (x1 - x0) * 0.82, (float) y);
+        gfx.drawString(ChartProps.msg(rc, "rf.rf-budget.cum-gain"), x0 + (x1 - x0) * 0.66, (float) y);
+        gfx.drawString(ChartProps.msg(rc, "rf.rf-budget.cum-nf"), x0 + (x1 - x0) * 0.82, (float) y);
         y += fs;
         gfx.setStroke(new BasicStroke(0.8f));
         gfx.drawLine((float) x0, (float) y, (float) x1, (float) y);

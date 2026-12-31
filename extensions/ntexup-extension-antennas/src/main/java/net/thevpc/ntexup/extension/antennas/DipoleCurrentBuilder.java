@@ -83,19 +83,19 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
         NTxNode node = rc.node();
 
         // ---- physics parameters
-        double lenParam = dbl(node, "length", Double.NaN);
-        double length = !Double.isNaN(lenParam) ? lenParam : presetLength(str(node, "preset", "half-wave"));
+        double lenParam = dbl(rc, "length", Double.NaN);
+        double length = !Double.isNaN(lenParam) ? lenParam : presetLength(str(rc, "preset", "half-wave"));
         length = Math.max(0.001, length); // in wavelengths
 
         // ---- time
-        double periodMs = dbl(node, "animate-period", 2000.0);
+        double periodMs = dbl(rc, "animate-period", 2000.0);
         if (periodMs <= 0) periodMs = 2000.0;
         // Mode: print (export) -> static; animate (live presentation) -> moving; otherwise static (editor preview)
         boolean print = rc.isPrint();
         boolean animMode = rc.isAnimate() && !print;
         boolean live = animMode && rc.isPageShowing();
-        double phaseDeg = dbl(node, "phase", 0);                 // static snapshot phase
-        if (print) phaseDeg = dbl(node, "phase-print", phaseDeg); // optional print-specific snapshot
+        double phaseDeg = dbl(rc, "phase", 0);                 // static snapshot phase
+        if (print) phaseDeg = dbl(rc, "phase-print", phaseDeg); // optional print-specific snapshot
         double wt = Math.toRadians(phaseDeg);
         if (live) {
             double elapsedMs = rc.pageElapsedSeconds() * 1000.0;
@@ -107,34 +107,34 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
         // ---- what to show
         // "show" is the base; "show-print" / "show-animate" override it per mode.
         // Inside an override, the token "base" expands to the base list: show-print:"base,envelope,-arrows"
-        String baseSpec = str(node, "show", DEFAULT_SHOW);
+        String baseSpec = str(rc, "show", DEFAULT_SHOW);
         String showSpec = baseSpec;
         if (print) {
-            showSpec = str(node, "show-print", baseSpec).replaceAll("\\bbase\\b", baseSpec);
+            showSpec = str(rc, "show-print", baseSpec).replaceAll("\\bbase\\b", baseSpec);
         } else if (animMode) {
-            showSpec = str(node, "show-animate", baseSpec).replaceAll("\\bbase\\b", baseSpec);
+            showSpec = str(rc, "show-animate", baseSpec).replaceAll("\\bbase\\b", baseSpec);
         }
         Set<String> show = parseShow(showSpec);
         boolean pattern = show.contains("pattern");
 
         // ---- style
         Paint currentPaint = rc.getLineColor(true);
-        Paint wirePaint = paint(node, "wire-color", Color.DARK_GRAY);
-        Paint posPaint = paint(node, "charge-pos-color", new Color(0xD32F2F));
-        Paint negPaint = paint(node, "charge-neg-color", new Color(0x1976D2));
-        Paint wavePos = paint(node, "wave-color", new Color(0xE65100));
-        Paint waveNeg = paint(node, "wave-neg-color", new Color(0x0277BD));
-        Paint patPaint = paint(node, "pattern-color", new Color(0x2E7D32));
-        Paint gridPaint = paint(node, "grid-color", new Color(128, 128, 128));
-        Paint textPaint = paint(node, "text-color", Color.DARK_GRAY);
-        float lineW = (float) dbl(node, "line-width", 2.0);
-        float wireW = (float) dbl(node, "wire-width", 3.0);
+        Paint wirePaint = paint(rc, "wire-color", Color.DARK_GRAY);
+        Paint posPaint = paint(rc, "charge-pos-color", new Color(0xD32F2F));
+        Paint negPaint = paint(rc, "charge-neg-color", new Color(0x1976D2));
+        Paint wavePos = paint(rc, "wave-color", new Color(0xE65100));
+        Paint waveNeg = paint(rc, "wave-neg-color", new Color(0x0277BD));
+        Paint patPaint = paint(rc, "pattern-color", new Color(0x2E7D32));
+        Paint gridPaint = paint(rc, "grid-color", new Color(128, 128, 128));
+        Paint textPaint = paint(rc, "text-color", Color.DARK_GRAY);
+        float lineW = (float) dbl(rc, "line-width", 2.0);
+        float wireW = (float) dbl(rc, "wire-width", 3.0);
 
         // ---- layout
         NTxBounds2D b = rc.selfBounds2D();
         double w = b.widthX();
         double h = b.widthY();
-        double patW = pattern ? w * clamp(dbl(node, "pattern-width", 0.42), 0.15, 0.7) : 0;
+        double patW = pattern ? w * clamp(dbl(rc, "pattern-width", 0.42), 0.15, 0.7) : 0;
         double leftW = w - patW;
         double cx = b.minX() + leftW / 2.0;
         double cy = b.minY() + h / 2.0;
@@ -143,19 +143,19 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
         // "min-wire" (fraction of height) long so very short dipoles stay visible.
         // Radius available for the radiated field, and how many wavelengths we want to see in it.
         double waveRMax = Math.min(leftW / 2.0, h / 2.0) - 2;
-        double waveCount = Math.max(0.5, dbl(node, "wave-count", 3.0));
+        double waveCount = Math.max(0.5, dbl(rc, "wave-count", 3.0));
         double lambdaPx;
-        if (dbl(node, "wavelength", Double.NaN) > 0) {
-            lambdaPx = dbl(node, "wavelength", 0.5) * h;
+        if (dbl(rc, "wavelength", Double.NaN) > 0) {
+            lambdaPx = dbl(rc, "wavelength", 0.5) * h;
         } else if (show.contains("waves") || show.contains("rays")) {
             lambdaPx = waveRMax / waveCount;   // several wavelengths visible => propagation is readable
         } else {
             lambdaPx = h * 0.8 / Math.max(length, 1.0);
         }
-        double minWire = dbl(node, "min-wire", 0.14) * h;
+        double minWire = dbl(rc, "min-wire", 0.14) * h;
         double wirePx = Math.max(length * lambdaPx, minWire);
         double halfPx = wirePx / 2.0;
-        double bulgePx = Math.min(leftW * 0.3, h * 0.2) * dbl(node, "bulge", 1.0);
+        double bulgePx = Math.min(leftW * 0.3, h * 0.2) * dbl(rc, "bulge", 1.0);
 
         // normalization of I(u) so the largest current always uses the full bulge
         double iMax = 0;
@@ -174,9 +174,9 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
             double rMax = waveRMax;
             double r0 = Math.max(halfPx * 1.1, 0.25 * lambdaPx);
             double frac = wt / (2 * Math.PI);
-            String style = str(node, "wave-style", "field");
+            String style = str(rc, "wave-style", "field");
             if (style.equalsIgnoreCase("rings")) {
-                int maxRings = (int) dbl(node, "wave-rings", 40);
+                int maxRings = (int) dbl(rc, "wave-rings", 40);
                 // crests at r = lambda (frac - 1/4 + j/2), alternating sign
                 int j = (int) Math.ceil((r0 / lambdaPx - frac + 0.25) * 2);
                 stroke(g, lineW);
@@ -200,7 +200,7 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
                 }
             } else {
                 // "field": colour map of the instantaneous E field (crest / trough), drawn as short thick strokes
-                double cell = Math.max(3, dbl(node, "wave-cell", 5));
+                double cell = Math.max(3, dbl(rc, "wave-cell", 5));
                 strokeButt(g, (float) cell);
                 GeneralPath dash = new GeneralPath();
                 for (double py = cy - rMax; py <= cy + rMax; py += cell) {
@@ -267,7 +267,7 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
         }
 
         // ---- 4. current arrows (direction + magnitude, +z is up)
-        int nArrows = (int) dbl(node, "arrows", 9);
+        int nArrows = (int) dbl(rc, "arrows", 9);
         if (show.contains("arrows") && nArrows > 0) {
             GeneralPath arrows = new GeneralPath();
             double cell = wirePx / nArrows;
@@ -293,9 +293,9 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
         }
 
         // ---- 5. charge density (+ / -), 90 degrees ahead of the current
-        int nCharges = (int) dbl(node, "charges", 11);
+        int nCharges = (int) dbl(rc, "charges", 11);
         if (show.contains("charge") && nCharges > 0) {
-            double xOff = dbl(node, "charge-offset", 14);
+            double xOff = dbl(rc, "charge-offset", 14);
             stroke(g, 1.6f);
             for (int i = 0; i < nCharges; i++) {
                 double u = -1 + (i + 0.5) * 2.0 / nCharges;
@@ -321,7 +321,7 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
             double pcx = b.minX() + leftW + patW / 2.0;
             double pcy = cy;
             double R = Math.min(patW / 2.0, h / 2.0) * 0.82;
-            boolean power = "power".equalsIgnoreCase(str(node, "pattern-scale", "field"));
+            boolean power = "power".equalsIgnoreCase(str(rc, "pattern-scale", "field"));
 
             stroke(g, 1.0f);
             g.setPaint(alpha(gridPaint, 110));
@@ -355,7 +355,7 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
 
         // ---- 7. labels
         if (show.contains("labels")) {
-            int fs = (int) dbl(node, "font-size", Math.max(10, h * 0.05));
+            int fs = (int) dbl(rc, "font-size", Math.max(10, h * 0.05));
             g.setFont(new Font("SansSerif", Font.PLAIN, fs));
             g.setPaint(textPaint);
             double x = b.minX() + 6;
@@ -370,7 +370,7 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
 
         // ---- 6b. propagation arrows (Poynting direction), length follows the radiation pattern
         if (show.contains("rays")) {
-            int nr = Math.max(4, (int) dbl(node, "rays", 12));
+            int nr = Math.max(4, (int) dbl(rc, "rays", 12));
             double rb = waveRMax * 0.55, maxLen = waveRMax * 0.4;
             stroke(g, Math.max(1.5f, lineW * 0.8f));
             g.setPaint(patPaint);
@@ -394,7 +394,7 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
 
         // ---- 6c. constructive / destructive markers
         if (show.contains("labels") && (show.contains("waves") || show.contains("rays"))) {
-            int fs = (int) dbl(node, "font-size", Math.max(10, h * 0.05));
+            int fs = (int) dbl(rc, "font-size", Math.max(10, h * 0.05));
             g.setFont(new Font("SansSerif", Font.BOLD, fs));
             double am = mainLobe(pat);
             double rr = waveRMax * 0.95;
@@ -517,17 +517,17 @@ public class DipoleCurrentBuilder implements NTxNodeBuilder {
         return out;
     }
 
-    private static double dbl(NTxNode n, String name, double def) {
-        return NTxValue.of(n.getPropertyValue(name)).asDouble().orElse(def);
+    private static double dbl(NTxRendererContext n, String name, double def) {
+        return NTxValue.of(n.computePropertyValue(name).orNull()).asDouble().orElse(def);
     }
 
     // NOTE: asString() is assumed to exist on NTxValue, like asDouble()/asPaint().
-    private static String str(NTxNode n, String name, String def) {
-        return NTxValue.of(n.getPropertyValue(name)).asString().orElse(def);
+    private static String str(NTxRendererContext n, String name, String def) {
+        return NTxValue.of(n.computePropertyValue(name).orNull()).asString().orElse(def);
     }
 
-    private static Paint paint(NTxNode n, String name, Paint def) {
-        return NTxValue.of(n.getPropertyValue(name)).asPaint().orElse(def);
+    private static Paint paint(NTxRendererContext n, String name, Paint def) {
+        return NTxValue.of(n.computePropertyValue(name).orNull()).asPaint().orElse(def);
     }
 
     private static Paint alpha(Paint p, int a) {

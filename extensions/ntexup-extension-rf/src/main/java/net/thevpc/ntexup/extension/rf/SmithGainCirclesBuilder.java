@@ -36,7 +36,7 @@ public class SmithGainCirclesBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("smith-gain-circles")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .renderComponent(this::render);
     }

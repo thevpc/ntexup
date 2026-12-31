@@ -93,3 +93,17 @@ page {
 - No dependencies on other ntexup extensions (only on ntexup-api)
 
 The extension is ready for use and correctly implements all specified requirements for the dipole-current component.
+
+## patch-antenna
+
+Sizes a rectangular microstrip patch from `freq`, `er`, `h` (or takes `w`/`l`) and draws it in 2D or 3D.
+
+| Group | Params |
+|---|---|
+| Design | `freq`, `er`, `h`, `tand`, `t`, `w`, `l` (lengths accept units: `38mm`, `35um`) |
+| Feed | `feed` = `inset` (default), `edge`, `transformer` (alias `quarter-wave`), `probe` (alias `coax`); `feed-w`, `feed-l`; inset: `inset`, `inset-w`, `gap`; transformer: `tr-w`, `tr-l`; probe: `probe-x`, `probe-y`, `probe-d` |
+| Shape | `trim` (truncated corners), `slot-w`, `slot-l`, `gnd-w`, `gnd-l` |
+| View | `view` = `2d` (default) or `3d`; 3D: `yaw`, `pitch`, `z-scale` |
+| Text/colour | `title`, `show-labels`, `show-dimensions`, `substrate-color`, `ground-color`, `patch-color`, `feed-color`, `text-color`, `font-size`, `theme`, `lang`, `locale` |
+
+The default title follows the feed and the locale (`antennas.patch-antenna.title.<feed>`).

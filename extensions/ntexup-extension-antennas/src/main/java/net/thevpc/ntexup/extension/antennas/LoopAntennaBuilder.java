@@ -56,26 +56,26 @@ public class LoopAntennaBuilder implements NTxNodeBuilder {
         double w = b.widthX(), h = b.widthY();
         Mode m = mode(rc, DEFAULT_SHOW, ALL);
         Style st = style(rc, h);
-        boolean top = "top".equalsIgnoreCase(str(node, "view", "side"));
+        boolean top = "top".equalsIgnoreCase(str(rc, "view", "side"));
         boolean pattern = m.show.contains("pattern");
 
-        double cParam = dbl(node, "circumference", Double.NaN);
-        double circ = !Double.isNaN(cParam) ? cParam : presetCirc(str(node, "preset", "small"));
+        double cParam = dbl(rc, "circumference", Double.NaN);
+        double circ = !Double.isNaN(cParam) ? cParam : presetCirc(str(rc, "preset", "small"));
         circ = clamp(circ, 0.005, 3.0);          // circumference in wavelengths = ka
-        int turns = (int) clamp(dbl(node, "turns", 1), 1, 1000);
+        int turns = (int) clamp(dbl(rc, "turns", 1), 1, 1000);
         double ka = circ;
 
-        double patW = pattern ? w * clamp(dbl(node, "pattern-width", 0.42), 0.15, 0.7) : 0;
+        double patW = pattern ? w * clamp(dbl(rc, "pattern-width", 0.42), 0.15, 0.7) : 0;
         double leftW = w - patW;
         int labelLines = m.show.contains("labels") ? 4 : 0;
         double hEff = h - (labelLines > 0 ? labelLines * st.fontSize * 1.3 + 10 : 0);
         double cx = b.minX() + leftW / 2.0, cy = b.minY() + hEff / 2.0;
 
         double waveRMax = Math.min(leftW / 2.0, hEff / 2.0) - 2;
-        double waveCount = Math.max(0.5, dbl(node, "wave-count", 3.0));
+        double waveCount = Math.max(0.5, dbl(rc, "wave-count", 3.0));
         boolean waves = m.show.contains("waves") || m.show.contains("rays");
         double lambdaPx = waves ? waveRMax / waveCount : waveRMax / 2.0;
-        double loopSize = clamp(dbl(node, "loop-size", 0.25), 0.05, 0.6);
+        double loopSize = clamp(dbl(rc, "loop-size", 0.25), 0.05, 0.6);
         double rPx = loopSize * waveRMax;                       // drawn loop radius (exaggerated when small)
         if (waves) rPx = Math.min(rPx, Math.max(circ / (2 * Math.PI) * lambdaPx, 0.1 * waveRMax));
         double cosWt = Math.cos(m.wt);
@@ -86,35 +86,35 @@ public class LoopAntennaBuilder implements NTxNodeBuilder {
         // ---- radiated field
         if (m.show.contains("waves")) {
             double r0 = Math.max(rPx * 1.3, 0.25 * lambdaPx);
-            boolean rings = "rings".equalsIgnoreCase(str(node, "wave-style", "field"));
+            boolean rings = "rings".equalsIgnoreCase(str(rc, "wave-style", "field"));
             if (top) {
                 // seen along the axis the loop is omnidirectional: E_phi circles expand uniformly
                 rings(g, cx, cy, waveRMax, r0, lambdaPx, m.wt, st.wavePos, st.waveNeg, st.lineW,
-                        (int) dbl(node, "wave-rings", 40), psi -> 1.0);
+                        (int) dbl(rc, "wave-rings", 40), psi -> 1.0);
             } else if (rings) {
                 rings(g, cx, cy, waveRMax, r0, lambdaPx, m.wt, st.wavePos, st.waveNeg, st.lineW,
-                        (int) dbl(node, "wave-rings", 40), psi -> axiAt(pat, Math.PI / 2 - psi));
+                        (int) dbl(rc, "wave-rings", 40), psi -> axiAt(pat, Math.PI / 2 - psi));
             } else {
-                fieldMap(g, cx, cy, waveRMax, r0, Math.max(3, dbl(node, "wave-cell", 5)),
+                fieldMap(g, cx, cy, waveRMax, r0, Math.max(3, dbl(rc, "wave-cell", 5)),
                         axisField(cx, cy, r0, lambdaPx, m.wt, pat), st.wavePos, st.waveNeg);
             }
         }
 
         if (!top) {
-            drawSide(g, m, st, node, cx, cy, rPx, waveRMax, cosWt);
+            drawSide(g, m, st, rc, cx, cy, rPx, waveRMax, cosWt);
         } else {
             drawTop(g, m, st, cx, cy, rPx, cosWt);
         }
 
         // ---- propagation arrows and pattern
         if (m.show.contains("rays")) {
-            rays(g, cx, cy, waveRMax * 0.62, waveRMax * 0.36, Math.max(4, (int) dbl(node, "rays", 12)),
+            rays(g, cx, cy, waveRMax * 0.62, waveRMax * 0.36, Math.max(4, (int) dbl(rc, "rays", 12)),
                     st.pattern, st.lineW, top ? psi -> 1.0 : psi -> axiAt(pat, Math.PI / 2 - psi));
         }
         if (pattern) {
             double R = Math.min(patW / 2.0, hEff / 2.0) * 0.82;
             polar(g, b.minX() + leftW + patW / 2.0, cy, R, top ? psi -> 1.0 : psi -> axiAt(pat, Math.PI / 2 - psi),
-                    str(node, "pattern-scale", "field"), st.pattern, st.grid, st.lineW);
+                    str(rc, "pattern-scale", "field"), st.pattern, st.grid, st.lineW);
         }
 
         // ---- labels
@@ -143,12 +143,12 @@ public class LoopAntennaBuilder implements NTxNodeBuilder {
 
     // ------------------------------------------------------------------ side view
 
-    private void drawSide(NTxGraphics g, Mode m, Style st, NTxNode node, double cx, double cy, double rPx,
+    private void drawSide(NTxGraphics g, Mode m, Style st, NTxRendererContext rc, double cx, double cy, double rPx,
                           double bound, double cosWt) {
         double amp = Math.abs(cosWt);
         // H field lines (quasi-static Biot-Savart field of the loop; same shape at all times, direction follows cos wt)
         if (m.show.contains("hfield")) {
-            int nLines = (int) clamp(dbl(node, "h-lines", 7), 1, 9);
+            int nLines = (int) clamp(dbl(rc, "h-lines", 7), 1, 9);
             double[] seeds = {0, 0.4, 0.75, 1.3, 1.8, 2.5, 3.4, 4.5, 6.0};
             int alpha = (int) (70 + 160 * amp);
             double limit = bound / rPx;

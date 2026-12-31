@@ -27,5 +27,9 @@
   "antennas.loop-antenna.dual": "(مقابل ثنائي القطب القصير: E ↔ H)",
   "antennas.loop-antenna.uniform": "(يُفترض تيار منتظم)",
   "antennas.loop-antenna.top-view": "منظر علوي: H خارج من الصفحة / داخل فيها، وEφ دوائر حول المحور",
-  "antennas.loop-antenna.side-view": "منظر جانبي: التيار خارج (⊙) / داخل (⊗) الصفحة، وخطوط H عبر الحلقة"
+  "antennas.loop-antenna.side-view": "منظر جانبي: التيار خارج (⊙) / داخل (⊗) الصفحة، وخطوط H عبر الحلقة",
+  "antennas.patch-antenna.title.inset": "رقعة بتغذية مدمجة",
+  "antennas.patch-antenna.title.edge": "رقعة بتغذية من الحافة",
+  "antennas.patch-antenna.title.transformer": "رقعة بمحوّل ربع الموجة",
+  "antennas.patch-antenna.title.probe": "رقعة بتغذية مسبار"
 }

@@ -34,7 +34,7 @@ public class BounceDiagramBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("bounce-diagram")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 2000, 420, 100, 2000, 300))
                 .renderComponent(this::render);
@@ -55,7 +55,7 @@ public class BounceDiagramBuilder implements NTxNodeBuilder {
         double v = Math.max(1e7, ChartProps.dbl(rc, "velocity", 2e8));
         double td = length / v * 1e9; // one-way ns
         int bounces = Math.max(1, ChartProps.integer(rc, "bounces", 4));
-        String title = ChartProps.string(rc, "title", "Bounce diagram");
+        String title = ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.bounce-diagram.title"));
         Color line = ChartProps.color(rc, "line-color", new Color(0xDCE6F5), new Color(0x263238));
         Color src = ChartProps.color(rc, "source-color", new Color(0x64B5F6), new Color(0x1565C0));
         Color load = ChartProps.color(rc, "load-color", new Color(0xFFD700), new Color(0xD32F2F));
@@ -77,9 +77,9 @@ public class BounceDiagramBuilder implements NTxNodeBuilder {
         g.drawLine((float) x1, (float) y0, (float) x1, (float) y1);
         g.setPaint(src);
         g.setFont(new Font("SansSerif", Font.BOLD, fs));
-        g.drawString("source", (float) x0 - 20, (float) y0 - 4);
+        g.drawString(ChartProps.msg(rc, "rf.bounce-diagram.source"), (float) x0 - 20, (float) y0 - 4);
         g.setPaint(load);
-        g.drawString("load", (float) x1 - 12, (float) y0 - 4);
+        g.drawString(ChartProps.msg(rc, "rf.bounce-diagram.load"), (float) x1 - 12, (float) y0 - 4);
         g.setPaint(text);
         g.setFont(new Font("SansSerif", Font.PLAIN, (int) Math.max(9.5, fs - 1)));
         g.drawString("Γs=" + fmt(gs), (float) x0 - 30, (float) y1 + fs);

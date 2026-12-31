@@ -32,7 +32,7 @@ public class NTxArchNodeBuilder implements NTxNodeBuilder {
     @Override
     public void build(NTxNodeBuilderContext builderContext) {
         builderContext.id(NODE)
-                .parseParam().matchesNamedPair("kind", "label", "state", "then-state", "then-step", "badge", "sublabel", "encrypted", "place").then()
+                .parseParam().matchesNamedPair("kind", "label", "state", "then-state", "then-step", "badge", "sublabel", "encrypted", "place", "label-size", "sublabel-size", "badge-size").then()
                 .parseParam().matchesStringOrName().storeName("label").ignoreDuplicates(true).then()
                 .renderComponent(this::render);
     }
@@ -65,6 +65,9 @@ public class NTxArchNodeBuilder implements NTxNodeBuilder {
         String state = state(ctx).toLowerCase(Locale.ROOT);
         String sub = str(ctx, "sublabel");
         String badge = str(ctx, "badge");
+        double labelSize = scale(ctx, "label-size");
+        double subSize = scale(ctx, "sublabel-size");
+        double badgeSize = scale(ctx, "badge-size");
         boolean encrypted = NTxValue.of(ctx.computePropertyValue("encrypted").orNull()).asBoolean().orElse(false);
         Color accent = NTxValue.of(ctx.node().getPropertyValue("color").orNull()).asColor().orNull(); // the ring colour; inherited text colour is not used
         if (accent == null) {
@@ -83,7 +86,13 @@ public class NTxArchNodeBuilder implements NTxNodeBuilder {
             return;
         }
         paint(ctx.graphics().graphics2D(), new Rectangle2D.Double(b.minX(), b.minY(), b.widthX(), b.widthY()),
-                kind, label, sub, badge, encrypted, state, accent, foreground(ctx), background(ctx));
+                kind, label, sub, badge, encrypted, state, accent, foreground(ctx), background(ctx), labelSize, subSize, badgeSize);
+    }
+
+    /** A text size factor ({@code badge-size:0.8} shrinks to 80% of the automatic size); 1 when absent. */
+    private static double scale(NTxRendererContext ctx, String name) {
+        double v = NTxValue.of(ctx.computePropertyValue(name).orNull()).asDoubleOrNumber().orElse(1.0);
+        return v > 0 ? v : 1.0;
     }
 
     private static Color foreground(NTxRendererContext ctx) {
@@ -108,6 +117,15 @@ public class NTxArchNodeBuilder implements NTxNodeBuilder {
     /** Pure drawing, shared with the tests and the sequence and text-topology views. */
     static void paint(Graphics2D g0, Rectangle2D box, String kind, String label, String sub, String badge, boolean encrypted,
                       String state, Color accent, Color text, Color cardBg) {
+        paint(g0, box, kind, label, sub, badge, encrypted, state, accent, text, cardBg, 1, 1, 1);
+    }
+
+    /**
+     * The three size factors scale the label, sublabel and badge text. Whatever the factor, a text that would
+     * overflow the card is shrunk until it fits.
+     */
+    static void paint(Graphics2D g0, Rectangle2D box, String kind, String label, String sub, String badge, boolean encrypted,
+                      String state, Color accent, Color text, Color cardBg, double labelSize, double subSize, double badgeSize) {
         Graphics2D g = (Graphics2D) g0.create();
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -137,7 +155,7 @@ public class NTxArchNodeBuilder implements NTxNodeBuilder {
             g.draw(card);
             // text sizes
             boolean hasLabel = label != null && !label.isBlank();
-            double fs = Math.max(5, Math.min(h * 0.17, w * 0.14));
+            double fs = Math.max(5, Math.min(h * 0.17, w * 0.14)) * labelSize;
             Font base = g.getFont().deriveFont(Font.BOLD, (float) fs);
             g.setFont(base);
             FontMetrics fm = g.getFontMetrics();
@@ -149,8 +167,14 @@ public class NTxArchNodeBuilder implements NTxNodeBuilder {
                 fm = g.getFontMetrics();
             }
             double textH = hasLabel ? fm.getHeight() : 0;
-            Font subFont = base.deriveFont(Font.PLAIN, (float) (fs * 0.78));
+            double sfs = fs * 0.78 * subSize;
+            Font subFont = base.deriveFont(Font.PLAIN, (float) sfs);
             FontMetrics fms = g.getFontMetrics(subFont);
+            while (sub != null && fms.stringWidth(sub) > w * 0.92 && sfs > 3) {
+                sfs -= 0.5;
+                subFont = base.deriveFont(Font.PLAIN, (float) sfs);
+                fms = g.getFontMetrics(subFont);
+            }
             if (sub != null && !sub.isBlank()) {
                 textH += fms.getHeight();
             }
@@ -207,17 +231,24 @@ public class NTxArchNodeBuilder implements NTxNodeBuilder {
                 g.drawString(sub, (float) (box.getCenterX() - fms.stringWidth(sub) / 2.0), (float) (box.getY() + h - pad - fms.getDescent()));
             }
             if (badge != null && !badge.isBlank()) {
-                Font bf = base.deriveFont(Font.BOLD, (float) (fs * 0.7));
+                double bfs = fs * 0.7 * badgeSize;
+                Font bf = base.deriveFont(Font.BOLD, (float) bfs);
                 g.setFont(bf);
                 FontMetrics fb = g.getFontMetrics();
-                double bwid = fb.stringWidth(badge) + fs * 0.7;
+                while (fb.stringWidth(badge) + bfs * 1.0 > w * 0.9 && bfs > 3) {
+                    bfs -= 0.5;
+                    bf = base.deriveFont(Font.BOLD, (float) bfs);
+                    g.setFont(bf);
+                    fb = g.getFontMetrics();
+                }
+                double bwid = fb.stringWidth(badge) + bfs;
                 double bhei = fb.getHeight() * 0.95;
                 double bx = box.getMaxX() - bwid - pad * 0.4;
                 double by = box.getY() + pad * 0.4;
                 g.setColor(ring);
                 g.fill(new RoundRectangle2D.Double(bx, by, bwid, bhei, bhei, bhei));
                 g.setColor(Color.WHITE);
-                g.drawString(badge, (float) (bx + fs * 0.35), (float) (by + fb.getAscent() * 0.95));
+                g.drawString(badge, (float) (bx + bfs * 0.5), (float) (by + fb.getAscent() * 0.95));
             }
         } finally {
             g.dispose();

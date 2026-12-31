@@ -15,18 +15,25 @@ class TestGraphZonesLayout {
         int[] to = {1, 2, 3, 4, 5};
         int[] group = {0, 0, -1, 1, 1, -1};
         var r = NTxGraphLayout.layout(6, from, to, NTxGraphLayout.Mode.HIERARCHICAL, NTxGraphLayout.Direction.RIGHT, 10, 10, 4, 6, group);
+        // the layout is zone-major: zones follow each other along the flow and share a rank across it, so what
+        // must hold is that the box around a zone (its members, 10 x 10 each) covers no vertex of another zone
         for (int g = 0; g < 2; g++) {
-            double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
+            double loX = Double.POSITIVE_INFINITY, hiX = Double.NEGATIVE_INFINITY;
+            double loY = Double.POSITIVE_INFINITY, hiY = Double.NEGATIVE_INFINITY;
             for (int v = 0; v < 6; v++) {
                 if (group[v] == g) {
-                    lo = Math.min(lo, r.y[v] - 5);
-                    hi = Math.max(hi, r.y[v] + 5);
+                    loX = Math.min(loX, r.x[v] - 5);
+                    hiX = Math.max(hiX, r.x[v] + 5);
+                    loY = Math.min(loY, r.y[v] - 5);
+                    hiY = Math.max(hiY, r.y[v] + 5);
                 }
             }
             for (int v = 0; v < 6; v++) {
                 if (group[v] != g) {
-                    boolean overlaps = r.y[v] + 5 > lo + 1e-9 && r.y[v] - 5 < hi - 1e-9;
-                    assertTrue(!overlaps, "vertex " + v + " lies inside the band of zone " + g + " [" + lo + ", " + hi + "] at y=" + r.y[v]);
+                    boolean overlapsX = r.x[v] + 5 > loX + 1e-9 && r.x[v] - 5 < hiX - 1e-9;
+                    boolean overlapsY = r.y[v] + 5 > loY + 1e-9 && r.y[v] - 5 < hiY - 1e-9;
+                    assertTrue(!(overlapsX && overlapsY), "vertex " + v + " lies inside the box of zone " + g
+                            + " x[" + loX + ", " + hiX + "] y[" + loY + ", " + hiY + "] at (" + r.x[v] + ", " + r.y[v] + ")");
                 }
             }
         }

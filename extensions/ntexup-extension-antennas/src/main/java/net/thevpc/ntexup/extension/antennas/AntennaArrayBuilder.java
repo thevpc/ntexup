@@ -188,7 +188,7 @@ public class AntennaArrayBuilder implements NTxNodeBuilder {
 
         // title
         if (hasTitle) {
-            g.setFont(font(SANS_SERIF, BOLD, Math.max(11.0, h * 0.05)));
+            net.thevpc.ntexup.extension.antennas.phys.AntennaKit.fitFont(g, font(SANS_SERIF, BOLD, Math.max(11.0, h * 0.05)), title, w - 16);
             g.setPaint(titleColor);
             double tw = g.getFontMetrics().stringWidth(title);
             g.drawString(title, x0 + w / 2 - tw / 2, y0 + titleH * 0.62);
@@ -201,7 +201,7 @@ public class AntennaArrayBuilder implements NTxNodeBuilder {
         String taperTxt = custom ? "explicite" : taper;
         String footer = String.format("N = %d │ d/λ = %.2f │ θ0 = %.1f° │ β = %.1f° │ Taper = %s",
                 n, model.getDOverLambda(), model.getSteeringAngleDeg(), model.getBetaDeg(), taperTxt);
-        g.setFont(font(MONOSPACED, PLAIN, Math.max(8.0, h * 0.028)));
+        net.thevpc.ntexup.extension.antennas.phys.AntennaKit.fitFont(g, font(MONOSPACED, PLAIN, Math.max(8.0, h * 0.028)), footer, w - 16);
         g.setPaint(labelColor);
         double fw = g.getFontMetrics().stringWidth(footer);
         g.drawString(footer, x0 + w / 2 - fw / 2, y0 + h - footH * 0.55);

@@ -1,9 +1,15 @@
 package net.thevpc.ntexup.extension.shapes2d.graph;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.PriorityQueue;
+import java.util.TreeSet;
 
 /**
  * Automatic placement of graph vertices. Pure geometry: no rendering types, no randomness, no dependency on
@@ -78,6 +84,8 @@ public final class NTxGraphLayout {
         public final double[] y;
         /** Per edge, intermediate waypoints (x0,y0,x1,y1,...) or empty. */
         public final double[][] waypoints;
+        /** Per zone, {x, y, width, height} in the same coordinate space as x/y, or null when not computed. */
+        public double[][] zoneRects;
         public double width;
         public double height;
         public final double nodeW;
@@ -110,6 +118,16 @@ public final class NTxGraphLayout {
                 for (int k = 0; k < w.length; k += 2) {
                     w[k] = offX + w[k] * s;
                     w[k + 1] = offY + w[k + 1] * s;
+                }
+            }
+            if (zoneRects != null) {
+                for (double[] zr : zoneRects) {
+                    if (zr != null) {
+                        zr[0] = offX + zr[0] * s;
+                        zr[1] = offY + zr[1] * s;
+                        zr[2] *= s;
+                        zr[3] *= s;
+                    }
                 }
             }
             width *= s;
@@ -227,6 +245,568 @@ public final class NTxGraphLayout {
             }
         }
         return r;
+    }
+
+    private static final class ZBlock {
+        final double w, h;
+        final int[] verts;
+        final double[] xs, ys;
+        final int[] zoneIds;
+        final double[][] zoneRects;
+
+        ZBlock(double w, double h, int[] verts, double[] xs, double[] ys) {
+            this(w, h, verts, xs, ys, new int[0], new double[0][]);
+        }
+
+        ZBlock(double w, double h, int[] verts, double[] xs, double[] ys, int[] zoneIds, double[][] zoneRects) {
+            this.w = w;
+            this.h = h;
+            this.verts = verts;
+            this.xs = xs;
+            this.ys = ys;
+            this.zoneIds = zoneIds;
+            this.zoneRects = zoneRects;
+        }
+    }
+
+    /**
+     * Nested zones layout. Top-level zones are compound blocks ranked along the flow axis by edges between their
+     * descendants, with zones of the same rank stacked across the flow. Inside a zone, child zones are stacked
+     * vertically and the direct vertices (or leaf zone members) are laid out in a horizontal chain/columns by
+     * their internal edges. The result uses the same coordinate space as {@link #layout}.
+     */
+    public static Result layoutNested(int n, int[] from, int[] to, Mode mode, Direction dir,
+                                      double nodeW, double nodeH, double gapX, double gapY,
+                                      int[] vertexZone, int zoneCount, int[] zoneParent,
+                                      boolean[] zoneRow, boolean[] zoneMachine, int[] zoneWrap) {
+        Result r = new Result(n, from.length, nodeW, nodeH);
+        if (n == 0) {
+            return r;
+        }
+        @SuppressWarnings("unchecked")
+        List<Integer>[] direct = new List[zoneCount];
+        @SuppressWarnings("unchecked")
+        List<Integer>[] children = new List[zoneCount];
+        for (int z = 0; z < zoneCount; z++) {
+            direct[z] = new ArrayList<>();
+            children[z] = new ArrayList<>();
+        }
+        for (int v = 0; v < n; v++) {
+            int z = vertexZone[v];
+            if (z >= 0 && z < zoneCount) {
+                direct[z].add(v);
+            }
+        }
+        for (int z = 0; z < zoneCount; z++) {
+            int p = zoneParent[z];
+            if (p >= 0 && p < zoneCount && p != z) {
+                children[p].add(z);
+            }
+        }
+        List<Integer> roots = new ArrayList<>();
+        for (int z = 0; z < zoneCount; z++) {
+            int p = zoneParent[z];
+            if (p < 0 || p >= zoneCount || p == z) {
+                roots.add(z);
+            }
+        }
+        // root zone containing each vertex
+        int[] rootOf = new int[n];
+        for (int v = 0; v < n; v++) {
+            int z = vertexZone[v];
+            int guard = 0;
+            while (z >= 0 && z < zoneCount && zoneParent[z] >= 0 && zoneParent[z] < zoneCount && zoneParent[z] != z && guard++ < 64) {
+                z = zoneParent[z];
+            }
+            rootOf[v] = z;
+        }
+        ZBlock[] blocks = new ZBlock[zoneCount];
+        for (int z : roots) {
+            blocks[z] = layoutZoneBlock(z, direct, children, from, to, nodeW, nodeH, gapX, gapY, zoneRow, zoneMachine, zoneWrap);
+        }
+        int rootCount = roots.size();
+        int[] rank = new int[zoneCount];
+        for (int pass = 0; pass < rootCount; pass++) {
+            boolean changed = false;
+            for (int e = 0; e < from.length; e++) {
+                int a = rootOf[from[e]], b = rootOf[to[e]];
+                if (a != b && a >= 0 && b >= 0 && rank[b] < rank[a] + 1 && rank[a] + 1 < rootCount) {
+                    rank[b] = rank[a] + 1;
+                    changed = true;
+                }
+            }
+            if (!changed) {
+                break;
+            }
+        }
+        int maxRank = 0;
+        for (int z : roots) {
+            maxRank = Math.max(maxRank, rank[z]);
+        }
+        List<List<Integer>> rankZones = new ArrayList<>();
+        for (int i = 0; i <= maxRank; i++) {
+            rankZones.add(new ArrayList<>());
+        }
+        for (int z : roots) {
+            rankZones.get(rank[z]).add(z);
+        }
+        double stackGap = nodeH * 0.20;
+        double rankGap = nodeW * 0.24;
+        double[] rankW = new double[maxRank + 1];
+        double[] rankH = new double[maxRank + 1];
+        int nonEmptyRanks = 0;
+        for (int i = 0; i <= maxRank; i++) {
+            List<Integer> rz = rankZones.get(i);
+            if (rz.isEmpty()) {
+                continue;
+            }
+            nonEmptyRanks++;
+            double sumH = 0;
+            for (int z : rz) {
+                ZBlock b = blocks[z];
+                rankW[i] = Math.max(rankW[i], b.w);
+                sumH += b.h;
+            }
+            rankH[i] = sumH + stackGap * (rz.size() - 1);
+        }
+        double totalW = 0;
+        double totalH = 0;
+        for (int i = 0; i <= maxRank; i++) {
+            if (!rankZones.get(i).isEmpty()) {
+                totalW += rankW[i];
+                totalH = Math.max(totalH, rankH[i]);
+            }
+        }
+        if (nonEmptyRanks > 1) {
+            totalW += rankGap * (nonEmptyRanks - 1);
+        }
+        double[] gx = new double[n];
+        double[] gy = new double[n];
+        double[][] zoneRects = new double[zoneCount][];
+        double xCursor = 0;
+        for (int i = 0; i <= maxRank; i++) {
+            List<Integer> rz = rankZones.get(i);
+            if (rz.isEmpty()) {
+                continue;
+            }
+            double yCursor = (totalH - rankH[i]) / 2;
+            for (int z : rz) {
+                ZBlock b = blocks[z];
+                double ox = xCursor + (rankW[i] - b.w) / 2;
+                double oy = yCursor;
+                for (int k = 0; k < b.verts.length; k++) {
+                    int v = b.verts[k];
+                    gx[v] = ox + b.xs[k];
+                    gy[v] = oy + b.ys[k];
+                }
+                for (int k = 0; k < b.zoneIds.length; k++) {
+                    double[] zr = b.zoneRects[k];
+                    zoneRects[b.zoneIds[k]] = new double[]{ox + zr[0], oy + zr[1], zr[2], zr[3]};
+                }
+                yCursor += b.h + stackGap;
+            }
+            xCursor += rankW[i] + rankGap;
+        }
+        boolean horizontal = dir == Direction.RIGHT || dir == Direction.LEFT;
+        if (horizontal) {
+            boolean left = dir == Direction.LEFT;
+            for (int v = 0; v < n; v++) {
+                r.x[v] = left ? totalW - gx[v] : gx[v];
+                r.y[v] = gy[v];
+            }
+            r.width = totalW;
+            r.height = totalH;
+            for (int z = 0; z < zoneCount; z++) {
+                double[] zr = zoneRects[z];
+                if (zr != null && left) {
+                    zr[0] = totalW - (zr[0] + zr[2]);
+                }
+            }
+            r.zoneRects = zoneRects;
+        } else {
+            for (int v = 0; v < n; v++) {
+                r.x[v] = gy[v];
+                r.y[v] = dir == Direction.UP ? totalH - gx[v] : gx[v];
+            }
+            r.width = totalH;
+            r.height = totalW;
+        }
+        if (mode == Mode.ORTHOGONAL) {
+            for (int e = 0; e < from.length; e++) {
+                r.waypoints[e] = routeOrthogonal(r, from[e], to[e], nodeW, nodeH, gapX, gapY);
+            }
+        }
+        return r;
+    }
+
+    private static final class RouteNode implements Comparable<RouteNode> {
+        final int state;
+        final double cost;
+
+        RouteNode(int state, double cost) {
+            this.state = state;
+            this.cost = cost;
+        }
+
+        @Override
+        public int compareTo(RouteNode o) {
+            int c = Double.compare(cost, o.cost);
+            return c != 0 ? c : Integer.compare(state, o.state);
+        }
+    }
+
+    private static boolean inside(double x, double y, double[] rects) {
+        for (int i = 0; i < rects.length; i += 4) {
+            if (x > rects[i] + 1e-6 && x < rects[i + 2] - 1e-6
+                    && y > rects[i + 1] + 1e-6 && y < rects[i + 3] - 1e-6) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hBlocked(double x1, double x2, double y, double[] rects) {
+        double lo = Math.min(x1, x2), hi = Math.max(x1, x2);
+        for (int i = 0; i < rects.length; i += 4) {
+            if (y > rects[i + 1] + 1e-6 && y < rects[i + 3] - 1e-6
+                    && hi > rects[i] + 1e-6 && lo < rects[i + 2] - 1e-6) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean vBlocked(double x, double y1, double y2, double[] rects) {
+        double lo = Math.min(y1, y2), hi = Math.max(y1, y2);
+        for (int i = 0; i < rects.length; i += 4) {
+            if (x > rects[i] + 1e-6 && x < rects[i + 2] - 1e-6
+                    && hi > rects[i + 1] + 1e-6 && lo < rects[i + 3] - 1e-6) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static double[] routeOrthogonal(Result r, int a, int b, double nodeW, double nodeH, double gapX, double gapY) {
+        if (a == b || a < 0 || b < 0) {
+            return new double[0];
+        }
+        double ax = r.x[a], ay = r.y[a], bx = r.x[b], by = r.y[b];
+        double clear = Math.max(0.8, Math.min(gapX, gapY) * 0.30);
+        List<double[]> obstaclesList = new ArrayList<>();
+        for (int v = 0; v < r.x.length; v++) {
+            if (v == a || v == b) {
+                continue;
+            }
+            obstaclesList.add(new double[]{
+                    r.x[v] - nodeW / 2 - clear, r.y[v] - nodeH / 2 - clear,
+                    r.x[v] + nodeW / 2 + clear, r.y[v] + nodeH / 2 + clear
+            });
+        }
+        double[] rects = new double[obstaclesList.size() * 4];
+        for (int i = 0; i < obstaclesList.size(); i++) {
+            System.arraycopy(obstaclesList.get(i), 0, rects, i * 4, 4);
+        }
+        if (Math.abs(ay - by) < 1e-6 && !hBlocked(ax, bx, ay, rects)) {
+            return new double[0];
+        }
+        if (Math.abs(ax - bx) < 1e-6 && !vBlocked(ax, ay, by, rects)) {
+            return new double[0];
+        }
+        TreeSet<Double> xs = new TreeSet<>();
+        TreeSet<Double> ys = new TreeSet<>();
+        xs.add(ax);
+        xs.add(bx);
+        ys.add(ay);
+        ys.add(by);
+        for (int i = 0; i < rects.length; i += 4) {
+            xs.add(rects[i]);
+            xs.add(rects[i + 2]);
+            ys.add(rects[i + 1]);
+            ys.add(rects[i + 3]);
+        }
+        double[] xa = new double[xs.size()];
+        double[] ya = new double[ys.size()];
+        int xi = 0;
+        for (double d : xs) {
+            xa[xi++] = d;
+        }
+        xi = 0;
+        for (double d : ys) {
+            ya[xi++] = d;
+        }
+        int nx = xa.length;
+        int ny = ya.length;
+        int sxi = 0, syi = 0, txi = 0, tyi = 0;
+        for (int i = 0; i < nx; i++) {
+            if (Math.abs(xa[i] - ax) < 1e-9) sxi = i;
+            if (Math.abs(xa[i] - bx) < 1e-9) txi = i;
+        }
+        for (int i = 0; i < ny; i++) {
+            if (Math.abs(ya[i] - ay) < 1e-9) syi = i;
+            if (Math.abs(ya[i] - by) < 1e-9) tyi = i;
+        }
+        int grid = nx * ny;
+        int states = grid * 3;
+        double[] dist = new double[states];
+        int[] prev = new int[states];
+        Arrays.fill(dist, Double.POSITIVE_INFINITY);
+        Arrays.fill(prev, -1);
+        int startState = (syi * nx + sxi) * 3;
+        int targetCell = tyi * nx + txi;
+        PriorityQueue<RouteNode> pq = new PriorityQueue<>();
+        dist[startState] = 0;
+        pq.add(new RouteNode(startState, 0));
+        int endState = -1;
+        boolean[] done = new boolean[states];
+        while (!pq.isEmpty()) {
+            RouteNode cur = pq.poll();
+            int st = cur.state;
+            if (done[st] || cur.cost > dist[st] + 1e-9) {
+                continue;
+            }
+            done[st] = true;
+            int cell = st / 3;
+            int dir = st % 3;
+            if (cell == targetCell) {
+                endState = st;
+                break;
+            }
+            int cy = cell / nx;
+            int cx = cell % nx;
+            for (int k = 0; k < 4; k++) {
+                int jx = cx + (k == 0 ? -1 : k == 1 ? 1 : 0);
+                int jy = cy + (k == 2 ? -1 : k == 3 ? 1 : 0);
+                if (jx < 0 || jx >= nx || jy < 0 || jy >= ny) {
+                    continue;
+                }
+                double x1 = xa[cx], y1 = ya[cy], x2 = xa[jx], y2 = ya[jy];
+                if (inside(x2, y2, rects)) {
+                    continue;
+                }
+                int ndir = k < 2 ? 1 : 2;
+                if (ndir == 1 && hBlocked(x1, x2, y1, rects)) {
+                    continue;
+                }
+                if (ndir == 2 && vBlocked(x1, y1, y2, rects)) {
+                    continue;
+                }
+                double step = Math.abs(x2 - x1) + Math.abs(y2 - y1);
+                double cost = cur.cost + step + (dir != 0 && dir != ndir ? Math.max(nodeW, nodeH) * 0.35 : 0);
+                int nstate = (jy * nx + jx) * 3 + ndir;
+                if (cost < dist[nstate] - 1e-9) {
+                    dist[nstate] = cost;
+                    prev[nstate] = st;
+                    pq.add(new RouteNode(nstate, cost));
+                }
+            }
+        }
+        if (endState < 0) {
+            return new double[0];
+        }
+        List<double[]> path = new ArrayList<>();
+        for (int st = endState; st >= 0; st = prev[st]) {
+            int cell = st / 3;
+            path.add(new double[]{xa[cell % nx], ya[cell / nx]});
+            if (st == startState) {
+                break;
+            }
+        }
+        Collections.reverse(path);
+        List<double[]> simplified = new ArrayList<>();
+        for (double[] p : path) {
+            while (simplified.size() >= 2) {
+                double[] p0 = simplified.get(simplified.size() - 2);
+                double[] p1 = simplified.get(simplified.size() - 1);
+                boolean sameX = Math.abs(p0[0] - p1[0]) < 1e-6 && Math.abs(p1[0] - p[0]) < 1e-6;
+                boolean sameY = Math.abs(p0[1] - p1[1]) < 1e-6 && Math.abs(p1[1] - p[1]) < 1e-6;
+                if (sameX || sameY) {
+                    simplified.remove(simplified.size() - 1);
+                } else {
+                    break;
+                }
+            }
+            simplified.add(p);
+        }
+        int fromIdx = 0;
+        int toIdx = simplified.size() - 1;
+        while (fromIdx <= toIdx && Math.abs(simplified.get(fromIdx)[0] - ax) < 1e-6
+                && Math.abs(simplified.get(fromIdx)[1] - ay) < 1e-6) {
+            fromIdx++;
+        }
+        while (toIdx >= fromIdx && Math.abs(simplified.get(toIdx)[0] - bx) < 1e-6
+                && Math.abs(simplified.get(toIdx)[1] - by) < 1e-6) {
+            toIdx--;
+        }
+        int count = Math.max(0, toIdx - fromIdx + 1);
+        double[] out = new double[count * 2];
+        for (int i = 0; i < count; i++) {
+            double[] p = simplified.get(fromIdx + i);
+            out[i * 2] = p[0];
+            out[i * 2 + 1] = p[1];
+        }
+        return out;
+    }
+
+    private static ZBlock layoutZoneBlock(int z, List<Integer>[] direct, List<Integer>[] children,
+                                          int[] from, int[] to,
+                                          double nodeW, double nodeH, double gapX, double gapY,
+                                          boolean[] zoneRow, boolean[] zoneMachine, int[] zoneWrap) {
+        List<ZBlock> parts = new ArrayList<>();
+        if (!direct[z].isEmpty()) {
+            int wrap = zoneWrap != null && z < zoneWrap.length ? zoneWrap[z] : 0;
+            parts.add(layoutVertexSet(direct[z], from, to, nodeW, nodeH, gapX, gapY, wrap));
+        }
+        for (int c : children[z]) {
+            parts.add(layoutZoneBlock(c, direct, children, from, to, nodeW, nodeH, gapX, gapY, zoneRow, zoneMachine, zoneWrap));
+        }
+        ZBlock content;
+        if (parts.isEmpty()) {
+            content = new ZBlock(0, 0, new int[0], new double[0], new double[0]);
+        } else if (parts.size() == 1) {
+            content = parts.get(0);
+        } else if (zoneRow != null && z < zoneRow.length && zoneRow[z]) {
+            double partGap = nodeW * 0.22;
+            int totalV = 0;
+            int totalZ = 0;
+            double totalW = 0;
+            double maxH = 0;
+            for (ZBlock p : parts) {
+                totalW += p.w;
+                maxH = Math.max(maxH, p.h);
+                totalV += p.verts.length;
+                totalZ += p.zoneIds.length;
+            }
+            totalW += partGap * (parts.size() - 1);
+            int[] vs = new int[totalV];
+            double[] xs = new double[totalV];
+            double[] ys = new double[totalV];
+            int[] zids = new int[totalZ];
+            double[][] zrs = new double[totalZ][];
+            int at = 0;
+            int zat = 0;
+            double x = 0;
+            for (ZBlock p : parts) {
+                double oy = (maxH - p.h) / 2;
+                for (int k = 0; k < p.verts.length; k++) {
+                    vs[at] = p.verts[k];
+                    xs[at] = x + p.xs[k];
+                    ys[at] = oy + p.ys[k];
+                    at++;
+                }
+                for (int k = 0; k < p.zoneIds.length; k++) {
+                    zids[zat] = p.zoneIds[k];
+                    double[] r = p.zoneRects[k];
+                    zrs[zat] = new double[]{x + r[0], oy + r[1], r[2], r[3]};
+                    zat++;
+                }
+                x += p.w + partGap;
+            }
+            content = new ZBlock(totalW, maxH, vs, xs, ys, zids, zrs);
+        } else {
+            double stackGap = nodeH * 0.22;
+            double maxW = 0;
+            double totalH = 0;
+            int totalV = 0;
+            int totalZ = 0;
+            for (ZBlock p : parts) {
+                maxW = Math.max(maxW, p.w);
+                totalH += p.h;
+                totalV += p.verts.length;
+                totalZ += p.zoneIds.length;
+            }
+            totalH += stackGap * (parts.size() - 1);
+            int[] vs = new int[totalV];
+            double[] xs = new double[totalV];
+            double[] ys = new double[totalV];
+            int[] zids = new int[totalZ];
+            double[][] zrs = new double[totalZ][];
+            int at = 0;
+            int zat = 0;
+            double y = 0;
+            for (ZBlock p : parts) {
+                double ox = (maxW - p.w) / 2;
+                for (int k = 0; k < p.verts.length; k++) {
+                    vs[at] = p.verts[k];
+                    xs[at] = ox + p.xs[k];
+                    ys[at] = y + p.ys[k];
+                    at++;
+                }
+                for (int k = 0; k < p.zoneIds.length; k++) {
+                    zids[zat] = p.zoneIds[k];
+                    double[] r = p.zoneRects[k];
+                    zrs[zat] = new double[]{ox + r[0], y + r[1], r[2], r[3]};
+                    zat++;
+                }
+                y += p.h + stackGap;
+            }
+            content = new ZBlock(maxW, totalH, vs, xs, ys, zids, zrs);
+        }
+        boolean machine = zoneMachine != null && z < zoneMachine.length && zoneMachine[z];
+        boolean machineChild = false;
+        if (zoneMachine != null) {
+            for (int c : children[z]) {
+                if (c < zoneMachine.length && zoneMachine[c]) {
+                    machineChild = true;
+                    break;
+                }
+            }
+        }
+        ZBlock marg = withZoneMargin(content, nodeW, nodeH, machine, machineChild);
+        int[] zids = Arrays.copyOf(marg.zoneIds, marg.zoneIds.length + 1);
+        double[][] zrs = Arrays.copyOf(marg.zoneRects, marg.zoneRects.length + 1);
+        zids[zids.length - 1] = z;
+        zrs[zrs.length - 1] = new double[]{0, 0, marg.w, marg.h};
+        return new ZBlock(marg.w, marg.h, marg.verts, marg.xs, marg.ys, zids, zrs);
+    }
+
+    private static ZBlock withZoneMargin(ZBlock content, double nodeW, double nodeH, boolean machine, boolean machineChild) {
+        double px = nodeW * (machine || machineChild ? 0.18 : 0.16);
+        double pt = nodeH * (machine ? 0.55 : machineChild ? 0.36 : 0.32);
+        double pb = nodeH * 0.10;
+        if (content.verts.length == 0) {
+            return new ZBlock(0, 0, content.verts, content.xs, content.ys);
+        }
+        double minW = machine ? nodeW * 1.50 : 0;
+        double width = Math.max(content.w + 2 * px, minW);
+        double xShift = (width - content.w) / 2;
+        double[] xs = new double[content.xs.length];
+        double[] ys = new double[content.ys.length];
+        for (int i = 0; i < xs.length; i++) {
+            xs[i] = content.xs[i] + xShift;
+            ys[i] = content.ys[i] + pt;
+        }
+        double[][] zrs = new double[content.zoneRects.length][];
+        for (int i = 0; i < zrs.length; i++) {
+            double[] r = content.zoneRects[i];
+            zrs[i] = new double[]{r[0] + xShift, r[1] + pt, r[2], r[3]};
+        }
+        return new ZBlock(width, content.h + pt + pb, content.verts, xs, ys,
+                content.zoneIds.clone(), zrs);
+    }
+
+    private static ZBlock layoutVertexSet(List<Integer> verts, int[] from, int[] to,
+                                          double nodeW, double nodeH, double gapX, double gapY, int wrap) {
+        int m = verts.size();
+        int cols = wrap > 0 ? Math.min(wrap, m) : m;
+        int rows = (m + cols - 1) / cols;
+        int[] vs = new int[m];
+        double[] xs = new double[m];
+        double[] ys = new double[m];
+        for (int i = 0; i < m; i++) {
+            int col = i % cols;
+            int row = i / cols;
+            int inRow = Math.min(cols, m - row * cols);
+            double rowW = inRow * nodeW + (inRow - 1) * gapX;
+            double fullW = cols * nodeW + (cols - 1) * gapX;
+            double xOff = (fullW - rowW) / 2;
+            vs[i] = verts.get(i);
+            xs[i] = xOff + col * (nodeW + gapX) + nodeW / 2;
+            ys[i] = row * (nodeH + gapY) + nodeH / 2;
+        }
+        double w = cols * nodeW + (cols - 1) * gapX;
+        double h = rows * nodeH + (rows - 1) * gapY;
+        return new ZBlock(w, h, vs, xs, ys);
     }
 
     /** Elbow between two vertices: leave along the flow axis, turn halfway. */

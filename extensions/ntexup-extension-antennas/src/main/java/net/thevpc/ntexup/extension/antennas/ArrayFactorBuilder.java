@@ -499,11 +499,11 @@ public class ArrayFactorBuilder implements NTxNodeBuilder {
         g.setStroke(new BasicStroke(1.2f));
         g.drawRoundRect(hx, hy, hw, hh, 10, 10);
 
-        g.setFont(font(SANS_SERIF, BOLD, h * 0.03));
+        net.thevpc.ntexup.extension.antennas.phys.AntennaKit.fitFont(g, font(SANS_SERIF, BOLD, h * 0.03), title, hw - 20);
         g.setPaint(hdrTitle);
         g.drawString(title, hx + 10, hy + hh * 0.22);
 
-        g.setFont(font(MONOSPACED, PLAIN, h * 0.024));
+        net.thevpc.ntexup.extension.antennas.phys.AntennaKit.fitFont(g, font(MONOSPACED, PLAIN, h * 0.024), Props.msg(ctx, "antennas.array-factor.formula"), hw - 20);
         g.setPaint(hdrText);
         g.drawString(Props.msg(ctx, "antennas.array-factor.formula"),
                 hx + 10, hy + hh * 0.46);

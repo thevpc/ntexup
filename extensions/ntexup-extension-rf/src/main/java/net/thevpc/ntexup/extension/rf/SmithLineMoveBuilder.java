@@ -34,7 +34,7 @@ public class SmithLineMoveBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("smith-line-move")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .renderComponent(this::render);
     }

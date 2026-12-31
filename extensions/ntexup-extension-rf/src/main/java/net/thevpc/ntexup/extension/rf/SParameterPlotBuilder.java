@@ -39,7 +39,7 @@ public class SParameterPlotBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("s-parameter-plot")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 3000, 520, 60, 2000, 240))
                 .renderComponent(this::render);
@@ -83,10 +83,10 @@ public class SParameterPlotBuilder implements NTxNodeBuilder {
             }
         }
         String yLabel = switch (mode) {
-            case "phase" -> "phase (deg)";
+            case "phase" -> ChartProps.msg(rc, "rf.s-parameter-plot.phase");
             case "linear" -> "|" + parameter + "|";
             case "vswr" -> "VSWR";
-            case "return-loss", "returnloss" -> "return loss (dB)";
+            case "return-loss", "returnloss" -> ChartProps.msg(rc, "rf.s-parameter-plot.return-loss");
             default -> "|" + parameter + "| (dB)";
         };
         if (!"classic".equalsIgnoreCase(ChartProps.string(rc, "renderer", "chart"))) {
@@ -96,7 +96,7 @@ public class SParameterPlotBuilder implements NTxNodeBuilder {
         }
         RectPlot plot = new RectPlot(rc, b)
                 .title(ChartProps.string(rc, "title", parameter + " " + yLabel))
-                .xLabel(ChartProps.string(rc, "x-label", "frequency (GHz)"))
+                .xLabel(ChartProps.string(rc, "x-label", ChartProps.msg(rc, "rf.s-parameter-plot.x")))
                 .yLabel(ChartProps.string(rc, "y-label", yLabel))
                 .margins(56, 14, 26, 36);
         Color color = ChartProps.color(rc, "color", new Color(0x64B5F6), new Color(0x1565C0));
@@ -114,7 +114,7 @@ public class SParameterPlotBuilder implements NTxNodeBuilder {
     private void drawWithChartLayer(NTxRendererContext rc, NTxBounds2D b, String parameter, String yLabel, double[] xs, double[] ys) {
         net.thevpc.ntexup.extension.chart.model.ChartSpec spec = new net.thevpc.ntexup.extension.chart.model.ChartSpec();
         spec.title = ChartProps.string(rc, "title", parameter + " " + yLabel);
-        spec.x.label = ChartProps.string(rc, "x-label", "frequency (GHz)");
+        spec.x.label = ChartProps.string(rc, "x-label", ChartProps.msg(rc, "rf.s-parameter-plot.x"));
         spec.y.label = ChartProps.string(rc, "y-label", yLabel);
         spec.legend = "none";
         net.thevpc.ntexup.extension.chart.NTxChartSupport.applyLook(rc, spec, b);

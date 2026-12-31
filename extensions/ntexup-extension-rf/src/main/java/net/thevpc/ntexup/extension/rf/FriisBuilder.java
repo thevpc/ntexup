@@ -32,7 +32,7 @@ public class FriisBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("friis")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 3000, 520, 60, 2000, 240))
                 .renderComponent(this::render);
@@ -64,8 +64,8 @@ public class FriisBuilder implements NTxNodeBuilder {
         }
         Color color = ChartProps.color(rc, "color", new Color(0x64B5F6), new Color(0x1565C0));
         new RectPlot(rc, b)
-                .title(ChartProps.string(rc, "title", "Received power vs distance"))
-                .xLabel("distance (m)")
+                .title(ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.friis.title")))
+                .xLabel(ChartProps.msg(rc, "rf.friis.x"))
                 .yLabel("P_rx (dBm)")
                 .legend(false)
                 .margins(58, 14, 26, 36)

@@ -97,6 +97,14 @@ class TestRtlText {
     }
 
     @Test
+    void sourceBlocksStayLeftToRightUnderRtl() throws Exception {
+        String src = "source(ntexup, \"abc\", size:(100, 30), font-size:8%P, at:top-left)";
+        BufferedImage ltr = render(src, new ArrayList<>());
+        BufferedImage rtl = render("group(dir:rtl) { " + src + " }", new ArrayList<>());
+        assertTrue(sameImage(ltr, rtl), "a source block is drawn the same under dir:rtl");
+    }
+
+    @Test
     void arabicIndicDigitsReplaceLatinDigits() throws Exception {
         assumeTrue(new Font("SansSerif", Font.PLAIN, 16).canDisplayUpTo("٠١٢٣٤٥٦٧٨٩") < 0, "no Arabic-capable font");
         // same text, latin and arabic-indic digits: different pixels

@@ -153,6 +153,20 @@ public class NTxPropName {
     public static final String LOCALE="locale";
     /** {@code mirror:false} keeps a container's layout left-to-right under {@code dir:rtl} (diagrams, plots); inherited */
     public static final String MIRROR="mirror";
+    /**
+     * {@code mirror-position:true} makes a node and its descendants place their boxes from the right under
+     * {@code dir:rtl}: the box computed from {@code position}, {@code origin} and {@code size} is reflected across
+     * the parent's box. Themes set it on their pages so that headers, footers and art flip as a whole;
+     * {@code mirror:false} keeps a subtree as written. Inherited; false by default.
+     */
+    public static final String MIRROR_POSITION="mirror-position";
+    /**
+     * {@code flip-x:true} draws a node and its children mirrored left to right about the middle of the node's own
+     * box. Decorative art made of polygons, curves or a picture cannot be placed from the right by
+     * {@code mirror-position} (its shapes carry absolute points), so themes flip the art group instead.
+     * Do not put text in it: the letters would be mirrored. Not inherited.
+     */
+    public static final String FLIP_X="flip-x";
     /** extra space between letters, as a fraction of the font size (e.g. 0.12) */
     public static final String LETTER_SPACING="letter-spacing";
     public static final String FONT_SIZE="font-size";

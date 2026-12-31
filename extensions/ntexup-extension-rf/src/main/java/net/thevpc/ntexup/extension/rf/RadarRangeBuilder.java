@@ -34,7 +34,7 @@ public class RadarRangeBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("radar-range")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 3000, 520, 60, 2000, 240))
                 .renderComponent(this::render);
@@ -72,8 +72,8 @@ public class RadarRangeBuilder implements NTxNodeBuilder {
         }
         Color color = ChartProps.color(rc, "color", new Color(0x64B5F6), new Color(0x1565C0));
         new RectPlot(rc, b)
-                .title(ChartProps.string(rc, "title", "Radar SNR vs range"))
-                .xLabel("range (m)")
+                .title(ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.radar-range.title")))
+                .xLabel(ChartProps.msg(rc, "rf.radar-range.x"))
                 .yLabel("SNR (dB)")
                 .legend(false)
                 .margins(58, 14, 26, 36)

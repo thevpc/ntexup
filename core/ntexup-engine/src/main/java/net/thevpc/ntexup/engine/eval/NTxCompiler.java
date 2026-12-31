@@ -557,12 +557,16 @@ public class NTxCompiler {
 
         int posIndex = 0;
         java.util.Set<String> assignedNames = new java.util.HashSet<>();
+        java.util.Set<String> paramNames = new java.util.HashSet<>();
+        for (NTxNodeDefParam expectedParam : expectedParams) {
+            paramNames.add(expectedParam.name());
+        }
         for (NElement e : callArgs) {
             if (e.isNamedPair()) {
                 NPairElement p = e.asPair().get();
                 String n = p.key().asStringValue().get();
                 captureSlideMeta(context, slideMeta, n, p.value());
-                assigns.add(DefaultNTxNode.ofAssign(n, NTxUtils.addCompilerDeclarationPath(p.value(), c.source()), context.source()));
+                assigns.add(DefaultNTxNode.ofAssign(n, NTxUtils.addCompilerDeclarationPath(callSiteValue(context, p.value(), paramNames), c.source()), context.source()));
                 assignedNames.add(n);
             } else {
                 while (posIndex < expectedParams.length && assignedNames.contains(expectedParams[posIndex].name())) {
@@ -570,7 +574,7 @@ public class NTxCompiler {
                 }
                 if (posIndex < expectedParams.length) {
                     String paramName = expectedParams[posIndex].name();
-                    assigns.add(DefaultNTxNode.ofAssign(paramName, NTxUtils.addCompilerDeclarationPath(e, c.source()), context.source()));
+                    assigns.add(DefaultNTxNode.ofAssign(paramName, NTxUtils.addCompilerDeclarationPath(callSiteValue(context, e, paramNames), c.source()), context.source()));
                     assignedNames.add(paramName);
                     posIndex++;
                 }
@@ -607,7 +611,7 @@ public class NTxCompiler {
                 });
             }
             for (int i = 0; i < oldBody.length; i++) {
-                cc.doWithChild(oldBody[i], new Consumer<NTxResolutionContext>() {
+                cc.doWithChild(reentrantCopy(oldBody[i]), new Consumer<NTxResolutionContext>() {
                     @Override
                     public void accept(NTxResolutionContext nTxResolutionContext) {
                         compileNode(cc, fill);
@@ -627,6 +631,48 @@ public class NTxCompiler {
             NTxSlideMeta.attach(block, slideMeta, callDepth);
         }
         visitor.visitNode(block, context);
+    }
+
+    /**
+     * The body of a component is shared by all its calls, and a node being compiled is skipped when met again
+     * (see {@link #compileNode}). A component that calls itself reaches its own body while it is still being
+     * compiled, so that inner call gets a copy of the node, free of the mark.
+     */
+    private static NTxNode reentrantCopy(NTxNode node) {
+        if (node instanceof DefaultNTxNode && ((DefaultNTxNode) node).compiling) {
+            NTxNode copy = node.copy();
+            if (copy instanceof DefaultNTxNode) {
+                ((DefaultNTxNode) copy).compiling = false;
+            }
+            copy.setParent(node.parent());
+            return copy;
+        }
+        return node;
+    }
+
+    /**
+     * An argument of a component call. Arguments are bound to the callee's parameters and evaluated when used,
+     * in the callee's scope, so an argument that names one of the callee's own parameters ({@code level - 1}
+     * in a call to a component whose parameter is {@code level}) would read the parameter it is meant to give
+     * a value to. Such an argument is evaluated here, at the call site, where the names still mean the
+     * caller's values; this is what makes a component able to call itself with smaller arguments. Any other
+     * argument stays an expression, evaluated where it is used, as before.
+     */
+    private static NElement callSiteValue(NTxResolutionContext context, NElement argument, java.util.Set<String> calleeParams) {
+        if (argument == null || calleeParams.isEmpty() || !mentionsAny(argument.toString(), calleeParams)) {
+            return argument;
+        }
+        NElement value = context.evalExpression(argument).orNull();
+        return value == null ? argument : value;
+    }
+
+    private static boolean mentionsAny(String expression, java.util.Set<String> names) {
+        for (String name : names) {
+            if (!name.isEmpty() && java.util.regex.Pattern.compile("(?<![\\w$.])" + java.util.regex.Pattern.quote(name) + "(?![\\w])").matcher(expression).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

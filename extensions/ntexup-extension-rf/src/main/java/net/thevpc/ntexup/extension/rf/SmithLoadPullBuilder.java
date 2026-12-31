@@ -34,7 +34,7 @@ public class SmithLoadPullBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("smith-load-pull")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .renderComponent(this::render);
     }

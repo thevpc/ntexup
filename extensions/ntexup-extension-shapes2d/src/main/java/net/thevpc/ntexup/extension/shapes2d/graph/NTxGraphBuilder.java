@@ -16,6 +16,8 @@ import net.thevpc.nuts.text.NMsg;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -32,6 +34,8 @@ import java.util.Map;
  * {@code edge-routing} ({@code avoid} gives every edge without a {@code route} the obstacle-avoiding route;
  * {@code rounded}, with {@code graph-layout: orthogonal}, rounds the corners of the right-angled edges).
  * When the drawing does not fit, everything is scaled down together.</p>
+ * <p>Zones may nest through {@code parent}: top-level zones become compound blocks ranked along the flow, and
+ * subzones inside a parent zone are stacked inside that block (see {@link NTxGraphLayout#layoutNested}).</p>
  * <p>Manual placement is optional and per vertex: {@code place: (x, y)} pins the centre of that vertex at x%, y% of
  * the graph box ({@code N%P} values are relative to the full page instead) and the others stay automatic. Edges that touch a pinned vertex drop the automatic waypoints and
  * are routed by the connector (give them {@code route} / {@code via} to control the path).</p>
@@ -51,6 +55,37 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
         builderContext.id(NTxNodeType.GRAPH)
                 .parseParam().matchesNamedPair(GRAPH_LAYOUT, DIRECTION, NODE_SIZE, NODE_GAP, LAYER_GAP, EDGE_ROUTING).then()
                 .renderComponent(this::render);
+    }
+
+    /**
+     * Collects graph vertices, edges, traces and zones recursively. A node directly inside a {@code zone}
+     * belongs to that zone; nested zones inherit their structural parent when no explicit {@code parent} is set.
+     */
+    private void collectChildren(NTxRendererContext ctx, NTxNode container, NTxBounds2D bounds, String zoneName,
+                                 List<NTxNode> vertices, List<NTxNode> edges, List<NTxNode> zoneDefs,
+                                 List<NTxNode> traces, Map<NTxNode, String> implicitZone) {
+        for (NTxNode c : container.children()) {
+            if (NTxNodeType.CONNECTOR.equals(c.type())) {
+                edges.add(c);
+            } else if (NTxZoneBuilder.ZONE.equals(c.type())) {
+                zoneDefs.add(c);
+                String zn = c.name();
+                if (zoneName != null && zn != null) {
+                    NElement pe = ctx.engine().<NElement>computePropertyValue(c, "parent").orNull();
+                    if (pe == null || NTxValue.of(pe).asStringOrName().orNull() == null) {
+                        c.setProperty(NTxProp.of("parent", NElement.ofString(zoneName)));
+                    }
+                }
+                collectChildren(ctx, c, bounds, zn != null ? zn : zoneName, vertices, edges, zoneDefs, traces, implicitZone);
+            } else if (NTxTraceBuilder.TRACE.equals(c.type())) {
+                traces.add(c);
+            } else if (ctx.resolveNode(c, bounds).isVisible()) {
+                vertices.add(c);
+                if (zoneName != null) {
+                    implicitZone.put(c, zoneName);
+                }
+            }
+        }
     }
 
     private static String endpointName(NTxNode edge, String prop) {
@@ -80,17 +115,8 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
         List<NTxNode> edges = new ArrayList<>();
         List<NTxNode> zoneDefs = new ArrayList<>();
         List<NTxNode> traces = new ArrayList<>();
-        for (NTxNode c : node.children()) {
-            if (NTxNodeType.CONNECTOR.equals(c.type())) {
-                edges.add(c);
-            } else if (NTxZoneBuilder.ZONE.equals(c.type())) {
-                zoneDefs.add(c);
-            } else if (NTxTraceBuilder.TRACE.equals(c.type())) {
-                traces.add(c);
-            } else if (ctx.resolveNode(c, bounds).isVisible()) {
-                vertices.add(c);
-            }
-        }
+        Map<NTxNode, String> implicitZone = new IdentityHashMap<>();
+        collectChildren(ctx, node, bounds, null, vertices, edges, zoneDefs, traces, implicitZone);
         Map<String, Integer> index = new HashMap<>();
         for (int i = 0; i < vertices.size(); i++) {
             String name = vertices.get(i).name();
@@ -149,13 +175,80 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
         String[] zoneOf = new String[vertices.size()];
         int[] group = new int[vertices.size()];
         Map<String, Integer> groupIds = new HashMap<>();
+        boolean allZoned = true;
         for (int i = 0; i < vertices.size(); i++) {
             NElement z = ctx.engine().<NElement>computePropertyValue(vertices.get(i), "zone").orNull();
             zoneOf[i] = z == null ? null : NTxValue.of(z).asStringOrName().orNull();
+            if (zoneOf[i] == null) {
+                zoneOf[i] = implicitZone.get(vertices.get(i));
+            }
             group[i] = zoneOf[i] == null ? -1 : groupIds.computeIfAbsent(zoneOf[i], k -> groupIds.size());
+            allZoned &= zoneOf[i] != null;
         }
-        NTxGraphLayout.Result r = NTxGraphLayout.layout(vertices.size(), from, to, mode, dir, nodeW, nodeH,
-                number(ctx, NODE_GAP, 6), number(ctx, LAYER_GAP, 10), group);
+        // zone hierarchy (zone definitions may name a parent zone)
+        LinkedHashMap<String, Integer> zoneIds = new LinkedHashMap<>();
+        List<String> zoneNames = new ArrayList<>();
+        List<String> zoneParents = new ArrayList<>();
+        List<Boolean> zoneRows = new ArrayList<>();
+        List<Boolean> zoneMachines = new ArrayList<>();
+        List<Integer> zoneWraps = new ArrayList<>();
+        for (NTxNode zd : zoneDefs) {
+            String zn = zd.name();
+            if (zn != null && !zn.isBlank() && !zoneIds.containsKey(zn)) {
+                zoneIds.put(zn, zoneIds.size());
+                zoneNames.add(zn);
+                NElement pe = ctx.engine().<NElement>computePropertyValue(zd, "parent").orNull();
+                zoneParents.add(pe == null ? null : NTxValue.of(pe).asStringOrName().orNull());
+                zoneRows.add("row".equalsIgnoreCase(nodeStr(ctx, zd, "layout")));
+                String frame = nodeStr(ctx, zd, "frame");
+                zoneMachines.add(frame != null && !frame.isBlank());
+                NElement we = ctx.engine().<NElement>computePropertyValue(zd, "wrap").orNull();
+                zoneWraps.add(we == null ? 0 : (int) (double) NTxValue.of(we).asDouble().orElse(0.0));
+            }
+        }
+        for (String zn : zoneOf) {
+            if (zn != null && !zoneIds.containsKey(zn)) {
+                zoneIds.put(zn, zoneIds.size());
+                zoneNames.add(zn);
+                zoneParents.add(null);
+                zoneRows.add(false);
+                zoneMachines.add(false);
+                zoneWraps.add(0);
+            }
+        }
+        int zoneCount = zoneNames.size();
+        int[] zoneParent = new int[zoneCount];
+        boolean[] zoneRow = new boolean[zoneCount];
+        boolean[] zoneMachine = new boolean[zoneCount];
+        int[] zoneWrap = new int[zoneCount];
+        int[] vertexZone = new int[vertices.size()];
+        boolean hasNestedZones = false;
+        for (int z = 0; z < zoneCount; z++) {
+            String pn = zoneParents.get(z);
+            int pid = pn == null ? -1 : zoneIds.getOrDefault(pn, -1);
+            zoneParent[z] = pid;
+            zoneRow[z] = zoneRows.get(z);
+            zoneMachine[z] = zoneMachines.get(z);
+            zoneWrap[z] = zoneWraps.get(z);
+            if (pid >= 0) {
+                hasNestedZones = true;
+            }
+        }
+        for (int i = 0; i < vertices.size(); i++) {
+            vertexZone[i] = zoneOf[i] == null ? -1 : zoneIds.getOrDefault(zoneOf[i], -1);
+        }
+        double nodeGap = number(ctx, NODE_GAP, 6);
+        double layerGap = number(ctx, LAYER_GAP, 10);
+        NTxGraphLayout.Result r;
+        if (hasNestedZones && allZoned && (mode == NTxGraphLayout.Mode.HIERARCHICAL || mode == NTxGraphLayout.Mode.ORTHOGONAL)
+                && (dir == NTxGraphLayout.Direction.RIGHT || dir == NTxGraphLayout.Direction.LEFT
+                    || dir == NTxGraphLayout.Direction.UP || dir == NTxGraphLayout.Direction.DOWN)) {
+            r = NTxGraphLayout.layoutNested(vertices.size(), from, to, mode, dir, nodeW, nodeH,
+                    nodeGap, layerGap, vertexZone, zoneCount, zoneParent, zoneRow, zoneMachine, zoneWrap);
+        } else {
+            r = NTxGraphLayout.layout(vertices.size(), from, to, mode, dir, nodeW, nodeH,
+                    nodeGap, layerGap, group);
+        }
         double s = r.fit(100, 2);
         boolean[] pinned = new boolean[vertices.size()];
         for (int i = 0; i < vertices.size(); i++) {
@@ -176,8 +269,22 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
             double bh = bounds.widthY() * h / 100;
             boxes[i] = NTxBounds2D.ofWidth(cx - bw / 2, cy - bh / 2, bw, bh);
         }
+        Map<String, double[]> zoneRectsByName = null;
+        if (r.zoneRects != null) {
+            zoneRectsByName = new HashMap<>();
+            for (int z = 0; z < zoneNames.size() && z < r.zoneRects.length; z++) {
+                double[] zr = r.zoneRects[z];
+                if (zr != null) {
+                    double zx = bounds.minX() + bounds.widthX() * zr[0] / 100;
+                    double zy = bounds.minY() + bounds.widthY() * zr[1] / 100;
+                    double zw = bounds.widthX() * zr[2] / 100;
+                    double zh = bounds.widthY() * zr[3] / 100;
+                    zoneRectsByName.put(zoneNames.get(z), new double[]{zx, zy, zx + zw, zy + zh});
+                }
+            }
+        }
         if (!ctx.isDry()) {
-            NTxZones.paint(ctx, zoneDefs, zoneOf, boxes, bounds);
+            NTxZones.paint(ctx, zoneDefs, zoneOf, boxes, bounds, zoneRectsByName);
         }
         for (int i = 0; i < vertices.size(); i++) {
             ctx.resolveNode(vertices.get(i), boxes[i]).render();
@@ -245,6 +352,11 @@ public class NTxGraphBuilder implements NTxNodeBuilder {
             out[k] = v;
         }
         return out;
+    }
+
+    private String nodeStr(NTxRendererContext ctx, NTxNode node, String prop) {
+        NElement e = ctx.engine().<NElement>computePropertyValue(node, prop).orNull();
+        return e == null ? null : NTxValue.of(e).asStringOrName().orNull();
     }
 
     private String str(NTxRendererContext ctx, String prop) {

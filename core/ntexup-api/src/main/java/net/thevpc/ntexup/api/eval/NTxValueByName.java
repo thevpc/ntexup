@@ -28,7 +28,7 @@ public class NTxValueByName {
             NTxPropName.FONT_SIZE, NTxPropName.FONT_FAMILY, NTxPropName.FONT_BOLD,
             NTxPropName.FONT_ITALIC, NTxPropName.FONT_UNDERLINED, NTxPropName.FONT_STRIKE,
             NTxPropName.LETTER_SPACING, NTxPropName.COLOR, NTxPropName.TEXT_ALIGN, NTxPropName.TEXT_WRAP,
-            NTxPropName.DIR, NTxPropName.DIGITS, NTxPropName.FONT_FALLBACK, NTxPropName.MIRROR, NTxPropName.LOCALE);
+            NTxPropName.DIR, NTxPropName.DIGITS, NTxPropName.FONT_FALLBACK, NTxPropName.MIRROR, NTxPropName.MIRROR_POSITION, NTxPropName.LOCALE);
 
     /** Supply the container typography as a fallback without passing its box geometry to children. */
     public static NTxRendererContext withTextDefaults(NTxRendererContext ctx) {
@@ -72,7 +72,7 @@ public class NTxValueByName {
         if (base != null) {
             result.set(base.toArray());
         }
-        for (String name : new String[]{NTxPropName.DIR, NTxPropName.DIGITS, NTxPropName.FONT_FALLBACK, NTxPropName.MIRROR, NTxPropName.LOCALE}) {
+        for (String name : new String[]{NTxPropName.DIR, NTxPropName.DIGITS, NTxPropName.FONT_FALLBACK, NTxPropName.MIRROR, NTxPropName.MIRROR_POSITION, NTxPropName.LOCALE}) {
             NElement v = ctx.computePropertyValue(name).orNull();
             if (v != null) {
                 result.set(name, v);
@@ -190,6 +190,9 @@ public class NTxValueByName {
                 referenceSelfSize.getX(),
                 referenceSelfSize.getY()
         );
+        if (isPositionMirrored(ctx)) {
+            p2 = reflectX(p2, parentBoundsWithMargin);
+        }
 
         NTxDouble2 pos2 = getInnerPosition(ctx);
 
@@ -231,6 +234,9 @@ public class NTxValueByName {
                 selfSize.getX(),
                 selfSize.getY()
         );
+        if (isPositionMirrored(ctx)) {
+            p2 = reflectX(p2, parentBoundsWithMargin);
+        }
 
         NTxDouble2 pos2 = getInnerPosition(ctx);
 
@@ -338,9 +344,10 @@ public class NTxValueByName {
     /** As {@link #getTextAlign(NTxRendererContext)}; {@code sample} lets {@code dir:auto} see the text. */
     public static NTxTextAlign getTextAlign(NTxRendererContext ctx, String sample) {
         NOptional<NTxTextAlign> declared = NTxValueByType.getTextAlign(ctx);
-        if (declared.isEmpty() && isPositioned(ctx)) {
+        if (declared.isEmpty() && isPositioned(ctx) && !isPositionMirrored(ctx)) {
             // an authored position fixes where the text sits in its (full width) box; dir only
-            // decides the default of text that flows with its container
+            // decides the default of text that flows with its container, and of text whose box a
+            // theme mirrors (mirror-position)
             return NTxTextAlign.LEFT;
         }
         NTxTextAlign a = declared.orElse(NTxTextAlign.START);
@@ -362,6 +369,11 @@ public class NTxValueByName {
 
     /** The {@code dir} property resolved to ltr or rtl ({@code auto} looks at {@code sample}). */
     public static NTxDirection getDirection(NTxRendererContext ctx, String sample) {
+        // code is left-to-right whatever the page direction; only a dir written on the block itself overrides that
+        if (ctx.node() != null && net.thevpc.ntexup.api.document.node.NTxNodeType.SOURCE.equals(ctx.node().type())
+                && !ctx.node().getPropertyValue(NTxPropName.DIR).isPresent()) {
+            return NTxDirection.LTR;
+        }
         return NTxDirection.resolve(NTxValueByType.getStringOrName(ctx, NTxPropName.DIR).orNull(), sample);
     }
 
@@ -372,6 +384,16 @@ public class NTxValueByName {
     public static boolean isMirrored(NTxRendererContext ctx) {
         return getDirection(ctx, null) == NTxDirection.RTL
                 && NTxValueByType.getBoolean(ctx, NTxPropName.MIRROR).orElse(true);
+    }
+
+    /** True when the boxes placed by {@code position} are reflected: mirrored under rtl and {@code mirror-position} set. */
+    public static boolean isPositionMirrored(NTxRendererContext ctx) {
+        return NTxValueByType.getBoolean(ctx, NTxPropName.MIRROR_POSITION).orElse(false) && isMirrored(ctx);
+    }
+
+    /** {@code box} reflected left to right across {@code within}. */
+    private static NTxBounds2D reflectX(NTxBounds2D box, NTxBounds2D within) {
+        return NTxBounds2D.ofWidth(within.minX() + within.maxX() - box.minX() - box.widthX(), box.minY(), box.widthX(), box.widthY());
     }
 
     /** The {@code digits} property: {@code latin} (default), {@code arabic-indic}, or {@code auto} (indic under rtl). */

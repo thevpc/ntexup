@@ -232,10 +232,13 @@ public class DefaultNTxRendererContext extends NTxResolutionContextImpl implemen
 
     @Override
     public NTxRendererContext withDefaultStyles(NTxProperties defaultStyles) {
+        // a builder replacing its defaults (every shape does, with an empty set) must not lose what the
+        // ancestors inherit to it: text direction, digits, fallback fonts, mirroring, locale
+        NTxProperties merged = keepInherited(defaultStyles);
         return copyAsRenderer(path, engine, g3,
                 selfBounds2D, parentBounds2D, globalBound2D, realBounds2D, realGlobalBounds2D,
                 selfBounds3D, parentBounds3D, globalBounds3D, realBounds3D, realGlobalBounds3D,
-                someChange, pageStartTime, capabilities, imageObserver, repainter, defaultStyles, dry, buildContext, element, def, document, vars, definitions, functions, compiledDocument, compiledPage, parentContext, itemParser, session);
+                someChange, pageStartTime, capabilities, imageObserver, repainter, merged, dry, buildContext, element, def, document, vars, definitions, functions, compiledDocument, compiledPage, parentContext, itemParser, session);
     }
 
     @Override
@@ -256,8 +259,32 @@ public class DefaultNTxRendererContext extends NTxResolutionContextImpl implemen
                 someChange, pageStartTime, capabilities, imageObserver, repainter, withInheritedDirection(), dry, buildContext, element, def, document, vars, definitions, functions, compiledDocument, compiledPage, this, itemParser, session);
     }
 
+    /** {@code replacement} plus the inherited properties this context currently sees. */
+    private NTxProperties keepInherited(NTxProperties replacement) {
+        if (node == null) {
+            return replacement;
+        }
+        NTxProperties result = null;
+        for (String name : INHERITED) {
+            if (replacement != null && replacement.get(name).isPresent()) {
+                continue;
+            }
+            NElement v = computePropertyValue(name, new String[0]).orNull();
+            if (v != null) {
+                if (result == null) {
+                    result = new NTxProperties();
+                    if (replacement != null) {
+                        result.set(replacement.toArray());
+                    }
+                }
+                result.set(name, v);
+            }
+        }
+        return result == null ? replacement : result;
+    }
+
     /** Properties a node passes to all its descendants: text direction, digits, font fallback, mirroring. */
-    private static final String[] INHERITED = {NTxPropName.DIR, NTxPropName.DIGITS, NTxPropName.FONT_FALLBACK, NTxPropName.MIRROR, NTxPropName.LOCALE};
+    private static final String[] INHERITED = {NTxPropName.DIR, NTxPropName.DIGITS, NTxPropName.FONT_FALLBACK, NTxPropName.MIRROR, NTxPropName.MIRROR_POSITION, NTxPropName.LOCALE};
 
     /**
      * The default styles of a child: this node's own, plus the value this node computes for each of the

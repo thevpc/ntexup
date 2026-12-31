@@ -1,5 +1,6 @@
 package net.thevpc.ntexup.extension.rf;
 
+import net.thevpc.ntexup.extension.rf.chart.ChartProps;
 import net.thevpc.ntexup.api.document.elem2d.NTxBounds2D;
 import net.thevpc.ntexup.api.document.node.NTxNode;
 import net.thevpc.ntexup.api.engine.NTxNodeBuilderContext;
@@ -49,7 +50,7 @@ public class SmithChartBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("smith-chart")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .renderComponent(this::render);
     }

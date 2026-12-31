@@ -34,7 +34,7 @@ public class SmithArcBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("smith-arc")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .renderComponent(this::render);
     }

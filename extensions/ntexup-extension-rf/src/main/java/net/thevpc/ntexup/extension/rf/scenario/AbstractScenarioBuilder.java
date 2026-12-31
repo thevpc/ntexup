@@ -45,7 +45,7 @@ abstract class AbstractScenarioBuilder implements NTxNodeBuilder {
         System.arraycopy(params, 0, all, COMMON.length, params.length);
         c.id(id())
                 .parseParam()
-                .matchesNamedPair(all)
+                .matchesNamedPair(ChartProps.withLocale(all))
                 .end()
                 .renderComponent(this::render);
     }

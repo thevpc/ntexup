@@ -35,7 +35,7 @@ public class MicrostripBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("microstrip")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 2000, 420, 70, 2000, 220))
                 .renderComponent(this::render);
@@ -58,7 +58,7 @@ public class MicrostripBuilder implements NTxNodeBuilder {
         double ee = LineMath.microstripEeff(w, h, er);
         String unit = ChartProps.string(rc, "unit", "mm");
         boolean labels = ChartProps.bool(rc, "show-labels", true);
-        String title = ChartProps.string(rc, "title", "Microstrip");
+        String title = ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.microstrip.title"));
         Color substrate = ChartProps.color(rc, "substrate-color", new Color(0x90CAF9), new Color(0xBBDEFB));
         Color conductor = ChartProps.color(rc, "conductor-color", new Color(0xFFD700), new Color(0xD32F2F));
         Color ground = ChartProps.color(rc, "ground-color", new Color(0xB0BEC5), new Color(0x546E7A));

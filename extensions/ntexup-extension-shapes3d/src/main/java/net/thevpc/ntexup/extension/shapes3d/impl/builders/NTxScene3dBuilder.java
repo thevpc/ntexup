@@ -72,6 +72,9 @@ public class NTxScene3dBuilder implements NTxNodeBuilder {
         ;
     }
 
+    private static final java.util.Set<String> CONTROL_FLOW = java.util.Set.of(
+            "if", "for", "assign", "defaultassign", "expr", "ctrlname", "call", "fragment");
+
     public void compileNode(NTxNode node, NTxResolutionContext context) {
         NtxElement3DNodeParserFactory parserFactory = new NtxElement3DNodeParserFactory(context.engine());
         NTxResolutionContext newContext = context.pushContext().withItemParser(new NTxItemParser() {
@@ -90,6 +93,12 @@ public class NTxScene3dBuilder implements NTxNodeBuilder {
                         }
                     }
                     return NOptional.of(new NTxNodeParserDumb(true, id));
+                }
+                // control flow is not a 3D node: `if`, `for`, assignments and calls are parsed by the
+                // enclosing document's parsers, and their children are parsed as 3D nodes again. This
+                // is what lets a custom component such as a recursive gasket build a scene.
+                if (CONTROL_FLOW.contains(id) && context.itemParser() != null) {
+                    return context.itemParser().nodeTypeParser(id);
                 }
                 return NOptional.ofNamedEmpty(NMsg.ofC("parser for %s", id));
             }
@@ -305,7 +314,21 @@ public class NTxScene3dBuilder implements NTxNodeBuilder {
     private NtxElement3D toNtxElement3D(NTxRendererContext rendererContext, NTxBounds2D b, RealToRelativeMapper mapper, NtxElement3DNodeParserFactory parserFactory) {
         NtxElement3DNodeParser p = parserFactory.resolve(rendererContext.node().type()).orNull();
         if (p == null) {
-            return null;
+            // not a 3D element: a custom component (its expanded body is the children) or a control
+            // block. It is transparent: whatever 3D elements it holds are drawn in its place.
+            if (rendererContext.node().children().isEmpty()) {
+                return null;
+            }
+            NtxElement3DGroup group = new NtxElement3DGroup();
+            for (NTxNode child : rendererContext.node().children()) {
+                rendererContext.doWithChild(child, rc -> {
+                    NtxElement3D inner = toNtxElement3D((NTxRendererContext) rc, b, mapper, parserFactory);
+                    if (inner != null) {
+                        group.add(inner);
+                    }
+                });
+            }
+            return group;
         }
         return p.createElement3D(rendererContext, b, mapper, parserFactory);
     }

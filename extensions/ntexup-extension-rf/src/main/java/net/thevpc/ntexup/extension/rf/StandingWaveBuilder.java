@@ -36,7 +36,7 @@ public class StandingWaveBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("standing-wave")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(80, 2000, 420, 60, 2000, 220))
                 .renderComponent(this::render);
@@ -71,9 +71,9 @@ public class StandingWaveBuilder implements NTxNodeBuilder {
             cur[i] = db ? 20.0 * Math.log10(Math.max(1e-9, ii)) : ii;
         }
         RectPlot plot = new RectPlot(rc, b)
-                .title(ChartProps.string(rc, "title", "Standing wave"))
+                .title(ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.standing-wave.title")))
                 .xLabel("d / \u03bb")
-                .yLabel(db ? "dB" : "normalized")
+                .yLabel(db ? "dB" : ChartProps.msg(rc, "rf.standing-wave.normalized"))
                 .margins(52, 14, 30, 54);
         Color vc = ChartProps.color(rc, "voltage-color", new Color(0xFFD700), new Color(0x1565C0));
         Color ic = ChartProps.color(rc, "current-color", new Color(0x64B5F6), new Color(0xD32F2F));
@@ -89,8 +89,8 @@ public class StandingWaveBuilder implements NTxNodeBuilder {
         double ga = gL.abs();
         double vswr = SmithConversions.vswr(ga);
         if (ChartProps.bool(rc, "show-vswr", true)) {
-            String s = "VSWR = " + RectPlot.fmt(vswr) + "   |\u0393| = " + RectPlot.fmt(ga)
-                    + "   return loss = " + RectPlot.fmt(SmithConversions.returnLossDb(ga)) + " dB";
+            String s = ChartProps.msg(rc, "rf.standing-wave.summary", RectPlot.fmt(vswr), RectPlot.fmt(ga),
+                    RectPlot.fmt(SmithConversions.returnLossDb(ga)));
             int sfs = (int) Math.max(9, Math.min(14, ChartProps.fontSize(rc, 10)));
             java.awt.Font font;
             do {

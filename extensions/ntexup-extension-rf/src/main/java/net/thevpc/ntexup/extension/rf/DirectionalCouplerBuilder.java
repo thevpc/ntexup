@@ -33,7 +33,7 @@ public class DirectionalCouplerBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("directional-coupler")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 2000, 460, 140, 2000, 340))
                 .renderComponent(this::render);
@@ -52,7 +52,7 @@ public class DirectionalCouplerBuilder implements NTxNodeBuilder {
         double directivity = ChartProps.dbl(rc, "directivity", 20.0);
         double isolation = ChartProps.dbl(rc, "isolation", 30.0);
         double loss = ChartProps.dbl(rc, "insertion-loss", 0.5);
-        String title = ChartProps.string(rc, "title", "Directional coupler");
+        String title = ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.directional-coupler.title"));
         Color line = ChartProps.color(rc, "line-color", new Color(0xDCE6F5), new Color(0x263238));
         Color box = ChartProps.color(rc, "box-color", new Color(0x64B5F6), new Color(0xBBDEFB));
         Color text = ChartProps.color(rc, "text-color", Color.WHITE, new Color(0x263238));
@@ -79,18 +79,18 @@ public class DirectionalCouplerBuilder implements NTxNodeBuilder {
         g.drawLine((float) cx, (float) (cy + h / 2), (float) cx, (float) (cy + h / 2 + 35));
         g.setPaint(text);
         g.setFont(new Font("SansSerif", Font.PLAIN, Math.max(7, fs - 2)));
-        g.drawString("P1 in", (float) (cx - w / 2 - 40), (float) cy - 5);
-        g.drawString("P2 thru", (float) (cx + w / 2 + 4), (float) cy - 5);
-        g.drawString("P3 coupled", (float) cx + 5, (float) (cy - h / 2 - 20));
-        g.drawString("P4 isolated", (float) cx + 5, (float) (cy + h / 2 + 30));
+        g.drawString(ChartProps.msg(rc, "rf.directional-coupler.p1"), (float) (cx - w / 2 - 40), (float) cy - 5);
+        g.drawString(ChartProps.msg(rc, "rf.directional-coupler.p2"), (float) (cx + w / 2 + 4), (float) cy - 5);
+        g.drawString(ChartProps.msg(rc, "rf.directional-coupler.p3"), (float) cx + 5, (float) (cy - h / 2 - 20));
+        g.drawString(ChartProps.msg(rc, "rf.directional-coupler.p4"), (float) cx + 5, (float) (cy + h / 2 + 30));
         // table
         double tx = b.minX() + b.widthX() * 0.58;
         double ty = b.minY() + fs * 3;
         String[][] rows = {
-                {"Coupling", fmt(coupling) + " dB"},
-                {"Directivity", fmt(directivity) + " dB"},
-                {"Isolation", fmt(isolation) + " dB"},
-                {"Insertion loss", fmt(loss) + " dB"},
+                {ChartProps.msg(rc, "rf.directional-coupler.coupling"), fmt(coupling) + " dB"},
+                {ChartProps.msg(rc, "rf.directional-coupler.directivity"), fmt(directivity) + " dB"},
+                {ChartProps.msg(rc, "rf.directional-coupler.isolation"), fmt(isolation) + " dB"},
+                {ChartProps.msg(rc, "rf.directional-coupler.insertion-loss"), fmt(loss) + " dB"},
                 {"S31", fmt(-coupling) + " dB"},
                 {"S41", fmt(-isolation) + " dB"}
         };

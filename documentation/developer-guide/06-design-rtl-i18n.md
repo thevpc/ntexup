@@ -1,6 +1,6 @@
 # Design: right-to-left text, Arabic and internationalisation
 
-Status: **phases 1 to 3 implemented** (2026-12-29). Phase 1: `dir`, `digits`, `font-fallback`, `start`/`end`, bidi row ordering, shaped width measurement, missing-glyph warning. Phase 2: inheritance of `dir`, `mirror`, grid/row/col, lists and tables mirrored, classic theme header/footer/columns. Phase 3: `locale`, TSON bundles, `t()`/`tl()`, `--locale`, antennas bundles. Phase 4 (user-guide chapter) is still to do.
+Status: **all four phases done** (2026-12-29). Phase 1: `dir`, `digits`, `font-fallback`, `start`/`end`, bidi row ordering, shaped width measurement, missing-glyph warning. Phase 2: inheritance of `dir`, `mirror`, grid/row/col, lists and tables mirrored, classic theme header/footer/columns. Phase 3: `locale`, TSON bundles, `t()`/`tl()`, `--locale`, antennas bundles. Phase 4: user-guide chapter 33 ("Languages and directions"), property and CLI reference rows, showcase chapter 13. Afterwards: all eight themes mirror (4.4). Still open: `rf` text and the gaps listed in 4.1 to 4.4.
 
 ## 1. Goals
 
@@ -183,8 +183,25 @@ Differences from the design in section 3.4:
 - **Placeholders** `{0}`, `{1}`: integers as they are, other numbers with the locale's decimal separator and at most 2 decimals, always Latin digits (use `digits` for shapes).
 - **Missing keys** answer the key and log one warning per locale and key, which `check` prints.
 - **Migrated:** every antenna component that draws text: `array-factor`, `radiation-pattern`, `antenna-array`, `wave-field`, `folded-dipole`, `loop-antenna` and `yagi-uda` (`dipole-current` has none). English, French and Arabic; `AntennaKit.tr` is gone. `lang:"fr"` still works as an alias of `locale`. `TestMessages` checks that the three bundles define the same keys. Plurals are separate keys (`yagi-uda.reflectors.one` / `.other`); Arabic's dual and few forms are not distinguished.
-- **Not migrated:** `rf` has no localised text yet. Some numbers in the Yagi-Uda label (the input impedance) are printed unformatted; this predates the migration.
+- **`rf` (4.5)** is migrated too. Some numbers in the Yagi-Uda label (the input impedance) are printed unformatted; this predates the migration.
 - **Known limits:** the array-factor header is a fixed-size box, so long Arabic lines overflow it; the title of a small `antenna-array` is clipped by its cell.
+
+### 4.4 Themes
+
+- **`mirror-position`** (inherited, default false): in `NTxValueByName.defaultSelfBounds2D` and `selfBounds2D` the box made from `position`, `origin` and `size` is reflected across the parent's box when `isPositionMirrored(ctx)` (rtl, `mirror` not false, flag set). This replaces editing every `position` of every theme: a theme only sets it on its pages. Positioned text then defaults to `start` alignment, because its box was mirrored.
+- **`flip-x`** (not inherited): `NTxNodeRendererBase.render` mirrors the graphics about the middle of the node's own box (the way `rotate` is done), for art that carries absolute points or is a picture, whose box is the whole page: `polygon`, `cubic-curve`, `image`.
+- **`withDefaultStyles` keeps the inherited properties.** Every shape builder replaces its context's defaults with an empty set; that dropped `dir` and the rest, so shapes never saw `mirror-position`. `DefaultNTxRendererContext.withDefaultStyles` now merges them back (`keepInherited`).
+- **Themes:** each of the eight theme files declares `documentDir` and `themeMirror`, opens every page with `page(dir: documentDir, mirror-position: themeMirror, ...)`, and adds `flip-x: themeMirror` to its art (`polygon(points...)` in `ibtihel`, `pleat` and `orbit`, `cubic-curve` in `orbit`, the `art/*.svg` images of `pleat`). `classic`'s earlier hand-made `themeFlip` edits were replaced by this.
+- **Tested:** `TestThemesRtl` renders a content slide and a cover in every theme in both directions and checks that the title band's ink is reflected across the page; `TestRtlLayout` covers `mirror-position` and `flip-x` on their own.
+- **Not done:** `mirror-position` also reflects positioned content you put inside a themed slide; wrap what must stay as written in `group(mirror: false)`. Text inside a `flip-x` node would be mirrored; art is kept free of text.
+
+### 4.5 The `rf` extension
+
+- **143 keys** in `rf.{en,fr,ar}.tson`, read with `ChartProps.msg(rc, key, args...)` (a thin wrapper of `NTxMessages.text`). Every builder accepts `locale` (`ChartProps.withLocale(PARAMS)`).
+- **Covered:** titles, axis labels, table rows and port names, annotations, and the whole text of the five animated scenarios (`single-stub`, `double-stub`, `quarter-wave`, `l-match`, `vswr-demo`): step titles and descriptions, subtitles, footers.
+- **Left as they are:** symbols and units (`Z0`, `Γ`, `εeff`, `dBm`, `VSWR`, `FSPL`, `S21`), the stub and filter *type words* that the user passes as property values (`lowpass`, `butterworth`), and the error messages built by `MatchingSolvers` (for example "forbidden region: g1=…"), which are shown as the detail of a step.
+- **`shortLabel()` stays English.** `MatchingSolvers.Element.shortLabel()` is also compared with the `topology` property to filter solutions, so the scenarios build their displayed labels with a localized helper instead.
+- **Tests:** `RfMessagesTest` (in the module) checks that every key the code uses is defined, that no key is unused, and that the three languages define the same keys; `TestMessages` renders five rf components in each language and compares them with the node-level `locale`.
 
 ## 5. Testing
 

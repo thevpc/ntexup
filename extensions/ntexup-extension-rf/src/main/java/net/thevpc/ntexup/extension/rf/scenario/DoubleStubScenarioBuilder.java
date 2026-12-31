@@ -49,26 +49,26 @@ public class DoubleStubScenarioBuilder extends AbstractScenarioBuilder {
         DoubleStubResult result = MatchingSolvers.doubleStub(valueLoad, d1, s, position, stubType);
 
         ScenarioModel m = new ScenarioModel("double-stub")
-                .title(ChartProps.string(rc, "title", "Double stub"))
+                .title(ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.double-stub.title")))
                 .subtitle(ChartProps.string(rc, "subtitle",
-                        (shunt ? "Shunt" : "Series") + " stubs, spacing s = " + pct(s) + " λ"));
+                        ChartProps.msg(rc, shunt ? "rf.double-stub.subtitle.shunt" : "rf.double-stub.subtitle.series", pct(s))));
         int step = 1;
-        m.step("Load", "Plot the load and its VSWR circle.", 1.2);
+        m.step(ChartProps.msg(rc, "rf.scenario.load"), ChartProps.msg(rc, "rf.double-stub.load.text"), 1.2);
         m.add(ScenarioItem.point(step, gLoad).label("Y_L").badge());
         m.add(ScenarioItem.circle(step, SmithCircles.gammaCircle(gLoad.abs())).dashed(true).color("muted"));
         m.key("load", gLoad);
 
         Complex gAt1 = gOf(TransmissionLine.zIn(valueLoad, d1), shunt);
         step++;
-        m.step("Rotate to stub 1", "Move d1 = " + pct(d1) + " λ toward the generator.", 1.4);
+        m.step(ChartProps.msg(rc, "rf.double-stub.rotate1.title"), ChartProps.msg(rc, "rf.double-stub.rotate1.text", pct(d1)), 1.4);
         m.add(ScenarioItem.arc(step, SmithCircles.gammaCircle(gLoad.abs()), gLoad, gAt1)
                 .direction("cw").color("highlight").arrow(true).badge());
-        m.add(ScenarioItem.point(step, gAt1).label("stub 1 plane"));
+        m.add(ScenarioItem.point(step, gAt1).label(ChartProps.msg(rc, "rf.double-stub.stub1-plane")));
         m.key("stub1", gAt1);
 
         if (result.isForbidden()) {
             step++;
-            m.step("Forbidden region", result.message() == null ? "No solution for this d1."
+            m.step(ChartProps.msg(rc, "rf.double-stub.forbidden.title"), result.message() == null ? ChartProps.msg(rc, "rf.double-stub.forbidden.text")
                     : result.message(), 2.0);
             SmithCircles.Circle boundary = realPartCircleAtStub1(result, d1, shunt);
             m.add(ScenarioItem.region(step, boundary).color("forbidden"));
@@ -76,42 +76,42 @@ public class DoubleStubScenarioBuilder extends AbstractScenarioBuilder {
             m.add(ScenarioItem.text(step, new Complex(0.42, 0.55), "g1 > " + f(result.maxRealPart(), 2)));
             m.footer("g1 = " + f(result.valueAtStub1Real(), 4)
                     + "   gMax = " + f(result.maxRealPart(), 4));
-            m.footer("no solution at d1 = " + pct(d1) + " λ");
+            m.footer(ChartProps.msg(rc, "rf.double-stub.forbidden.footer", pct(d1)));
             if (!ChartProps.bool(rc, "fix", false)) {
                 return m;
             }
             double fixedD1 = result.suggestedD1Wavelengths();
             step++;
-            m.step("Move stub 1", "Shift d1 to " + pct(fixedD1) + " λ to leave the forbidden region.",
+            m.step(ChartProps.msg(rc, "rf.double-stub.move.title"), ChartProps.msg(rc, "rf.double-stub.move.text", pct(fixedD1)),
                     1.6);
             DoubleStubResult fixed = MatchingSolvers.doubleStub(valueLoad, fixedD1, s, position, stubType);
             if (fixed.isForbidden() || fixed.solutions().isEmpty()) {
-                m.add(ScenarioItem.text(step, new Complex(0.0, 0.0), "no nearby feasible d1"));
+                m.add(ScenarioItem.text(step, new Complex(0.0, 0.0), ChartProps.msg(rc, "rf.double-stub.none-near")));
                 return m;
             }
             Complex gFixed = gOf(TransmissionLine.zIn(valueLoad, fixedD1), shunt);
             m.add(ScenarioItem.line(step, gAt1, gFixed).dashed(true).color("muted"));
-            m.add(ScenarioItem.point(step, gFixed).label("new stub 1 plane").badge());
+            m.add(ScenarioItem.point(step, gFixed).label(ChartProps.msg(rc, "rf.double-stub.new-plane")).badge());
             DoubleStubSolution fs = fixed.solutions().get(Math.min(fixed.solutions().size(),
                     solutionIndex(rc, fixed.solutions().size())) - 1);
-            addMatchingSteps(m, step, valueLoad, fixed, fs, shunt, stubType, fixedD1, s);
-            m.footer("fixed d1 = " + pct(fixedD1) + " λ");
+            addMatchingSteps(rc, m, step, valueLoad, fixed, fs, shunt, stubType, fixedD1, s);
+            m.footer(ChartProps.msg(rc, "rf.double-stub.fixed", pct(fixedD1)));
             return m;
         }
 
         if (result.solutions().isEmpty()) {
             step++;
-            m.step("No solution", "The solver did not find a numerical solution.", 1.0);
-            m.add(ScenarioItem.text(step, new Complex(0, 0), "no solution"));
+            m.step(ChartProps.msg(rc, "rf.scenario.no-solution.title"), ChartProps.msg(rc, "rf.double-stub.failed.text"), 1.0);
+            m.add(ScenarioItem.text(step, new Complex(0, 0), ChartProps.msg(rc, "rf.scenario.no-solution")));
             return m;
         }
         DoubleStubSolution sol = result.solutions().get(Math.min(result.solutions().size(),
                 solutionIndex(rc, result.solutions().size())) - 1);
-        addMatchingSteps(m, step, valueLoad, result, sol, shunt, stubType, d1, s);
+        addMatchingSteps(rc, m, step, valueLoad, result, sol, shunt, stubType, d1, s);
         return m;
     }
 
-    private void addMatchingSteps(ScenarioModel m, int startStep, Complex valueLoad,
+    private void addMatchingSteps(NTxRendererContext rc, ScenarioModel m, int startStep, Complex valueLoad,
                                   DoubleStubResult result, DoubleStubSolution sol,
                                   boolean shunt, StubMath.StubType stubType,
                                   double d1, double s) {
@@ -123,23 +123,22 @@ public class DoubleStubScenarioBuilder extends AbstractScenarioBuilder {
                 result.auxiliaryCenter().im(), result.auxiliaryRadius());
 
         step++;
-        m.step("Auxiliary circle", "g = 1 rotated by s toward the load; stub 1 must land on it.", 1.6);
+        m.step(ChartProps.msg(rc, "rf.double-stub.aux.title"), ChartProps.msg(rc, "rf.double-stub.aux.text"), 1.6);
         m.add(ScenarioItem.circle(step, aux).dashed(true).color("auxiliary"));
         m.add(ScenarioItem.text(step, new Complex(aux.cx + aux.r * 0.2, aux.cy + aux.r * 0.2),
-                "auxiliary g=1"));
+                ChartProps.msg(rc, "rf.double-stub.aux.label")));
 
         step++;
-        m.step("Add stub 1", (shunt ? "b1 = " : "x1 = ") + f(sol.stub1Value(), 4)
-                + "  →  constant-g circle to the auxiliary circle.", 1.5);
+        m.step(ChartProps.msg(rc, "rf.double-stub.add1.title"), ChartProps.msg(rc, "rf.double-stub.add1.text", (shunt ? "b1 = " : "x1 = ") + f(sol.stub1Value(), 4)), 1.5);
         SmithCircles.Circle c1 = shunt ? SmithCircles.gCircle(sol.valueAtStub1().re())
                 : SmithCircles.rCircle(sol.valueAtStub1().re());
         String dir1 = shunt ? (sol.stub1Value() >= 0 ? "cw" : "ccw")
                 : (sol.stub1Value() >= 0 ? "ccw" : "cw");
         m.add(ScenarioItem.arc(step, c1, gAt1, gAfter1).direction(dir1).color("accent").arrow(true).badge());
-        m.add(ScenarioItem.point(step, gAfter1).label("stub 1"));
+        m.add(ScenarioItem.point(step, gAfter1).label(ChartProps.msg(rc, "rf.double-stub.stub1")));
 
         step++;
-        m.step("Rotate by s", "Move s = " + pct(s) + " λ toward the generator; the point lands on g = 1.",
+        m.step(ChartProps.msg(rc, "rf.double-stub.rotate-s.title"), ChartProps.msg(rc, "rf.double-stub.rotate-s.text", pct(s)),
                 1.5);
         m.add(ScenarioItem.circle(step, shunt ? SmithCircles.gCircle(1.0) : SmithCircles.rCircle(1.0))
                 .dashed(true).color("highlight"));
@@ -150,8 +149,7 @@ public class DoubleStubScenarioBuilder extends AbstractScenarioBuilder {
                 .dashed(true).color("auxiliary").progressive(false));
 
         step++;
-        m.step("Add stub 2", (shunt ? "b2 = " : "x2 = ") + f(sol.stub2Value(), 4)
-                + "  →  matched.", 1.5);
+        m.step(ChartProps.msg(rc, "rf.double-stub.add2.title"), ChartProps.msg(rc, "rf.double-stub.add2.text", (shunt ? "b2 = " : "x2 = ") + f(sol.stub2Value(), 4)), 1.5);
         SmithCircles.Circle c2 = shunt ? SmithCircles.gCircle(1.0) : SmithCircles.rCircle(1.0);
         String dir2 = shunt ? (sol.stub2Value() >= 0 ? "cw" : "ccw")
                 : (sol.stub2Value() >= 0 ? "ccw" : "cw");
@@ -159,7 +157,7 @@ public class DoubleStubScenarioBuilder extends AbstractScenarioBuilder {
         m.add(ScenarioItem.point(step, Complex.ZERO).label("Γ=0").badge());
 
         step++;
-        m.step("Matched", "Both stubs found; Γ = 0.", 1.3);
+        m.step(ChartProps.msg(rc, "rf.scenario.matched"), ChartProps.msg(rc, "rf.double-stub.matched.text"), 1.3);
         m.add(ScenarioItem.point(step, Complex.ZERO).badge());
         m.key("stub1after", gAfter1);
         m.key("stub2", gAt2);

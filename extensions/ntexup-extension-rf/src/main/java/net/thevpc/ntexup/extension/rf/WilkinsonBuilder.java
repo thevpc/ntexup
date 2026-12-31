@@ -34,7 +34,7 @@ public class WilkinsonBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("wilkinson")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 2000, 460, 140, 2000, 340))
                 .renderComponent(this::render);
@@ -53,7 +53,7 @@ public class WilkinsonBuilder implements NTxNodeBuilder {
         double z0 = ChartProps.dbl(rc, "z0", 50.0);
         double branchZ = z0 * Math.sqrt(n);
         double res = n * z0;
-        String title = ChartProps.string(rc, "title", "Wilkinson divider");
+        String title = ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.wilkinson.title"));
         Color line = ChartProps.color(rc, "line-color", new Color(0xDCE6F5), new Color(0x263238));
         Color branch = ChartProps.color(rc, "branch-color", new Color(0x64B5F6), new Color(0x1565C0));
         Color resistor = ChartProps.color(rc, "resistor-color", new Color(0xFFD700), new Color(0xD32F2F));
@@ -94,11 +94,11 @@ public class WilkinsonBuilder implements NTxNodeBuilder {
         String[][] rows = {
                 {"N", String.valueOf(n)},
                 {"Z0", fmt(z0) + " \u03a9"},
-                {"branch Z", fmt(branchZ) + " \u03a9"},
-                {"isolation R", fmt(res) + " \u03a9"},
+                {ChartProps.msg(rc, "rf.wilkinson.branch-z"), fmt(branchZ) + " \u03a9"},
+                {ChartProps.msg(rc, "rf.wilkinson.isolation-r"), fmt(res) + " \u03a9"},
                 {"S21", fmt(-10 * Math.log10(n)) + " dB"},
                 {"S32", "< -20 dB"},
-                {"return loss", "> 20 dB"}
+                {ChartProps.msg(rc, "rf.wilkinson.return-loss"), "> 20 dB"}
         };
         g.setFont(new Font("SansSerif", Font.PLAIN, Math.max(7, fs - 2)));
         for (String[] row : rows) {

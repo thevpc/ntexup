@@ -34,7 +34,7 @@ public class FresnelZoneBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("fresnel-zone")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 2000, 520, 100, 2000, 280))
                 .renderComponent(this::render);
@@ -57,7 +57,7 @@ public class FresnelZoneBuilder implements NTxNodeBuilder {
         double lambda = 299792458.0 / freq;
         double r1 = Math.sqrt(lambda * distance / 4.0);
         double clearance = r1 - obstruction;
-        String title = ChartProps.string(rc, "title", "First Fresnel zone");
+        String title = ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.fresnel-zone.title"));
         Color line = ChartProps.color(rc, "line-color", new Color(0xDCE6F5), new Color(0x263238));
         Color zone = ChartProps.color(rc, "zone-color", new Color(0x64B5F6), new Color(0x1565C0));
         Color obstacle = ChartProps.color(rc, "obstacle-color", new Color(0xEF5350), new Color(0xC62828));
@@ -111,8 +111,8 @@ public class FresnelZoneBuilder implements NTxNodeBuilder {
         g.drawString("Tx", (float) x0 - 10, (float) txY - 4);
         g.drawString("Rx", (float) x1 + 4, (float) rxY - 4);
         g.drawString(String.format(java.util.Locale.ROOT, "r1 = %.2f m", r1), b.minX() + 8, b.maxY() - fs * 1.6);
-        g.drawString(String.format(java.util.Locale.ROOT, "clearance = %.2f m (%s)", clearance,
-                clearance >= 0 ? "clear" : "blocked"), b.minX() + 8, b.maxY() - fs * 0.6);
+        g.drawString(ChartProps.msg(rc, "rf.fresnel-zone.clearance", String.format(java.util.Locale.ROOT, "%.2f", clearance),
+                ChartProps.msg(rc, clearance >= 0 ? "rf.fresnel-zone.clear" : "rf.fresnel-zone.blocked")), b.minX() + 8, b.maxY() - fs * 0.6);
         NTxRenderDump dump = rc.renderDump().orNull();
         if (dump != null) {
             NObjectElementBuilder ob = NElement.ofObjectBuilder();

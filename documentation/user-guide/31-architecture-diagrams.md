@@ -19,7 +19,7 @@ graph(graph-layout: orthogonal, edge-routing: rounded, direction: right) {
 
 ## `node` (stencils)
 
-`node(kind: ..., name: ..., label: ..., sublabel: ..., badge: ..., state: ..., color: ..., encrypted)`. The first string is the label. `name` is what connectors, hops and zones refer to.
+`node(kind: ..., name: ..., label: ..., sublabel: ..., badge: ..., state: ..., color: ..., encrypted)`. The first string is the label. `name` is what connectors, hops and zones refer to. `label-size`, `sublabel-size` and `badge-size` are factors on the automatic text sizes (`badge-size:0.6` makes the badge 60% as large); whatever the factor, a text wider than the card is shrunk to fit.
 
 Kinds (aliases in brackets): network `router switch load-balancer (lb) gateway (api-gateway) proxy dns dhcp nat cdn internet cloud vpn`; security `firewall (fw) waf ids identity (idp) key (secret)`; compute `server vm container pod function mesh`; data `database (db) cache queue (mq) storage (bucket)`; client `user (client) browser mobile`; platform `monitor log`. An unknown kind draws a tile with its first letter. All pictograms are generic vector drawings.
 
@@ -31,7 +31,23 @@ A `connector` accepts the network vocabulary: `protocol: "https"` (label, colour
 
 ## Zones
 
-`zone(name:, label:, color:, parent:)` declares a labelled dashed box; a vertex joins it with `zone: "name"`. The layout keeps every zone in its own band, so a zone box never covers a vertex of another zone; `parent:` nests zones. A vertex that names an undeclared zone still gets a box.
+`zone(name:, label:, color:, parent:, layout:, frame:, sublabel:, badge:)` declares a labelled dashed box by default; `frame: "vm"` draws it as a solid machine card whose header shows `label`, `sublabel` and a `badge` (for specs such as vCPU/RAM/disk), and `layout: "row"` arranges its direct children and nested zones horizontally instead of stacking them vertically; `wrap: N` lays direct vertices out in rows of at most N columns inside the zone. This lets a diagram nest zones, machine frames and application subnodes. Members are normally embedded directly inside the zone, including nested zones, connectors and traces; the reference form (`zone: "name"` on a node, `parent: "name"` on a zone) remains supported. The layout keeps every zone in its own band, so a zone box never covers a vertex of another zone. Nested zones are laid out as compound blocks: top-level zones are ranked along the flow, while subzones inside a parent are stacked inside that parent block and their direct members are placed left-to-right in declaration order. Orthogonal edges between nested zones are routed around node cards through the free channels between rows and columns, so links do not cross the cards. A vertex that names an undeclared zone still gets a box.
+
+```tson
+graph(graph-layout: orthogonal, direction: right) {
+    zone(name: "cloud", label: "Cloud") {
+        node(kind: "server", name: "gh", label: "GitHub")
+    }
+    zone(name: "carte", label: "Carte", color: "#d97706") {
+        zone(name: "rec", label: "Recette") {
+            node(kind: "vm", name: "ci", label: "CI")
+            node(kind: "vm", name: "app", label: "App")
+            connector(from: "ci", to: "app", protocol: "https", port: 443)
+        }
+    }
+    connector(from: "gh", to: "ci", protocol: "https")
+}
+```
 
 ## Layouts
 

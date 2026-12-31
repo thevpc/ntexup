@@ -174,9 +174,13 @@ class TestRevealMotion {
             assertTrue(json.contains(tx), tx + " " + json);
         }
         // the last frame is the settled rectangle: no alpha, no transform, at the final layout
-        assertTrue(json.endsWith("{\"k\":\"fillRect\",\"x\":80.0,\"y\":60.0,\"width\":100.0,\"height\":40.0,\"paint\":\"#ff0000\"}],"
+        assertTrue(json.contains("{\"k\":\"fillRect\",\"x\":80.0,\"y\":60.0,\"width\":100.0,\"height\":40.0,\"paint\":\"#ff0000\"}],"
                 + "\"frames\":[{\"t\":0,\"ops\":[{\"$\":0}]},{\"t\":250,\"ops\":[{\"$\":0},{\"$\":2}]},{\"t\":500,\"ops\":[{\"$\":0},{\"$\":4}]},"
-                + "{\"t\":750,\"ops\":[{\"$\":0},{\"$\":6}]},{\"t\":1000,\"ops\":[{\"$\":0},{\"$\":7}]}]}"), json);
+                + "{\"t\":750,\"ops\":[{\"$\":0},{\"$\":6}]},{\"t\":1000,\"ops\":[{\"$\":0},{\"$\":7}]}]"), json);
+        // after the frames the page declares what the player needs to run them: how long, and that it is animated
+        assertTrue(json.contains("\"durationMs\":1000"), json);
+        assertTrue(json.contains("\"animated\":true"), json);
+        assertTrue(json.endsWith("}"), json);
     }
 
     @Test

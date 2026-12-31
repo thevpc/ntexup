@@ -31,6 +31,12 @@ public final class PatchAntennaMath {
         return C0 / (2.0 * frequency * Math.sqrt(ee)) - 2.0 * deltaL(w, h, er);
     }
 
+    /** The resonant frequency of a patch of width {@code w} and length {@code l}: the inverse of {@link #length}. */
+    public static double resonantFrequency(double w, double l, double h, double er) {
+        double ee = eeff(w, h, er);
+        return C0 / (2.0 * Math.sqrt(ee) * (l + 2.0 * deltaL(w, h, er)));
+    }
+
     /** First-order inset depth for a 50 Ω feed (heuristic, tune with the solver). */
     public static double insetDepth(double patchLength, double er) {
         return patchLength * 0.28 / Math.sqrt(Math.max(1.0, er / 4.4));

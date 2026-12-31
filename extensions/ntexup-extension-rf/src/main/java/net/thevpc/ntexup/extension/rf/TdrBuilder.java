@@ -33,7 +33,7 @@ public class TdrBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("tdr")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 3000, 520, 60, 2000, 240))
                 .renderComponent(this::render);
@@ -70,9 +70,9 @@ public class TdrBuilder implements NTxNodeBuilder {
         }
         Color color = ChartProps.color(rc, "color", new Color(0x64B5F6), new Color(0x1565C0));
         new RectPlot(rc, b)
-                .title(ChartProps.string(rc, "title", "TDR " + (impulse ? "impulse" : "step")))
-                .xLabel("time (ns)")
-                .yLabel(impulse ? "|reflection|" : "normalized voltage")
+                .title(ChartProps.string(rc, "title", ChartProps.msg(rc, impulse ? "rf.tdr.impulse" : "rf.tdr.step")))
+                .xLabel(ChartProps.msg(rc, "rf.tdr.x"))
+                .yLabel(ChartProps.msg(rc, impulse ? "rf.tdr.y-impulse" : "rf.tdr.y-step"))
                 .legend(false)
                 .margins(58, 14, 26, 36)
                 .add("trace", xs, ys, color, (float) ChartProps.dbl(rc, "line-width", 1.8), false, false)

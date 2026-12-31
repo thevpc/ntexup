@@ -61,27 +61,27 @@ public class YagiUdaBuilder implements NTxNodeBuilder {
         double w = b.widthX(), h = b.widthY();
         Mode m = mode(rc, DEFAULT_SHOW, ALL);
         Style st = style(rc, h);
-        boolean top = "top".equalsIgnoreCase(str(node, "view", "front"));
-        boolean ePlane = "e".equalsIgnoreCase(str(node, "plane", "H"));
+        boolean top = "top".equalsIgnoreCase(str(rc, "view", "front"));
+        boolean ePlane = "e".equalsIgnoreCase(str(rc, "plane", "H"));
         boolean pattern = m.show.contains("pattern");
 
         // ---- geometry and solution
-        int nd = (int) clamp(dbl(node, "directors", 3), 0, 12);
-        double[] len = list(node, "lengths", defaultLengths(nd));
-        double[] pos = list(node, "positions", defaultPositions(nd));
+        int nd = (int) clamp(dbl(rc, "directors", 3), 0, 12);
+        double[] len = list(rc, "lengths", defaultLengths(nd));
+        double[] pos = list(rc, "positions", defaultPositions(nd));
         int n = Math.min(len.length, pos.length);
         len = java.util.Arrays.copyOf(len, n);
         pos = java.util.Arrays.copyOf(pos, n);
         for (int i = 0; i < n; i++) len[i] = clamp(len[i], 0.05, 0.95);
-        int drv = (int) clamp(dbl(node, "driven", 1), 0, n - 1);
-        YagiSolver.Result r = YagiSolver.solve(len, pos, drv, Math.max(1e-4, dbl(node, "radius", 0.003)));
+        int drv = (int) clamp(dbl(rc, "driven", 1), 0, n - 1);
+        YagiSolver.Result r = YagiSolver.solve(len, pos, drv, Math.max(1e-4, dbl(rc, "radius", 0.003)));
 
-        Paint cRefl = paint(node, "reflector-color", new Color(0xC62828));
-        Paint cDrv = paint(node, "driven-color", new Color(0x1565C0));
-        Paint cDir = paint(node, "director-color", new Color(0x2E7D32));
+        Paint cRefl = paint(rc, "reflector-color", new Color(0xC62828));
+        Paint cDrv = paint(rc, "driven-color", new Color(0x1565C0));
+        Paint cDir = paint(rc, "director-color", new Color(0x2E7D32));
 
         // ---- layout
-        double patW = pattern ? w * clamp(dbl(node, "pattern-width", 0.38), 0.15, 0.7) : 0;
+        double patW = pattern ? w * clamp(dbl(rc, "pattern-width", 0.38), 0.15, 0.7) : 0;
         double leftW = w - patW;
         int labelLines = m.show.contains("labels") ? 4 : 0;
         double hEff = h - (labelLines > 0 ? labelLines * st.fontSize * 1.3 + 10 : 0);
@@ -94,7 +94,7 @@ public class YagiUdaBuilder implements NTxNodeBuilder {
         }
         double xMid = (xMin + xMax) / 2, span = xMax - xMin;
         double waveRMax = Math.min(leftW / 2.0, hEff / 2.0) - 2;
-        double waveCount = Math.max(0.5, dbl(node, "wave-count", 2.5));
+        double waveCount = Math.max(0.5, dbl(rc, "wave-count", 2.5));
         double lambdaPx = top
                 ? waveRMax / waveCount
                 : Math.min(hEff * 0.72 / lMax, leftW * 0.9 / (span + 0.4));
@@ -126,11 +126,11 @@ public class YagiUdaBuilder implements NTxNodeBuilder {
                 }
                 return sr / norm;
             };
-            if ("rings".equalsIgnoreCase(str(node, "wave-style", "field"))) {
+            if ("rings".equalsIgnoreCase(str(rc, "wave-style", "field"))) {
                 rings(g, cx, cy, waveRMax, r0, lambdaPx, m.wt, st.wavePos, st.waveNeg, st.lineW,
-                        (int) dbl(node, "wave-rings", 40), psi -> patFn.applyAsDouble(psi));
+                        (int) dbl(rc, "wave-rings", 40), psi -> patFn.applyAsDouble(psi));
             } else {
-                fieldMap(g, cx, cy, waveRMax, r0, Math.max(3, dbl(node, "wave-cell", 5)), f, st.wavePos, st.waveNeg);
+                fieldMap(g, cx, cy, waveRMax, r0, Math.max(3, dbl(rc, "wave-cell", 5)), f, st.wavePos, st.waveNeg);
             }
         }
 
@@ -143,7 +143,7 @@ public class YagiUdaBuilder implements NTxNodeBuilder {
         g.draw(boom);
 
         if (!top) {
-            drawFront(g, m, st, node, r, px, cy, lambdaPx, col, names, cosT, leftW, b.minX());
+            drawFront(g, m, st, rc, r, px, cy, lambdaPx, col, names, cosT, leftW, b.minX());
         } else {
             for (int i = 0; i < n; i++) {                       // elements seen end-on
                 g.setPaint(col[i]);
@@ -165,11 +165,11 @@ public class YagiUdaBuilder implements NTxNodeBuilder {
         // ---- beam direction arrows and pattern
         if (m.show.contains("rays")) {
             double rb = top ? waveRMax * 0.55 : Math.min(leftW, hEff) * 0.3;
-            rays(g, cx, cy, rb, waveRMax * 0.4, Math.max(4, (int) dbl(node, "rays", 12)), st.pattern, st.lineW, patFn);
+            rays(g, cx, cy, rb, waveRMax * 0.4, Math.max(4, (int) dbl(rc, "rays", 12)), st.pattern, st.lineW, patFn);
         }
         if (pattern) {
             double R = Math.min(patW / 2.0, hEff / 2.0) * 0.82;
-            polar(g, b.minX() + leftW + patW / 2.0, cy, R, patFn, str(node, "pattern-scale", "field"),
+            polar(g, b.minX() + leftW + patW / 2.0, cy, R, patFn, str(rc, "pattern-scale", "field"),
                     st.pattern, st.grid, st.lineW);
             text(g, ePlane ? "E-plane" : "H-plane", b.minX() + leftW + patW / 2.0 - 30, b.minY() + Math.max(9, st.fontSize - 4) + 2,
                     Math.max(9, st.fontSize - 4), st.grid, false);
@@ -177,7 +177,7 @@ public class YagiUdaBuilder implements NTxNodeBuilder {
 
         // ---- labels
         if (m.show.contains("labels")) {
-            double z0 = dbl(node, "z0", 50);
+            double z0 = dbl(rc, "z0", 50);
             NDoubleComplex gam = r.zin.subtractDoubleComplex(NDoubleComplex.of(z0,0)).divideDoubleComplex(r.zin.addDoubleComplex(NDoubleComplex.of(z0,0)));
             double swr = (1 + gam.absDouble()) / Math.max(1e-6, 1 - gam.absDouble());
             int nDir = n - drv - 1, nRef = drv;
@@ -187,7 +187,7 @@ public class YagiUdaBuilder implements NTxNodeBuilder {
                     Props.msg(rc, nDir > 1 ? "antennas.yagi-uda.directors.other" : "antennas.yagi-uda.directors.one", nDir)), st.text, true));
             L.add(line("D = " + fmt(r.directivity, 1) + " (" + fmt(10 * Math.log10(r.directivity), 1) + " dBi)   F/B = "
                     + fmt(r.frontToBackDb, 1) + " dB   HPBW(H) = " + fmt(r.hpbwDeg, 0) + "\u00b0", st.text, false));
-            L.add(line("Zin = " + r.zin + " \u03a9   SWR(" + fmt(z0, 0) + " \u03a9) = " + fmt(swr, 1), st.text, false));
+            L.add(line("Zin = " + fmt(r.zin.realValue(), 1) + (r.zin.imagValue() < 0 ? " - j" : " + j") + fmt(Math.abs(r.zin.imagValue()), 1) + " \u03a9   SWR(" + fmt(z0, 0) + " \u03a9) = " + fmt(swr, 1), st.text, false));
             L.add(line(Props.msg(rc, "antennas.yagi-uda.note"), st.grid, false));
             textBlock(g, b.minX() + 6, b.minY() + hEff + 4, st.fontSize, L);
         }
@@ -200,14 +200,14 @@ public class YagiUdaBuilder implements NTxNodeBuilder {
 
     // ------------------------------------------------------------------ front view
 
-    private void drawFront(NTxGraphics g, Mode m, Style st, NTxNode node, YagiSolver.Result r, double[] px, double cy,
+    private void drawFront(NTxGraphics g, Mode m, Style st, NTxRendererContext rc, YagiSolver.Result r, double[] px, double cy,
                            double lambdaPx, Paint[] col, String[] names, double cosT, double leftW, double leftX) {
         int n = r.n;
-        double bulgePx = Math.min(0.2 * lambdaPx, leftW * 0.06) * dbl(node, "bulge", 1.0);
+        double bulgePx = Math.min(0.2 * lambdaPx, leftW * 0.06) * dbl(rc, "bulge", 1.0);
         // normalisation: largest feed-current amplitude among the elements (profile peaks are close to 1)
         double aMax = 0;
         for (int i = 0; i < n; i++) aMax = Math.max(aMax, r.cur[i].absDouble());
-        int nArrows = (int) dbl(node, "arrows", 5);
+        int nArrows = (int) dbl(rc, "arrows", 5);
         int small = Math.max(9, st.fontSize - 4);
         for (int i = 0; i < n; i++) {
             double half = r.len[i] * lambdaPx / 2;

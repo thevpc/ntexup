@@ -25,6 +25,17 @@ final class Props {
         return NTxValue.of(ctx.computePropertyValue(name).orNull()).asDouble().orElse(def);
     }
 
+    /**
+     * A length in metres. A plain number is metres; a unit suffix is honoured ({@code 38mm}, {@code 35um}, {@code 1.6e-3}).
+     */
+    static double length(NTxRendererContext ctx, String name, double defMeters) {
+        net.thevpc.nuts.elem.NElement e = ctx.computePropertyValue(name).orNull();
+        if (e == null || !e.isNumber()) {
+            return defMeters;
+        }
+        return net.thevpc.ntexup.api.util.NTxNumberUtils.toMeter(e).orElse(defMeters);
+    }
+
     static int integer(NTxRendererContext ctx, String name, int def) {
         return NTxValue.of(ctx.computePropertyValue(name).orNull()).asInt().orElse(def);
     }

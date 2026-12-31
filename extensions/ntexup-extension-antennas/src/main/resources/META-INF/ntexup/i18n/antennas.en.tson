@@ -27,5 +27,9 @@
   "antennas.loop-antenna.dual": "(dual of the short dipole: E ↔ H)",
   "antennas.loop-antenna.uniform": "(uniform current assumed)",
   "antennas.loop-antenna.top-view": "top view: H out of / into the page, Eφ circles around the axis",
-  "antennas.loop-antenna.side-view": "side view: current out of (⊙) / into (⊗) the page, H lines through the loop"
+  "antennas.loop-antenna.side-view": "side view: current out of (⊙) / into (⊗) the page, H lines through the loop",
+  "antennas.patch-antenna.title.inset": "Inset-fed patch",
+  "antennas.patch-antenna.title.edge": "Edge-fed patch",
+  "antennas.patch-antenna.title.transformer": "Patch with quarter-wave feed",
+  "antennas.patch-antenna.title.probe": "Probe-fed patch"
 }

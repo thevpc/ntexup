@@ -113,6 +113,8 @@ public class NTxStyleParser {
                 NTxPropName.DIGITS,
                 NTxPropName.FONT_FALLBACK,
                 NTxPropName.MIRROR,
+                NTxPropName.MIRROR_POSITION,
+                NTxPropName.FLIP_X,
                 NTxPropName.LOCALE
         ));
 

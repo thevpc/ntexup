@@ -36,7 +36,7 @@ public class LinkBudgetBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("link-budget")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 2000, 460, 100, 2000, 280))
                 .renderComponent(this::render);
@@ -72,7 +72,7 @@ public class LinkBudgetBuilder implements NTxNodeBuilder {
             g.setPaint(bg);
             g.fillRect(b.minX(), b.minY(), b.widthX(), b.widthY());
         }
-        String title = ChartProps.string(rc, "title", "Link budget");
+        String title = ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.link-budget.title"));
         int fs = (int) Math.max(10, ChartProps.fontSize(rc, 11));
         double x = b.minX() + 10;
         double y = b.minY() + fs + 4;
@@ -81,16 +81,16 @@ public class LinkBudgetBuilder implements NTxNodeBuilder {
         g.drawString(title, x, y);
         y += fs * 1.6;
         String[][] rows = {
-                {"TX power", fmt(ptx) + " dBm"},
-                {"TX gain", fmt(gtx) + " dBi"},
-                {"RX gain", fmt(grx) + " dBi"},
-                {"Frequency", fmt(freq / 1e9) + " GHz"},
-                {"Distance", fmt(distance) + " m"},
+                {ChartProps.msg(rc, "rf.link-budget.tx-power"), fmt(ptx) + " dBm"},
+                {ChartProps.msg(rc, "rf.link-budget.tx-gain"), fmt(gtx) + " dBi"},
+                {ChartProps.msg(rc, "rf.link-budget.rx-gain"), fmt(grx) + " dBi"},
+                {ChartProps.msg(rc, "rf.link-budget.frequency"), fmt(freq / 1e9) + " GHz"},
+                {ChartProps.msg(rc, "rf.link-budget.distance"), fmt(distance) + " m"},
                 {"FSPL", fmt(fspl) + " dB"},
-                {"Other losses", fmt(losses) + " dB"},
-                {"Received power", fmt(prx) + " dBm"},
-                {"Receiver sensitivity", fmt(sensitivity) + " dBm"},
-                {"Margin", fmt(margin) + " dB (" + (margin >= required ? "OK" : "LOW") + ")"}
+                {ChartProps.msg(rc, "rf.link-budget.losses"), fmt(losses) + " dB"},
+                {ChartProps.msg(rc, "rf.link-budget.prx"), fmt(prx) + " dBm"},
+                {ChartProps.msg(rc, "rf.link-budget.sensitivity"), fmt(sensitivity) + " dBm"},
+                {ChartProps.msg(rc, "rf.link-budget.margin"), fmt(margin) + " dB (" + (ChartProps.msg(rc, margin >= required ? "rf.link-budget.ok" : "rf.link-budget.low")) + ")"}
         };
         g.setFont(new Font("SansSerif", Font.PLAIN, (int) Math.max(9.5, fs - 2)));
         for (String[] row : rows) {
@@ -116,7 +116,7 @@ public class LinkBudgetBuilder implements NTxNodeBuilder {
         g.fillRect((float) bx, (float) by, (float) (bw * frac), (float) fs * 0.75f);
         g.setPaint(text);
         g.setFont(new Font("SansSerif", Font.PLAIN, (int) Math.max(9.5, fs - 2)));
-        g.drawString("required " + fmt(required) + " dB", bx, by - 3);
+        g.drawString(ChartProps.msg(rc, "rf.link-budget.required", fmt(required)), bx, by - 3);
 
         NTxRenderDump dump = rc.renderDump().orNull();
         if (dump != null) {

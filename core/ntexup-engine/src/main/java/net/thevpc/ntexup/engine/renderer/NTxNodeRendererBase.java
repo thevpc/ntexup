@@ -104,6 +104,16 @@ public abstract class NTxNodeRendererBase implements NTxNodeRenderer {
                     }
                 }
 
+                // flip-x: the node and its children are drawn mirrored left to right about the middle of its box
+                if (NTxValueByType.getBoolean(rendererContext, NTxPropName.FLIP_X).orElse(false)) {
+                    NTxGraphics flipped = nv != null ? nv : rendererContext.graphics().copy();
+                    java.awt.Graphics2D g2 = flipped.graphics2D();
+                    g2.translate(2 * selfBounds.minX() + selfBounds.widthX(), 0);
+                    g2.scale(-1, 1);
+                    nv = flipped;
+                    rendererContext = rendererContext.withGraphics(nv);
+                }
+
                 String name = nameOf(rendererContext);
 
                 double reveal = v ? NTxReveal.progress(rendererContext) : 0;

@@ -149,6 +149,38 @@ class TestMessages {
     }
 
     @Test
+    void rfComponentTextFollowsTheLocale() throws Exception {
+        assumeTrue(new Font("SansSerif", Font.PLAIN, 16).canDisplayUpTo("ميزانية") < 0, "no Arabic-capable font");
+        List<String> warnings = new ArrayList<>();
+        for (String node : new String[]{
+                "link-budget(ptx:20, gtx:6, grx:2, freq:2.4e9, distance:1000, margin-required:10, theme:\"light\")",
+                "directional-coupler(coupling:10, directivity:20, isolation:30, theme:\"light\")",
+                "standing-wave(z-l:\"100+j50\", z0:50, d:0.5, mode:\"both\")",
+                "smith-single-stub(zL:\"25+j25\")",
+                "smith-l-match(zL:\"100+j30\", freq:2.4e9)"}) {
+            BufferedImage en = drawRf(node, "en", warnings);
+            assertFalse(same(en, drawRf(node, "fr", warnings)), node + ": French differs");
+            assertFalse(same(en, drawRf(node, "ar", warnings)), node + ": Arabic differs");
+            // a node's own locale wins over the run's
+            assertTrue(same(drawRf(node, "ar", warnings), drawRf(node.replaceFirst("\\)$", ", locale:\"ar\")"), "en", warnings)), node + ": locale property");
+        }
+        assertEquals(List.of(), warnings);
+    }
+
+    private static BufferedImage drawRf(String node, String locale, List<String> warnings) throws Exception {
+        Path f = Files.createTempFile("rf-", ".ntx");
+        try {
+            Files.writeString(f, "import(\"stdlib\" \"layout\" \"text\")\nimport(\"rf\")\nlocale = \"" + locale + "\"\npage { " + node + " }\n");
+            var engine = new DefaultNTxEngine();
+            engine.addLog(logger(warnings));
+            var doc = engine.loadDocument(NPath.of(f.toString()));
+            return engine.renderImage(doc.pages().get(0), new NTxNodeRendererConfig(640, 360).withAnimate(false).withPrint(true));
+        } finally {
+            Files.deleteIfExists(f);
+        }
+    }
+
+    @Test
     void everyLanguageDefinesTheSameAntennaKeys() throws Exception {
         java.util.Set<String> en = keysOf("en");
         assertTrue(en.size() >= 29, "english bundle: " + en.size());

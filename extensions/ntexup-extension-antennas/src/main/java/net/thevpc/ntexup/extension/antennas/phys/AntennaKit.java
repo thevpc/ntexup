@@ -43,25 +43,25 @@ public final class AntennaKit {
         return out;
     }
 
-    public static double dbl(NTxNode n, String name, double def) {
-        return NTxValue.of(n.getPropertyValue(name)).asDouble().orElse(def);
+    public static double dbl(NTxRendererContext n, String name, double def) {
+        return NTxValue.of(n.computePropertyValue(name).orNull()).asDouble().orElse(def);
     }
 
     // NOTE: asString()/asBoolean() are assumed to exist on NTxValue, like asDouble()/asPaint().
-    public static String str(NTxNode n, String name, String def) {
-        return NTxValue.of(n.getPropertyValue(name)).asString().orElse(def);
+    public static String str(NTxRendererContext n, String name, String def) {
+        return NTxValue.of(n.computePropertyValue(name).orNull()).asString().orElse(def);
     }
 
-    public static boolean bool(NTxNode n, String name, boolean def) {
-        return NTxValue.of(n.getPropertyValue(name)).asBoolean().orElse(def);
+    public static boolean bool(NTxRendererContext n, String name, boolean def) {
+        return NTxValue.of(n.computePropertyValue(name).orNull()).asBoolean().orElse(def);
     }
 
-    public static Paint paint(NTxNode n, String name, Paint def) {
-        return NTxValue.of(n.getPropertyValue(name)).asPaint().orElse(def);
+    public static Paint paint(NTxRendererContext n, String name, Paint def) {
+        return NTxValue.of(n.computePropertyValue(name).orNull()).asPaint().orElse(def);
     }
 
     /** Comma/space separated numbers, e.g. "0.495, 0.473, 0.44". Returns def when absent or malformed. */
-    public static double[] list(NTxNode n, String name, double[] def) {
+    public static double[] list(NTxRendererContext n, String name, double[] def) {
         String s = str(n, name, null);
         if (s == null || s.trim().isEmpty()) return def;
         String[] t = s.trim().replaceAll("[()\\[\\]]", "").split("[,;\\s]+");
@@ -72,6 +72,17 @@ public final class AntennaKit {
             return def;
         }
         return out;
+    }
+
+    /** Sets on {@code g} the font {@code f}, shrunk until {@code s} fits {@code maxW} (translated labels are often longer). */
+    public static java.awt.Font fitFont(NTxGraphics g, java.awt.Font f, String s, double maxW) {
+        java.awt.Font cur = f;
+        g.setFont(cur);
+        while (s != null && cur.getSize() > 6 && g.getFontMetrics().stringWidth(s) > maxW) {
+            cur = cur.deriveFont(cur.getSize2D() - 1f);
+            g.setFont(cur);
+        }
+        return cur;
     }
 
     public static String norm(String s) {
@@ -102,7 +113,7 @@ public final class AntennaKit {
      * (inside an override, the token "base" expands to the base list). A leading "-" removes an aspect, "all" adds all.
      */
     public static Mode mode(NTxRendererContext rc, String defaultShow, String allKeys) {
-        NTxNode node = rc.node();
+        NTxRendererContext node = rc;
         Mode m = new Mode();
         m.print = rc.isPrint();
         m.anim = rc.isAnimate() && !m.print;
@@ -148,7 +159,7 @@ public final class AntennaKit {
     }
 
     public static Style style(NTxRendererContext rc, double h) {
-        NTxNode n = rc.node();
+        NTxRendererContext n = rc;
         Style s = new Style();
         s.current = rc.getLineColor(true);
         s.wire = paint(n, "wire-color", Color.DARK_GRAY);

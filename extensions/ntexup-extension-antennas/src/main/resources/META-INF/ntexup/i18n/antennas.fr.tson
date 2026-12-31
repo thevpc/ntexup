@@ -27,5 +27,9 @@
   "antennas.loop-antenna.dual": "(dual du dipôle court : E ↔ H)",
   "antennas.loop-antenna.uniform": "(courant uniforme supposé)",
   "antennas.loop-antenna.top-view": "vue de dessus : H sortant / entrant, Eφ en cercles autour de l'axe",
-  "antennas.loop-antenna.side-view": "vue de côté : courant sortant (⊙) / entrant (⊗), lignes de H à travers la boucle"
+  "antennas.loop-antenna.side-view": "vue de côté : courant sortant (⊙) / entrant (⊗), lignes de H à travers la boucle",
+  "antennas.patch-antenna.title.inset": "Patch à encoche",
+  "antennas.patch-antenna.title.edge": "Patch alimenté par le bord",
+  "antennas.patch-antenna.title.transformer": "Patch à transformateur quart d'onde",
+  "antennas.patch-antenna.title.probe": "Patch alimenté par sonde"
 }

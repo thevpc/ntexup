@@ -34,7 +34,7 @@ public class RayTracing2DBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("ray-tracing-2d")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 2000, 520, 100, 2000, 280))
                 .renderComponent(this::render);
@@ -53,7 +53,7 @@ public class RayTracing2DBuilder implements NTxNodeBuilder {
         double txH = Math.max(0.1, ChartProps.dbl(rc, "tx-height", 20));
         double rxH = Math.max(0.1, ChartProps.dbl(rc, "rx-height", 2));
         double gamma = ChartProps.dbl(rc, "reflection-coefficient", -1.0);
-        String title = ChartProps.string(rc, "title", "Two-ray reflection");
+        String title = ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.ray-tracing.title"));
         Color line = ChartProps.color(rc, "line-color", new Color(0xDCE6F5), new Color(0x263238));
         Color direct = ChartProps.color(rc, "direct-color", new Color(0x64B5F6), new Color(0x1565C0));
         Color refl = ChartProps.color(rc, "reflected-color", new Color(0xFFD700), new Color(0xD32F2F));
@@ -91,12 +91,12 @@ public class RayTracing2DBuilder implements NTxNodeBuilder {
         g.setFont(new Font("SansSerif", Font.PLAIN, Math.max(7, fs - 2)));
         g.drawString("Tx", (float) x0 - 10, (float) txY - 4);
         g.drawString("Rx", (float) x1 + 4, (float) rxY - 4);
-        g.drawString("ground reflection", (float) xr - 26, (float) ground + fs + 2);
+        g.drawString(ChartProps.msg(rc, "rf.ray-tracing.ground"), (float) xr - 26, (float) ground + fs + 2);
         double directLen = Math.hypot(distance, txH - rxH);
         double reflLen = Math.hypot(distance * txH / (txH + rxH), txH)
                 + Math.hypot(distance * rxH / (txH + rxH), rxH);
-        g.drawString(String.format(java.util.Locale.ROOT,
-                "direct %.2f m   reflected %.2f m   Γ=%.2f", directLen, reflLen, gamma),
+        g.drawString(ChartProps.msg(rc, "rf.ray-tracing.lengths", String.format(java.util.Locale.ROOT, "%.2f", directLen),
+                String.format(java.util.Locale.ROOT, "%.2f", reflLen), String.format(java.util.Locale.ROOT, "%.2f", gamma)),
                 b.minX() + 8, b.maxY() - fs * 0.6);
         NTxRenderDump dump = rc.renderDump().orNull();
         if (dump != null) {

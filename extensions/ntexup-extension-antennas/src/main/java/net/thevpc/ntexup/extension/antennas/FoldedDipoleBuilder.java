@@ -48,12 +48,12 @@ public class FoldedDipoleBuilder implements NTxNodeBuilder {
         Style st = style(rc, h);
         boolean pattern = m.show.contains("pattern");
 
-        double length = Math.max(0.05, dbl(node, "length", 0.5));
-        int wires = (int) clamp(dbl(node, "wires", 2), 2, 4);
-        double zDip = dbl(node, "z-dipole", 73.1);
-        double lineMode = dbl(node, "line-mode", 0.18); // |I_line| / |I_antenna|, drawn exaggerated
+        double length = Math.max(0.05, dbl(rc, "length", 0.5));
+        int wires = (int) clamp(dbl(rc, "wires", 2), 2, 4);
+        double zDip = dbl(rc, "z-dipole", 73.1);
+        double lineMode = dbl(rc, "line-mode", 0.18); // |I_line| / |I_antenna|, drawn exaggerated
 
-        double patW = pattern ? w * clamp(dbl(node, "pattern-width", 0.42), 0.15, 0.7) : 0;
+        double patW = pattern ? w * clamp(dbl(rc, "pattern-width", 0.42), 0.15, 0.7) : 0;
         double leftW = w - patW;
         // reserve room at the bottom for the labels; everything is laid out in the remaining height
         int labelLines = m.show.contains("labels") ? (m.show.contains("modes") ? 5 : 3) : 0;
@@ -61,13 +61,13 @@ public class FoldedDipoleBuilder implements NTxNodeBuilder {
         double cx = b.minX() + leftW / 2.0, cy = b.minY() + hEff / 2.0;
 
         double waveRMax = Math.min(leftW / 2.0, hEff / 2.0) - 2;
-        double waveCount = Math.max(0.5, dbl(node, "wave-count", 3.0));
+        double waveCount = Math.max(0.5, dbl(rc, "wave-count", 3.0));
         boolean waves = m.show.contains("waves") || m.show.contains("rays");
         double lambdaPx = waves ? waveRMax / waveCount : hEff * 0.8 / Math.max(length, 1.0);
-        double wirePx = Math.max(length * lambdaPx, dbl(node, "min-wire", waves ? 0.22 : 0.7) * hEff);
+        double wirePx = Math.max(length * lambdaPx, dbl(rc, "min-wire", waves ? 0.22 : 0.7) * hEff);
         double halfPx = wirePx / 2.0;
-        double spPx = clamp(dbl(node, "spacing", 0.3), 0.05, 0.8) * wirePx * 0.5;
-        double bulgePx = Math.min(spPx * 0.9, leftW * 0.12) * dbl(node, "bulge", 1.0);
+        double spPx = clamp(dbl(rc, "spacing", 0.3), 0.05, 0.8) * wirePx * 0.5;
+        double bulgePx = Math.min(spPx * 0.9, leftW * 0.12) * dbl(rc, "bulge", 1.0);
 
         double iMax = 0;
         for (int i = 0; i <= 200; i++) iMax = Math.max(iMax, Math.abs(cur(-1 + i / 100.0, length)));
@@ -83,11 +83,11 @@ public class FoldedDipoleBuilder implements NTxNodeBuilder {
         // ---- radiated field
         if (m.show.contains("waves")) {
             double r0 = Math.max(Math.hypot(halfPx, spPx * wires / 2) * 1.05, 0.25 * lambdaPx);
-            if ("rings".equalsIgnoreCase(str(node, "wave-style", "field"))) {
+            if ("rings".equalsIgnoreCase(str(rc, "wave-style", "field"))) {
                 rings(g, cx, cy, waveRMax, r0, lambdaPx, m.wt, st.wavePos, st.waveNeg, st.lineW,
-                        (int) dbl(node, "wave-rings", 40), psi -> axiAt(pat, Math.PI / 2 - psi));
+                        (int) dbl(rc, "wave-rings", 40), psi -> axiAt(pat, Math.PI / 2 - psi));
             } else {
-                fieldMap(g, cx, cy, waveRMax, r0, Math.max(3, dbl(node, "wave-cell", 5)),
+                fieldMap(g, cx, cy, waveRMax, r0, Math.max(3, dbl(rc, "wave-cell", 5)),
                         axisField(cx, cy, r0, lambdaPx, m.wt, pat), st.wavePos, st.waveNeg);
             }
         }
@@ -150,7 +150,7 @@ public class FoldedDipoleBuilder implements NTxNodeBuilder {
         }
 
         // ---- arrows: total current per wire = antenna mode +/- line mode (wire 0 is the fed one)
-        int nArrows = (int) dbl(node, "arrows", 7);
+        int nArrows = (int) dbl(rc, "arrows", 7);
         double cell = wirePx / Math.max(1, nArrows), maxLen = cell * 0.9;
         if (m.show.contains("arrows") && nArrows > 0) {
             GeneralPath arrows = new GeneralPath();
@@ -188,13 +188,13 @@ public class FoldedDipoleBuilder implements NTxNodeBuilder {
 
         // ---- propagation arrows and pattern
         if (m.show.contains("rays")) {
-            rays(g, cx, cy, waveRMax * 0.55, waveRMax * 0.4, Math.max(4, (int) dbl(node, "rays", 12)),
+            rays(g, cx, cy, waveRMax * 0.55, waveRMax * 0.4, Math.max(4, (int) dbl(rc, "rays", 12)),
                     st.pattern, st.lineW, psi -> axiAt(pat, Math.PI / 2 - psi));
         }
         if (pattern) {
             double R = Math.min(patW / 2.0, hEff / 2.0) * 0.82;
             polar(g, b.minX() + leftW + patW / 2.0, cy, R, psi -> axiAt(pat, Math.PI / 2 - psi),
-                    str(node, "pattern-scale", "field"), st.pattern, st.grid, st.lineW);
+                    str(rc, "pattern-scale", "field"), st.pattern, st.grid, st.lineW);
         }
 
         // ---- labels (top-down, under the drawing)

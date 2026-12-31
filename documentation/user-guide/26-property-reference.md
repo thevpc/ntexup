@@ -43,6 +43,8 @@ The complete list of node properties observed in ntexup.
 | `min-font-size` | size, as `font-size` | floor of `text-fit: shrink`; default 60 % of the font size. When even the floor does not fit, the text is drawn at the floor and the layout check reports it. |
 | `text-align` | `start` (default), `end`, `left`, `center`, `right`, `justify` | alignment. `start` is the left edge under `dir:ltr` and the right edge under `dir:rtl`; `end` is the opposite; `left`/`right` are always physical |
 | `dir` | `ltr` (default), `rtl`, `auto` | base direction of text, inherited. `rtl` starts lines at the right edge and orders mixed Arabic/Latin lines by the Unicode bidirectional algorithm; `auto` takes the direction of the first strong character. It also mirrors the layout of `grid`, `row`, `col`, `ul`/`ol` and `table` (see `mirror`) |
+| `mirror-position` | `true`, `false` (default) | inherited. Under `dir:rtl`, reflects the box computed from `position`, `origin` and `size` across the parent's box, for the node and its descendants. Themes set it on their pages; `mirror:false` switches it off for a subtree |
+| `flip-x` | `true`, `false` (default) | not inherited. Draws the node and its children mirrored left to right about the middle of its own box; for decorative polygons, curves and pictures. Do not put text in it |
 | `locale` | language tag (`ar`, `ar-MA`, `fr`, `en`) | inherited. The language of the text a component generates (legends, headers, titles) and of `t()` lookups on that node. Strongest first: this property, the `--locale` option, the deck variable `locale`, `en`. Messages come from `messages.<language>.tson` next to the deck and from each extension's own bundles |
 | `mirror` | `true` (default), `false` | inherited. Under `dir:rtl`, `mirror:false` keeps a container (and everything inside it) laid out left to right: a diagram, a plot, a grid of figures. Has no effect under `ltr` |
 | `digits` | `latin` (default), `arabic-indic`, `auto` | digit shapes, inherited. `arabic-indic` shows 0-9 as ٠-٩; `auto` does so under `dir:rtl` |
@@ -215,3 +217,5 @@ A plot waiting on a solver shows this label by itself. In `show`, a corner badge
 | `graph-layout: star` | `graph` | hub-and-spoke layout |
 
 See [Architecture and network diagrams](31-architecture-diagrams.md).
+
+The properties `dir`, `mirror`, `digits`, `font-fallback` and `locale` are explained with examples in [Languages and directions](33-languages-directions.md).

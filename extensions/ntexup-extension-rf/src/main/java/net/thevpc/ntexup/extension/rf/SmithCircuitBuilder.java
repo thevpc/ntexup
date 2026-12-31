@@ -41,7 +41,7 @@ public class SmithCircuitBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("smith-circuit")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(80, 2000, 320, 50, 2000, 180))
                 .renderComponent(this::render);
@@ -137,15 +137,15 @@ public class SmithCircuitBuilder implements NTxNodeBuilder {
                 drawSeriesElement(g, xm - 18, y, 36, firstL, element, lw);
                 drawShuntElement(g, xs, y, stubPx, secondC, element, ground, lw);
                 if (labels) {
-                    label(g, xm - 18, y - 16, (firstL ? "series L" : "series C"), text, fs);
-                    label(g, xs, y + stubPx + fs, (secondC ? "shunt C" : "shunt L"), text, fs);
+                    label(g, xm - 18, y - 16, (firstL ? ChartProps.msg(rc, "rf.smith-circuit.series-l") : ChartProps.msg(rc, "rf.smith-circuit.series-c")), text, fs);
+                    label(g, xs, y + stubPx + fs, (secondC ? ChartProps.msg(rc, "rf.smith-circuit.shunt-c") : ChartProps.msg(rc, "rf.smith-circuit.shunt-l")), text, fs);
                 }
             } else {
                 drawShuntElement(g, xm, y, stubPx, firstL, element, ground, lw);
                 drawSeriesElement(g, xs - 18, y, 36, !secondC, element, lw);
                 if (labels) {
-                    label(g, xm, y + stubPx + fs, (firstL ? "shunt L" : "shunt C"), text, fs);
-                    label(g, xs - 18, y - 16, (!secondC ? "series L" : "series C"), text, fs);
+                    label(g, xm, y + stubPx + fs, (firstL ? ChartProps.msg(rc, "rf.smith-circuit.shunt-l") : ChartProps.msg(rc, "rf.smith-circuit.shunt-c")), text, fs);
+                    label(g, xs - 18, y - 16, (!secondC ? ChartProps.msg(rc, "rf.smith-circuit.series-l") : ChartProps.msg(rc, "rf.smith-circuit.series-c")), text, fs);
                 }
             }
             if (labels) {

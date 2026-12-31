@@ -34,7 +34,7 @@ public class FilterResponseBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("filter-response")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 3000, 520, 60, 2000, 240))
                 .renderComponent(this::render);
@@ -68,8 +68,8 @@ public class FilterResponseBuilder implements NTxNodeBuilder {
         Color color = ChartProps.color(rc, "color", new Color(0x64B5F6), new Color(0x1565C0));
         RectPlot plot = new RectPlot(rc, b)
                 .title(ChartProps.string(rc, "title", type + " " + response + " n=" + order))
-                .xLabel(ChartProps.string(rc, "x-label", "frequency (GHz)"))
-                .yLabel(ChartProps.string(rc, "y-label", "attenuation (dB)"))
+                .xLabel(ChartProps.string(rc, "x-label", ChartProps.msg(rc, "rf.filter-response.x")))
+                .yLabel(ChartProps.string(rc, "y-label", ChartProps.msg(rc, "rf.filter-response.y")))
                 .legend(false)
                 .margins(56, 14, 26, 36);
         plot.add("attenuation", xs, ys, color, (float) ChartProps.dbl(rc, "line-width", 1.8), false, false);

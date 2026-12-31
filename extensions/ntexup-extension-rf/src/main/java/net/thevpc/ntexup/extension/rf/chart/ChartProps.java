@@ -16,6 +16,26 @@ public final class ChartProps {
     private ChartProps() {
     }
 
+    /** The names of a builder's properties plus {@code locale}, which every component accepts. */
+    public static String[] withLocale(String[] params) {
+        for (String p : params) {
+            if ("locale".equals(p)) {
+                return params;
+            }
+        }
+        String[] r = java.util.Arrays.copyOf(params, params.length + 1);
+        r[params.length] = "locale";
+        return r;
+    }
+
+    /**
+     * The text of a message key for this node: {@code locale} (inherited), the {@code --locale} option or the
+     * deck's locale. Messages are in {@code META-INF/ntexup/i18n/rf.<language>.tson}; numbers are passed formatted.
+     */
+    public static String msg(NTxRendererContext ctx, String key, Object... args) {
+        return net.thevpc.ntexup.api.i18n.NTxMessages.text(ctx, key, args);
+    }
+
     public static String string(NTxRendererContext ctx, String name, String def) {
         return NTxValue.of(ctx.computePropertyValue(name).orNull()).asStringOrName().orElse(def);
     }

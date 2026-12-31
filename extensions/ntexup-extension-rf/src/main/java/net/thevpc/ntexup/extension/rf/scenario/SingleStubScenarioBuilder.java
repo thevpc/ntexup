@@ -43,12 +43,12 @@ public class SingleStubScenarioBuilder extends AbstractScenarioBuilder {
         List<SingleStubSolution> solutions = MatchingSolvers.singleStub(valueLoad, position, stubType);
         ScenarioModel m = new ScenarioModel("single-stub")
                 .title(ChartProps.string(rc, "title",
-                        shunt ? "Single shunt stub" : "Single series stub"))
+                        ChartProps.msg(rc, shunt ? "rf.single-stub.title.shunt" : "rf.single-stub.title.series")))
                 .subtitle(ChartProps.string(rc, "subtitle",
-                        "Load " + (shunt ? "admittance" : "impedance") + " " + ComplexLiteral.format(shunt ? yL : zL)));
+                        ChartProps.msg(rc, shunt ? "rf.single-stub.subtitle.shunt" : "rf.single-stub.subtitle.series", ComplexLiteral.format(shunt ? yL : zL))));
         if (solutions.isEmpty()) {
-            m.step("No solution", "The chosen stub type cannot match this load.", 1);
-            m.add(ScenarioItem.text(1, new Complex(0.0, 0.0), "no solution"));
+            m.step(ChartProps.msg(rc, "rf.scenario.no-solution.title"), ChartProps.msg(rc, "rf.single-stub.none.text"), 1);
+            m.add(ScenarioItem.text(1, new Complex(0.0, 0.0), ChartProps.msg(rc, "rf.scenario.no-solution")));
             return m;
         }
         SingleStubSolution sol = solutions.get(Math.min(solutions.size(), solutionIndex(rc, solutions.size())) - 1);
@@ -60,15 +60,15 @@ public class SingleStubScenarioBuilder extends AbstractScenarioBuilder {
         double len = sol.stubLengthWavelengths();
 
         int step = 1;
-        m.step("Load", "Plot " + (shunt ? "Z_L" : "Z_L") + " = " + ComplexLiteral.format(zL.mul(z0), "\u03a9"), 1.2);
+        m.step(ChartProps.msg(rc, "rf.scenario.load"), ChartProps.msg(rc, "rf.single-stub.load.text", ComplexLiteral.format(zL.mul(z0), "\u03a9")), 1.2);
         m.add(ScenarioItem.point(step, gZ).label("Z_L").badge());
         m.add(ScenarioItem.circle(step, vswr).dashed(true).color("muted"));
         m.key("z-l", gZ);
 
         if (shunt) {
             step++;
-            m.step("Read Y_L on the admittance grid",
-                    "Y_L = 1/Z_L. On the physical Γ chart the point stays put; the g/b grid is the z grid rotated 180°.",
+            m.step(ChartProps.msg(rc, "rf.single-stub.admittance.title"),
+                    ChartProps.msg(rc, "rf.single-stub.admittance.text"),
                     1.2);
             m.add(ScenarioItem.circle(step, SmithCircles.gCircle(yL.re())).dashed(true).color("g"));
             m.add(ScenarioItem.text(step, new Complex(0.62, -0.42),
@@ -77,17 +77,17 @@ public class SingleStubScenarioBuilder extends AbstractScenarioBuilder {
         }
         step++;
         int rotateStep = step;
-        m.step("Rotate toward the generator",
-                "Move d = " + pct(sol.distanceWavelengths()) + " λ on the VSWR circle (clockwise).", 1.5);
+        m.step(ChartProps.msg(rc, "rf.single-stub.rotate.title"),
+                ChartProps.msg(rc, "rf.single-stub.rotate.text", pct(sol.distanceWavelengths())), 1.5);
         m.add(ScenarioItem.circle(step, SmithCircles.gCircle(1.0)).dashed(true).color("highlight"));
         m.add(ScenarioItem.arc(step, vswr, gStart, gAt).direction("cw").color("highlight").arrow(true).badge());
-        m.add(ScenarioItem.point(step, gAt).label("after d"));
+        m.add(ScenarioItem.point(step, gAt).label(ChartProps.msg(rc, "rf.single-stub.rotate.after")));
         m.key("atStub", gAt);
 
         step++;
         int stubStep = step;
-        m.step("Add the " + (stubType == StubMath.StubType.SHORT ? "short" : "open") + " stub",
-                "Move along the constant-" + (shunt ? "g" : "r") + " = 1 circle to the center.", 1.5);
+        m.step(ChartProps.msg(rc, stubType == StubMath.StubType.SHORT ? "rf.single-stub.stub.short" : "rf.single-stub.stub.open"),
+                ChartProps.msg(rc, "rf.single-stub.stub.text", shunt ? "g" : "r"), 1.5);
         if (shunt) {
             String dir = sol.stubValue() >= 0 ? "cw" : "ccw";
             m.add(ScenarioItem.arc(step, SmithCircles.gCircle(1.0), gAt, Complex.ZERO)
@@ -101,7 +101,7 @@ public class SingleStubScenarioBuilder extends AbstractScenarioBuilder {
                 (shunt ? "b = " : "x = ") + f(sol.stubValue(), 4) + "   l = " + pct(len) + " λ"));
 
         step++;
-        m.step("Matched", "Γ = 0, VSWR = 1.", 1.4);
+        m.step(ChartProps.msg(rc, "rf.scenario.matched"), "Γ = 0, VSWR = 1.", 1.4);
         m.add(ScenarioItem.point(step, Complex.ZERO).label("Γ=0").badge());
         m.key("final", Complex.ZERO);
 
@@ -112,13 +112,12 @@ public class SingleStubScenarioBuilder extends AbstractScenarioBuilder {
             m.add(ScenarioItem.arc(stubStep, shunt ? SmithCircles.gCircle(1.0) : SmithCircles.rCircle(1.0),
                     gOther, Complex.ZERO).direction(shunt ? (other.stubValue() >= 0 ? "cw" : "ccw")
                     : (other.stubValue() >= 0 ? "ccw" : "cw")).color("muted").dashed(true).progressive(false));
-            m.footer("solution 2: d = " + pct(other.distanceWavelengths()) + " λ, l = "
-                    + pct(other.stubLengthWavelengths()) + " λ");
+            m.footer(ChartProps.msg(rc, "rf.single-stub.solution2", pct(other.distanceWavelengths()), pct(other.stubLengthWavelengths())));
         }
 
         m.footer("d = " + pct(sol.distanceWavelengths()) + " λ");
         m.footer((shunt ? "b" : "x") + " = " + f(sol.stubValue(), 4));
-        m.footer("l = " + pct(len) + " λ (" + (stubType == StubMath.StubType.SHORT ? "short" : "open") + ")");
+        m.footer(ChartProps.msg(rc, stubType == StubMath.StubType.SHORT ? "rf.single-stub.length.short" : "rf.single-stub.length.open", pct(len)));
         m.footer("|Γ| = 0   VSWR = 1");
         return m;
     }

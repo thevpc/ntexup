@@ -249,3 +249,5 @@ content-slide(title: "Text", variant: 3) {
     }
 }
 ```
+
+For right-to-left text, `text-align: start | end`, `digits` and `font-fallback`, see [Languages and directions](33-languages-directions.md).

@@ -35,7 +35,7 @@ public class FilterLayoutBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id("filter-layout")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .sizeRequirements(rc -> new NTxSizeRequirements(100, 2000, 420, 70, 2000, 200))
                 .renderComponent(this::render);
@@ -54,7 +54,7 @@ public class FilterLayoutBuilder implements NTxNodeBuilder {
         int order = Math.max(1, Math.min(10, ChartProps.integer(rc, "order", 5)));
         String topology = ChartProps.string(rc, "topology", "lc-ladder").toLowerCase(java.util.Locale.ROOT);
         boolean labels = ChartProps.bool(rc, "show-labels", true);
-        String title = ChartProps.string(rc, "title", "Filter");
+        String title = ChartProps.string(rc, "title", ChartProps.msg(rc, "rf.filter-layout.title"));
         Color line = ChartProps.color(rc, "line-color", new Color(0xDCE6F5), new Color(0x263238));
         Color element = ChartProps.color(rc, "element-color", new Color(0xCE93D8), new Color(0x8E24AA));
         Color text = ChartProps.color(rc, "text-color", Color.WHITE, new Color(0x263238));
@@ -90,7 +90,7 @@ public class FilterLayoutBuilder implements NTxNodeBuilder {
                 if (labels) {
                     g.setPaint(text);
                     g.setFont(new Font("SansSerif", Font.PLAIN, Math.max(7, fs - 2)));
-                    g.drawString("stub " + (i + 1), x - 10, y + stubPx + fs + 6);
+                    g.drawString(ChartProps.msg(rc, "rf.filter-layout.stub", (i + 1)), x - 10, y + stubPx + fs + 6);
                 }
             }
         } else {

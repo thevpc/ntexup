@@ -34,7 +34,7 @@ abstract class AbstractReactiveBuilder implements NTxNodeBuilder {
     public void build(NTxNodeBuilderContext c) {
         c.id(shunt ? "smith-shunt" : "smith-series")
                 .parseParam()
-                .matchesNamedPair(PARAMS)
+                .matchesNamedPair(ChartProps.withLocale(PARAMS))
                 .end()
                 .renderComponent(this::render);
     }

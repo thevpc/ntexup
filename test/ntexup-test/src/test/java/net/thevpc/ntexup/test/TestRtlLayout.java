@@ -11,6 +11,7 @@ import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -77,6 +78,34 @@ class TestRtlLayout {
         int[] rtl = inkExtent(render("page(dir:rtl) { " + table + " }"), 0xff0000);
         // the red table fills its box either way: it must not move or change size
         assertTrue(Math.abs(ltr[0] - rtl[0]) < 6 && Math.abs(ltr[1] - rtl[1]) < 6, "same box: " + ltr[0] + ".." + ltr[1] + " vs " + rtl[0] + ".." + rtl[1]);
+    }
+
+    private static final String LEFT_BAR =
+            "rectangle(position:(0, 0), size:(20, 100), origin:top-left, background-color:\"#ff0000\")";
+
+    @Test
+    void mirrorPositionReflectsPositionedBoxesOnlyWhenAsked() throws Exception {
+        // without the flag a positioned box stays where it is written, even under rtl
+        assertTrue(centerX(render("page(dir:rtl) { " + LEFT_BAR + " }"), 0xff0000) < W / 3.0);
+        // with it, the box is reflected across its parent: now on the right
+        assertTrue(centerX(render("page(dir:rtl, mirror-position:true) { " + LEFT_BAR + " }"), 0xff0000) > 2 * W / 3.0);
+        // not under ltr
+        assertTrue(centerX(render("page(mirror-position:true) { " + LEFT_BAR + " }"), 0xff0000) < W / 3.0);
+        // mirror:false keeps a subtree as written
+        assertTrue(centerX(render("page(dir:rtl, mirror-position:true) { group(mirror:false) { " + LEFT_BAR + " } }"), 0xff0000) < W / 3.0);
+        // a reflected box inside a reflected box
+        BufferedImage nested = render("page(dir:rtl, mirror-position:true) { group(position:(0, 0), size:(50, 100), origin:top-left) { "
+                + "rectangle(position:(0, 0), size:(50, 100), origin:top-left, background-color:\"#0000ff\") } }");
+        assertTrue(centerX(nested, 0x0000ff) > 3 * W / 4.0, "the half-page group moves to the right half and fills it");
+    }
+
+    @Test
+    void flipXMirrorsPolygonsInsideTheirOwnBox() throws Exception {
+        String poly = "polygon(points:[(0, 0), (40, 0), (0, 100)], background-color:\"#ff0000\"%s)";
+        double plain = centerX(render("page { " + String.format(poly, "") + " }"), 0xff0000);
+        double flipped = centerX(render("page { " + String.format(poly, ", flip-x:true") + " }"), 0xff0000);
+        assertTrue(plain < W / 2.0 && flipped > W / 2.0, plain + " / " + flipped);
+        assertEquals(W, Math.round(plain + flipped), 12, "mirror images of each other");
     }
 
     // ---- helpers

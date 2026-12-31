@@ -97,6 +97,12 @@ public abstract class Element3DSolidsBuilder implements NtxElement3DNodeParser, 
             default -> {
                 TriMesh mesh = mesh(ctx, b, parserFactory, true);
                 NtxElement3DGroup g = toGroup(mesh);
+                NElement dc = ctx.computePropertyValue(NTxPropName.DRAW_CONTOUR).orNull();
+                // a bare `draw-contour` flag is a name, not a boolean
+                if (dc != null && !"false".equalsIgnoreCase(NTxValue.of(dc).asStringOrName().orElse("true"))) {
+                    Color edge = net.thevpc.ntexup.api.eval.NTxValueByType.getColor(ctx, "line-color").orElse(new Color(0, 0, 0, 200));
+                    addFeatureEdges(mesh, g, edge);
+                }
                 NtxShapes3dUtils.apply3dProps(node, g, ctx, b, true);
                 return g;
             }
@@ -249,6 +255,50 @@ public abstract class Element3DSolidsBuilder implements NtxElement3DNodeParser, 
             g.add(tri);
         }
         return g;
+    }
+
+    /** Outlines of a solid: edges used by one triangle only, and edges where the surface bends by more than about 25 degrees. */
+    private static void addFeatureEdges(TriMesh m, NtxElement3DGroup g, Color color) {
+        java.util.Map<String, double[]> edges = new java.util.LinkedHashMap<>();
+        java.util.Map<String, double[]> normals = new java.util.HashMap<>();
+        java.util.Set<String> sharp = new java.util.HashSet<>();
+        for (int i = 0; i < m.size(); i++) {
+            double[] t = m.tris.get(i);
+            double ux = t[3] - t[0], uy = t[4] - t[1], uz = t[5] - t[2];
+            double vx = t[6] - t[0], vy = t[7] - t[1], vz = t[8] - t[2];
+            double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+            double len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (len < 1e-12) {
+                continue;
+            }
+            double[] n = {nx / len, ny / len, nz / len};
+            for (int k = 0; k < 3; k++) {
+                int a = k * 3, bI = ((k + 1) % 3) * 3;
+                String pa = pt(t, a), pb = pt(t, bI);
+                String key = pa.compareTo(pb) < 0 ? pa + "|" + pb : pb + "|" + pa;
+                double[] prev = normals.get(key);
+                if (prev == null) {
+                    normals.put(key, n);
+                    edges.put(key, new double[]{t[a], t[a + 1], t[a + 2], t[bI], t[bI + 1], t[bI + 2]});
+                } else {
+                    if (prev[0] * n[0] + prev[1] * n[1] + prev[2] * n[2] < 0.9) {
+                        sharp.add(key);
+                    }
+                    normals.put(key, new double[]{Double.NaN, 0, 0});
+                }
+            }
+        }
+        for (java.util.Map.Entry<String, double[]> e : edges.entrySet()) {
+            boolean open = !Double.isNaN(normals.get(e.getKey())[0]);
+            if (open || sharp.contains(e.getKey())) {
+                double[] l = e.getValue();
+                g.add(NTxElement3DFactory.line(new NTxPoint3D(l[0], l[1], l[2]), new NTxPoint3D(l[3], l[4], l[5])).setLinePaint(color));
+            }
+        }
+    }
+
+    private static String pt(double[] t, int o) {
+        return Math.round(t[o] * 1e5) + "," + Math.round(t[o + 1] * 1e5) + "," + Math.round(t[o + 2] * 1e5);
     }
 
     private static Paint bg(NTxRendererContext ctx) {

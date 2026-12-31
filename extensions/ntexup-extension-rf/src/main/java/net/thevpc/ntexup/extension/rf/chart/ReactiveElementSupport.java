@@ -42,7 +42,7 @@ public final class ReactiveElementSupport {
         String component = ChartProps.string(ctx, "component", "L").trim().toUpperCase(java.util.Locale.ROOT);
         double element = ChartProps.dbl(ctx, "value", 1e-9);
         double freq = ChartProps.dbl(ctx, "freq", 1e9);
-        return (shunt ? "shunt " : "series ") + component + " "
+        return (ChartProps.msg(ctx, shunt ? "rf.element.shunt" : "rf.element.series") + " ") + component + " "
                 + ChartProps.string(ctx, "value", "") + " @ " + freq + " Hz";
     }
 }
