@@ -90,8 +90,8 @@ When `text-align` is not set, text follows the direction (`start`), with one exc
 
 ### Known limits
 
-- A content-sized table, or a group of fixed size, sits at the left edge of its container even under `rtl`. Give it a `position` and `origin`, or a width.
-- Equations (`eq`) and source blocks are not forced left-to-right.
+- A content-sized table, or a group of fixed size, sits at the left edge of its container even under `rtl`. Give it a `position` and `origin`, or a width, or set `mirror-position:true`.
+- Equations (`eq`) and source blocks always read left-to-right, whatever the `dir`.
 - `justify` stretches word spacing; Arabic kashida is not applied.
 
 ## Fonts and missing glyphs
