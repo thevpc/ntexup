@@ -204,8 +204,12 @@ public class PatchAntennaBuilder implements NTxNodeBuilder {
             switch (geo.feed) {
                 case INSET:
                     // beside the feed line, below the copper
-                    g.drawString("y0=" + mm(geo.insetDepth) + "  g=" + mm(geo.gap), pxR - 118, pyB + fs + 4);
-                    g.drawString("wf=" + mm(geo.feedW) + "  wi=" + mm(geo.insetW), pxR - 118, pyB + 2 * fs + 6);
+                    String l1 = "y0=" + mm(geo.insetDepth) + "  g=" + mm(geo.gap);
+                    String l2 = "wf=" + mm(geo.feedW) + "  wi=" + mm(geo.insetW);
+                    double right = (pxL + pxR) / 2 - 0.5 * (pxR - pxL) * (geo.insetW + geo.feedW) / geo.w - 8;
+                    java.awt.FontMetrics fm = g.getFontMetrics();
+                    g.drawString(l1, (float) (right - fm.stringWidth(l1)), (float) (pyB + fs + 4));
+                    g.drawString(l2, (float) (right - fm.stringWidth(l2)), (float) (pyB + 2 * fs + 6));
                     break;
                 case TRANSFORMER:
                     g.drawString("wt=" + mm(geo.trW) + "  lt=" + mm(geo.trL), lx + 10, py.applyAsDouble(-geo.trL / 2) + 4);
