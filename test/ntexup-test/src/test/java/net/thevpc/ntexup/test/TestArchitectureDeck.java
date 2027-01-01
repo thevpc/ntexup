@@ -111,4 +111,14 @@ class TestArchitectureDeck {
         BufferedImage without = render("page { " + table + " }", null);
         assertTrue(java.util.Arrays.equals(with.getRGB(0, 0, 800, 500, null, 0, 800), without.getRGB(0, 0, 800, 500, null, 0, 800)), "the variables change nothing");
     }
+
+    @Test
+    void badgeSizeFactorChangesTheNodeAndLongTextStillFitsWithoutWarnings() {
+        String base = "page { graph(position:(2,2), size:(40,40), node-size:(30,30)) { node(kind:\"vm\", name:\"t\", label:\"Test\", sublabel:\"Linux Ubuntu 26 - 1T SSD\", badge:\"48 Go - 12 vCore - 1T SSD\"%s) } }";
+        List<String> w = new ArrayList<>();
+        int[] normal = render(String.format(base, ""), w).getRGB(0, 0, 800, 500, null, 0, 800);
+        int[] small = render(String.format(base, ", badge-size:0.5"), null).getRGB(0, 0, 800, 500, null, 0, 800);
+        assertFalse(java.util.Arrays.equals(normal, small), "badge-size changes the drawing");
+        assertTrue(w.isEmpty(), w.toString());
+    }
 }
