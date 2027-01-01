@@ -421,7 +421,7 @@ The layout check (`check`) and the HTML bundle are not affected by the option; t
 
 `--motion <full|reduced|instant>` (or the environment variable `NTEXUP_MOTION`) sets how much reveal motion the window and every HTML export of the run play. `reduced` replaces wipes and slides with a short fade and removes delays; `instant` jumps to the final state on each click. The clicks are the same in every mode. A deck can also declare `motion: reduced` (on the page or a component); the strictest of the settings applies.
 
-`--locale <language>` (for example `ar`, `ar-MA`, `fr`; or the environment variable `NTEXUP_LOCALE`) sets the language of the run: `t()` and `tl()` messages and the text components generate. It is stronger than the deck's `locale` variable; a node's own `locale` property is stronger still. Messages come from `messages.<language>.tson` next to the deck, falling back from `ar-MA` to `ar` to `en`; `check` warns about keys no bundle defines. `nuts ntexup pdf --locale=ar -i deck/` renders the same source in Arabic.
+`--locale <language>` (for example `ar`, `ar-MA`, `fr`; or the environment variable `NTEXUP_LOCALE`) sets the language of the run: `t()` and `tl()` messages and the text components generate. It is stronger than the deck's `locale` variable. `t()` and `tl()` read only the run and deck locale; a node's own `locale` affects how that node draws (digits, direction), not message lookup. Messages come from `messages.<language>.tson` next to the deck, falling back from `ar-MA` to `ar` to `en`; `check` warns about keys no bundle defines. `nuts ntexup pdf --locale=ar -i deck/` renders the same source in Arabic.
 
 ### Text overflow policies
 

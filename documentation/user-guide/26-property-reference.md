@@ -212,6 +212,7 @@ A plot waiting on a solver shows this label by itself. In `show`, a corner badge
 |---|---|---|
 | `zone` | any graph vertex | name of the zone box the vertex belongs to |
 | `kind`, `state`, `then-state`, `then-step`, `badge`, `sublabel`, `encrypted`, `accent` | `node` | stencil, state ring and decorations |
+| `label-size`, `sublabel-size`, `badge-size` | `node` | factors (default 1) on the automatic text sizes; text wider than the card always shrinks to fit |
 | `protocol`, `port`, `bandwidth`, `encrypted`, `bidirectional`, `state` | `connector` | link vocabulary (label, colour, padlock, arrows, dashed when down) |
 | `shape`, `once` | `flow` | marker shape (`packet`, `square`, `diamond`, `arrow`, `circle`); one crossing per click |
 | `graph-layout: star` | `graph` | hub-and-spoke layout |

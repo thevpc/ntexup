@@ -151,3 +151,21 @@ hint-warning("Warning Callout") {
 - [Control Flow](20-control-flow.md) — `@define` and variables
 - [Multi-file Projects](21-multi-file-includes.md) — libraries
 - [Styling](17-styling-system.md) — colors and palette
+
+## Recursive components
+
+A `@define` may call itself, to any depth, guarded by an `if` on a parameter that shrinks at each call. Use float defaults (`80.0`, not `80`) when the body divides: `s / 2` on integers truncates.
+
+```tson
+@define gasket(level, x:0.0, y:0.0, w:100.0, h:86.6, fill) {
+  if (level == 0) {
+    triangle(...)
+  } else {
+    gasket(level - 1, x, y + h/2, w/2, h/2, fill)
+    gasket(level - 1, x + w/4, y, w/2, h/2, fill)
+    gasket(level - 1, x + w/2, y + h/2, w/2, h/2, fill)
+  }
+}
+```
+
+The same works inside `scene3d`, where `if`, `for` and custom components are allowed between solids. The showcase deck draws a level-3 Sierpinski antenna this way, in 2D and 3D.
